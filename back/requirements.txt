@@ -17,7 +17,7 @@ idna==3.11
 markdown-it-py==4.0.0
 mdurl==0.1.2
 numpy==2.4.4
-ojitos369==1.1
+ojitos369 @ https://github.com/Ojitos369/ojitos369-pip/archive/53d494d20a0ed346d4d2cde950ff88f92217337b.zip
 ojitos369_postgres_db==2.1.4
 packaging==26.0
 pandas==3.0.2
@@ -49,3 +49,4 @@ uvloop==0.22.1
 watchfiles==1.1.1
 websockets==16.0
 wheel==0.45.1
+cryptography>=41,<46
