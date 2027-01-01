@@ -1,13 +1,9 @@
-// Vista 3D de Memorama: cuadrícula 4×4 de cartas con volumen que giran al abrirse y se retiran.
+// Vista 3D de Memorama: cartas con volumen que giran al abrirse y se retiran.
 import { THREE, slab, canvasTexture } from './escena.js';
 
-const GRID = 4;
 const TILE_S = 1.94;
 const TILE_H = 0.14;
 const TILE_R = 0.3;
-const GAP = 0.28;
-const STEP = TILE_S + GAP;
-const BOARD_S = STEP * (GRID - 1) + TILE_S + 0.88;
 const BOARD_H = 0.22;
 
 // Mismas figuras y colores exactos que pairs.js en 2D
@@ -82,7 +78,14 @@ function faceTexture(value, surfaceHex, lineHex, found) {
     ctx.stroke();
 
     const spec = SHAPES[value];
-    if (!spec) return;
+    if (!spec) {
+      if (!value) return;
+      ctx.globalAlpha = found ? 0.45 : 1;
+      ctx.font = '144px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(value, w / 2, h / 2, w * 0.82);
+      return;
+    }
     const [fill, shape] = spec;
     ctx.save();
     if (found) ctx.globalAlpha = 0.45;
@@ -119,15 +122,21 @@ function backTexture(accentHex) {
   });
 }
 
-function slotPosition(index) {
-  const row = Math.floor(index / GRID);
-  const col = index % GRID;
-  const x = (col - (GRID - 1) / 2) * STEP;
-  const z = (row - (GRID - 1) / 2) * STEP;
-  return new THREE.Vector3(x, BOARD_H + TILE_H / 2 + 0.008, z);
+export function create(stage) {
+  let board;
+  return {
+    update(model) { board ??= build(stage, model); board.update(model); },
+    dispose() { board?.dispose(); },
+  };
 }
 
-export function create(stage) {
+function build(stage, { spots, width, depth }) {
+  const boardWidth = width * TILE_S + 0.88;
+  const boardDepth = depth * TILE_S + 0.88;
+  function slotPosition(index) {
+    const [x, z] = spots[index];
+    return new THREE.Vector3(x * TILE_S, BOARD_H + TILE_H / 2 + 0.008, z * TILE_S);
+  }
   const root = new THREE.Group();
   stage.scene.add(root);
 
@@ -144,15 +153,15 @@ export function create(stage) {
   const backMat = new THREE.MeshStandardMaterial({ color: 0xd0d0d0, roughness: 0.78, metalness: 0 });
   const faceMats = new Map();
 
-  // Tablero base + 16 huecos en un solo InstancedMesh
-  const boardMesh = new THREE.Mesh(slab(BOARD_S, BOARD_H, BOARD_S, 0.68), boardMat);
+  // Tablero base + huecos en un solo InstancedMesh
+  const boardMesh = new THREE.Mesh(slab(boardWidth, BOARD_H, boardDepth, 0.68), boardMat);
   boardMesh.receiveShadow = true;
   root.add(boardMesh);
 
-  const wells = new THREE.InstancedMesh(wellGeo, wellMat, GRID * GRID);
+  const wells = new THREE.InstancedMesh(wellGeo, wellMat, spots.length);
   wells.receiveShadow = true;
   const dummy = new THREE.Object3D();
-  for (let i = 0; i < GRID * GRID; i += 1) {
+  for (let i = 0; i < spots.length; i += 1) {
     const pos = slotPosition(i);
     dummy.position.set(pos.x, BOARD_H + 0.004, pos.z);
     dummy.updateMatrix();
@@ -230,7 +239,7 @@ export function create(stage) {
   function update(model) {
     if (disposed || !model) return;
     applyTheme();
-    stage.frame({ width: BOARD_S + 0.35, depth: BOARD_S + 0.35, height: 1.35, tilt: 58, aspect: 1.04 });
+    stage.frame({ width: boardWidth + 0.35, depth: boardDepth + 0.35, height: 1.35, tilt: 58, aspect: boardWidth / boardDepth });
 
     const reset = !initialized || lastDeal !== model.deal;
     if (reset) {
