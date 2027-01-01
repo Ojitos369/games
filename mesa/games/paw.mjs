@@ -72,13 +72,6 @@ export function action(s, id, a, players) {
     if (spot !== 'hand' && !SPOTS.has(spot)) throw Error('Destino no válido.');
     begin(s, 'Ficha movida a ' + spotLabel(spot) + '.'); target.spot = spot; return s;
   }
-  if (a.type === 'collect') {
-    const spot = a.spot == null && a.zone == null ? null : Number(a.spot ?? a.zone);
-    if (spot !== null && !SPOTS.has(spot)) throw Error('Corral no válido.');
-    const moved = s.pieces.filter((p) => p.owner === id && (spot === null || p.spot === spot)).length;
-    begin(s, spot === null ? moved + ' ficha(s) recogida(s) del tablero.' : moved + ' ficha(s) recogida(s) del corral ' + spot + '.');
-    s.pieces.filter((p) => p.owner === id && (spot === null || p.spot === spot)).forEach((p) => { p.spot = 'hand'; }); return s;
-  }
   if (a.type === 'eat_all' || a.type === 'eat_spot') {
     const single = a.type === 'eat_spot';
     if (single && (!SPOTS.has(a.spot) || a.spot === 6)) throw Error('Elige un corral del 1 al 5.');
