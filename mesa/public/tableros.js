@@ -33,7 +33,7 @@ const PETALS = [-90, -18, 54, 126, 198]; const HEART = [550, 450];
 const petal = (spot, front) => pen(spot, ...turn(...HEART, 216, PETALS[spot - 1]), 118, front);
 const notches = PETALS.map((angle) => turn(...HEART, 216 * Math.cos(Math.PI / 5) + Math.sqrt(136 ** 2 - (216 * Math.sin(Math.PI / 5)) ** 2), angle - 36)); // donde se cruzan los bordes de dos pétalos
 const flor = {
-  view: '202 92 696 674', stage: { width: 8.7, depth: 8.5, aspect: 1.1 }, hole: 38,
+  view: '202 92 696 674', stage: { width: 8.3, depth: 7.7, aspect: 1.15 }, hole: 38,
   frame: `M${notches[0].join(' ')}${[1, 2, 3, 4, 0].map((i) => `A136 136 0 1 1 ${notches[i].join(' ')}`).join('')}Z`,
   zones: { 1: { ...petal(1), slots: [[550, 234]], label: [550, 164] }, 2: petal(2, 50), 3: petal(3), 4: petal(4), 5: petal(5, 130), 6: well(...HEART) },
 };
