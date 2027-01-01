@@ -313,6 +313,7 @@ server.on('upgrade', (req, socket, head) => {
           const { room, player } = findPlayer(input.token);
           await cleanAndNotify(room);
           if (!sessions.has(player.token)) fail('Sesión no encontrada');
+          if (ws.readyState !== WebSocket.OPEN) return;
           ws.player = player;
           player.sockets.add(ws);
           player.seen = Date.now();
