@@ -1,6 +1,6 @@
 import { dialog, h, icon, iconButton, mount, playersBar, segmented, status, toolbar } from './ui.js';
-import { board3d, zoom3d } from './tres.js';
-import { zoomable, zoomTo } from './zoom.js';
+import { board3d } from './tres.js';
+import { frameOf } from './zoom.js';
 import { LAYOUTS, PAIRS, THEMES, places } from './memorama.js';
 import { isPicture, listDecks, ORIGINALS } from './mazos-guardados.js';
 import { DECKS } from './temas.js';
@@ -58,18 +58,7 @@ const SHAPES = {
 const NAMES = { A: 'círculo', B: 'cuadro', C: 'estrella', D: 'triángulo', E: 'rombo', F: 'corazón', G: 'cruz', H: 'luna' };
 const shape = (value) => `<svg viewBox="0 0 24 24" fill="${SHAPES[value][0]}" aria-hidden="true">${SHAPES[value][1]}</svg>`;
 const tools = new WeakMap();
-const frames = new WeakMap(); // marco con zoom: vive entre dibujos para no cortar un gesto a medias
-function frameOf(el) {
-  let st = frames.get(el); if (st) return st;
-  st = { zoom: { k: 1, x: 0.5, y: 0.5 }, node: h('div', { class: 'pairs-view' }) }; frames.set(el, st);
-  st.apply = () => {
-    const { k, x, y } = st.zoom; const board = st.node.firstElementChild; st.node.classList.toggle('near', k > 1);
-    if (board.classList.contains('pairs-board')) Object.assign(board.style, { width: `${k * 100}%`, height: `${k * 100}%`, left: `${(0.5 - x * k) * 100}%`, top: `${(0.5 - y * k) * 100}%` }); else zoom3d(st.zoom);
-    st.out?.setAttribute('aria-disabled', String(k <= 1)); st.in?.setAttribute('aria-disabled', String(k >= 4));
-  };
-  zoomable(st.node, st.zoom, () => { const board = st.node.firstElementChild; return (board.classList.contains('pairs-board') ? st.node : board).getBoundingClientRect(); }, st.apply);
-  return st;
-}
+const flat = (board, { k, x, y }) => Object.assign(board.style, { width: `${k * 100}%`, height: `${k * 100}%`, left: `${(0.5 - x * k) * 100}%`, top: `${(0.5 - y * k) * 100}%` });
 export function render(el, g, ctx) {
   const tool = tools.get(el) || 'flip'; const free = g.free && !ctx.watch; const mine = g.turn === ctx.id && !ctx.watch; const blocked = g.mismatch.length > 0;
   const step = (player, delta) => h('button', { type: 'button', class: 'step', html: icon(delta > 0 ? 'plus' : 'minus'), tip: `${delta > 0 ? 'Sumar' : 'Restar'} un punto`, 'aria-label': `${delta > 0 ? 'Sumar' : 'Restar'} un punto a ${player.name}`, 'data-k': `${player.id}${delta}`, onclick: () => ctx.send({ type: 'score', playerId: player.id, delta }) });
@@ -80,9 +69,7 @@ export function render(el, g, ctx) {
     disabled: card.removed || (!free && (card.found || card.open || !mine || blocked || g.finished)),
   }));
   const { spots, width, depth } = places(g.layout, cards.length);
-  const variant = `${g.layout}-${g.pairs}`; const st = frameOf(el); const near = (factor) => { zoomTo(st.zoom, st.zoom.k * factor); st.apply(); };
-  if (st.variant !== variant) { st.variant = variant; zoomTo(st.zoom, 1); }
-  st.out = iconButton('zoomout', 'Alejar', () => near(1 / 1.5)); st.in = iconButton('zoomin', 'Acercar', () => near(1.5));
+  const variant = `${g.layout}-${g.pairs}`; const st = frameOf(el, flat); st.reset(variant);
   st.node.style.cssText = ctx.tres ? '' : `width:min(100%, ${Math.min(720, Math.max(520, width * 64))}px);aspect-ratio:${width}/${depth}`;
   const board = ctx.tres ? board3d(el, 'pairs', { variant, deal: `${ctx.deal}-${g.hand}`, cards, spots, width, depth, deck: g.deck, pick }, 'Tablero')
     : h('div', { class: 'pairs-board', style: `--side:${100 / width}%` }, cards.map((card) => {
@@ -98,7 +85,7 @@ export function render(el, g, ctx) {
   if (st.node.firstElementChild !== board) mount(st.node, board); st.apply();
   mount(el,
     playersBar(g.players, { me: ctx.id, turn: g.free || g.finished ? null : g.turn, winner: g.winner || [], meta: (player) => (free ? [step(player, -1), String(player.score), step(player, 1)] : String(g.free ? player.score : player.pairs)) }),
-    st.node, cards.length > 30 ? toolbar(st.out, st.in) : null,
+    st.node, cards.length > 30 ? st.tools() : null,
     setup ? toolbar(free ? segmented('Al tocar', [{ value: 'flip', icon: 'eye', tip: 'Tocar voltea la carta' }, { value: 'remove', icon: 'trash', tip: 'Tocar retira la carta' }], tool, (value) => { tools.set(el, value); render(el, g, ctx); }) : null, free ? iconButton('hide', 'Ocultar todas', () => ctx.send({ type: 'hide' })) : null,
       iconButton('board', 'Configurar tablero', () => configure(g, ctx)))
       : blocked && mine ? h('button', { type: 'button', class: 'btn primary', 'data-k': 'next', html: icon('right'), onclick: () => ctx.send({ type: 'continue' }) }, h('span', {}, 'Seguir')) : '',

@@ -75,8 +75,9 @@ export function action(s, id, a = {}, players) {
   }
   if (a.type === 'discard') {
     if (!s.deck.some((card) => card.id === a.cardId)) throw new Error('El personaje no existe.');
-    const list = new Set(s.discarded[id] ?? []); list.has(a.cardId) ? list.delete(a.cardId) : list.add(a.cardId);
-    s.discarded[id] = [...list]; return s;
+    const rival = chooseRival(s, id, a.rivalId); const mine = s.discarded[id] ??= {}; // aparte para cada rival: cada quien tiene otro personaje
+    const list = new Set(mine[rival]); list.has(a.cardId) ? list.delete(a.cardId) : list.add(a.cardId);
+    mine[rival] = [...list]; return s;
   }
   if (a.type === 'answer') {
     const question = s.questions.find((item) => item.id === a.questionId && item.to === id && !item.answer);
@@ -126,7 +127,7 @@ export function view(s, id) {
   const rival = s.free ? null : rivalOf(s, id);
   return { phase: s.phase, free: s.free, host: s.host, round: s.round, turn: s.turn, winner: s.winner, lastGuess: s.lastGuess,
     deck: s.deck.map(cardView), secret: s.secret[id] ?? null, rival, rivalName: s.names[rival] ?? null,
-    players: (s.seats ?? s.order).map((playerId) => ({ id: playerId, name: s.names[playerId] })), discarded: [...(s.discarded[id] ?? [])],
+    players: (s.seats ?? s.order).map((playerId) => ({ id: playerId, name: s.names[playerId] })), discarded: { ...s.discarded[id] },
     question: visibleQuestion ?? null, questions: pending.map((item) => ({ id: item.id, by: item.by, to: item.to, text: item.text })),
     log: s.log.map((entry) => ({ ...entry })) };
 }
