@@ -34,7 +34,7 @@ export function render(el, g, ctx) {
   const token = (piece) => h('i', { class: `run-pawn${isSel(piece) ? ' selected' : ''}`, style: `--p:var(--p${piece.player % 8})`, 'aria-hidden': 'true' }, [...initials(g.players[piece.player].name)][0]);
   const pile = (list) => { // la elegida siempre queda a la vista, aunque haya muchas apiladas
     const shown = list.length > 4 ? [...list].sort((a, b) => isSel(b) - isSel(a)).slice(0, 3) : list;
-    return [shown.map(token), list.length > 4 ? h('b', { class: 'run-more' }, `+${list.length - 3}`) : null];
+    return [...shown.map(token), list.length > 4 ? h('b', { class: 'run-more' }, `+${list.length - 3}`) : null];
   };
   const describe = (list) => (list.length ? `: ${list.map((piece) => `${g.players[piece.player].name} ${piece.piece + 1}`).join(', ')}` : '');
   const target = sel && g.die && at < max ? Math.min(max, at + g.die) : null; const targetKey = target === null ? null : spot(sel.player, target);
@@ -42,7 +42,7 @@ export function render(el, g, ctx) {
     return h('button', { type: 'button', 'data-k': key, tip, 'aria-label': `${label}${describe(list)}`, onclick: () => tap(key, to, owner),
       class: `run-cell${kind}${list.length ? ' has' : ''}${list.length > 1 ? ' many' : ''}${targetKey === key ? ' target' : ''}${here === key ? ' here' : ''}`,
       style: `grid-area:${row}/${col}${player === undefined ? '' : `;--p:var(--p${player % 8})`}${deg === undefined ? '' : `;--deg:${deg}deg`}` },
-    deg === undefined ? null : h('span', { class: 'run-arrow', html: icon('right') }), h('small', {}, String(number)), pile(list)); };
+    deg === undefined ? null : h('span', { class: 'run-arrow', html: icon('right') }), h('small', {}, String(number)), ...pile(list)); };
 
   const cells = Array.from({ length: track }, (_, i) => { const key = `c${i}`; const place = cellAt(i);
     const exit = starts.indexOf(i); const entry = starts.indexOf((i + 1) % track); const player = exit >= 0 ? exit : entry >= 0 ? entry : undefined;
