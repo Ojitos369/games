@@ -71,6 +71,7 @@ test('no te enojes: más largo, más fichas; al acortar salen las menos avanzada
   race.action(s, 'u0', { type: 'move', player: 0, piece: 6, to: 10 }); race.action(s, 'u0', { type: 'pick', player: 0, piece: 6 }); assert.throws(() => race.action(s, 'u0', { type: 'move', player: 0, piece: 7, to: 1 }));
   race.action(s, 'u1', { type: 'size', side: 4 }); assert.deepEqual(sizes(), [4]); assert.equal(s.pieces[0].filter((pos) => pos >= 0).length, 1); for (const pick of Object.values(race.view(s, 'u0').picks)) assert.ok(s.pieces[pick.player][pick.piece] !== undefined);
   race.action(s, 'u0', { type: 'undo' }); assert.deepEqual(sizes(), [7]); assert.equal(s.pieces[0][6], 10); assert.deepEqual(race.init(people(2), true, s).pieces[0], Array(7).fill(-1));
+});
 test('gato: marca con emoji o modelo; guiado rechaza repetidas, también de quien se retiró', () => {
   const list = people(3); const s = trio.init(list, false);
   trio.action(s, 'u0', { type: 'mark', value: emojiId('🦊') }); trio.action(s, 'u1', { type: 'mark', value: 'gato' }); assert.deepEqual([s.symbols.u0, s.symbols.u1], [emojiId('🦊'), 'gato']);
