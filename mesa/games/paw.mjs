@@ -79,8 +79,18 @@ export function action(s, id, a, players) {
     begin(s, spot === null ? moved + ' ficha(s) recogida(s) del tablero.' : moved + ' ficha(s) recogida(s) del corral ' + spot + '.');
     s.pieces.filter((p) => p.owner === id && (spot === null || p.spot === spot)).forEach((p) => { p.spot = 'hand'; }); return s;
   }
-  if (a.type === 'eat_all') {
-    begin(s, 'Se comieron todas las fichas del tablero.'); for(const f of s.pieces) if(f.spot!=='hand' && f.spot!==6){ f.spot='hand'; f.owner=id; f.animal=selectedAnimal(s,id); } return s;
+  if (a.type === 'eat_all' || a.type === 'eat_spot') {
+    const single = a.type === 'eat_spot';
+    if (single && (!SPOTS.has(a.spot) || a.spot === 6)) throw Error('Elige un corral del 1 al 5.');
+    const taken = s.pieces.filter(f => single ? f.spot === a.spot : f.spot !== 'hand' && f.spot !== 6);
+    if (!taken.length) throw Error('Ya no hay fichas para comer.');
+    begin(s, single ? 'Se recogieron las fichas del corral ' + a.spot + '.' : 'Se recogieron todos los corrales.');
+    for (const f of taken) {
+      f.spot = 'hand';
+      f.owner = id;
+      f.animal = selectedAnimal(s, id);
+    }
+    return s;
   }
   if (a.type === 'pass') { begin(s, 'Pasaste de forma orientativa; puedes seguir cuando quieras.'); s.passes += 1; return s; }
   if (a.type === 'undo') {
