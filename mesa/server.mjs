@@ -173,9 +173,20 @@ async function broadcast(room) {
     for (const ws of player.sockets) send(ws, view);
   }
 }
+const upper = (text) => (typeof text === 'string' ? text.trim().toUpperCase() : '');
+/** Antes de volver con el mismo nombre, descarta las conexiones anteriores que ya no responden (sin señal, equipo dormido). */
+async function dropDead(input) {
+  const same = rooms.get(upper(input.room))?.players.find((p) => p.name === upper(input.name));
+  if (!same || input.token || input.take) return;
+  await Promise.all([...same.sockets].map((ws) => new Promise((done) => {
+    const timer = setTimeout(() => { same.sockets.delete(ws); ws.terminate(); done(); }, 1200);
+    ws.once('pong', () => { clearTimeout(timer); done(); });
+    if (ws.readyState === WebSocket.OPEN) ws.ping();
+  })));
+}
 async function joinRoom(input) {
-  const name = typeof input.name === 'string' ? input.name.trim().toUpperCase() : '';
-  const roomName = typeof input.room === 'string' ? input.room.trim().toUpperCase() : '';
+  const name = upper(input.name);
+  const roomName = upper(input.room);
   if (!/^[A-Z0-9_-]{1,32}$/.test(roomName)) fail('Sala: solo letras, números, guion y guion bajo');
   if (!/^[A-Z0-9_-]{1,24}$/.test(name)) fail('Nombre: solo letras, números, guion y guion bajo');
   let room = rooms.get(roomName);
@@ -193,7 +204,9 @@ async function joinRoom(input) {
   }
   const same = room.players.find((p) => p.name === name);
   if (same) { // cerró la ventana y volvió: recupera su lugar; el código de la sala es lo que da acceso
-    if (same.sockets.size || Date.now() - same.polled < 4000) fail('Ese nombre ya está en la sala');
+    if (input.take !== true && (same.sockets.size || Date.now() - same.polled < 4000)) fail('Ese nombre está en uso');
+    for (const ws of same.sockets) { send(ws, { kicked: true, moved: true }); ws.player = null; ws.close(1000, 'Abierta en otra ventana'); }
+    same.sockets.clear();
     sessions.delete(same.token); same.token = token(); same.seen = same.polled = Date.now();
     sessions.set(same.token, { room, player: same });
     return { ...await snapshot(room, same.id), token: same.token };
@@ -233,10 +246,13 @@ async function perform(input) {
     if (room.host !== player.id) fail('Solo la persona anfitriona puede sacar a alguien');
     const target = room.players.find((p) => p.id === a.playerId && p !== player);
     if (!target) fail('Esa persona ya no está en la sala');
-    if (room.game && plays(room, target.id) && !['setup', 'config'].includes(room.state.phase)) { // la partida sigue sin esa persona
+    if (room.game && plays(room, target.id)) { // la partida sigue sin esa persona
       const state = structuredClone(room.state);
-      (await gameModule(room.game, room.free)).retire?.(state, target.id, playersOf(room));
-      setState(room, state); room.out.push(target.id);
+      if (['setup', 'config'].includes(state.phase)) { // aún se prepara: deja libre su lugar
+        if (state.players) state.players = state.players.filter((p) => p.id !== target.id);
+        room.roster = room.roster.filter((p) => p.id !== target.id);
+      } else (await gameModule(room.game, room.free)).retire?.(state, target.id, playersOf(room));
+      setState(room, state); if (room.roster.some((p) => p.id === target.id)) room.out.push(target.id);
     }
     for (const ws of target.sockets) send(ws, { kicked: true });
     removePlayer(room, target);
@@ -310,6 +326,7 @@ const server = createServer(async (req, res) => {
     if (req.method !== 'POST') return json(res, 405, { error: 'Método no permitido' });
     if (!['/api/join', '/api/state', '/api/action'].includes(req.url)) return json(res, 404, { error: 'Ruta no encontrada' });
     const input = await body(req);
+    if (req.url === '/api/join') await dropDead(input);
     const result = await transact(async () => {
       if (req.url === '/api/join') return joinRoom(input);
       if (req.url === '/api/action') return perform(input);

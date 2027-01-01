@@ -17,7 +17,7 @@ const root = document.querySelector('#app');
 const params = new URLSearchParams(location.search);
 let selected = Object.hasOwn(byId, params.get('juego')) ? params.get('juego') : 'pigs';
 let token = sessionStorage.getItem('sobremesa-token');
-let playerName = sessionStorage.getItem('sobremesa-name') || '';
+let playerName = sessionStorage.getItem('sobremesa-name') || localStorage.getItem('sobremesa-name') || '';
 let roomState = null;
 let socket = null;
 let reconnectTimer = null;
@@ -58,6 +58,8 @@ function openAccess(mode) {
   const room = mode === 'join' ? h('input', { name: 'room', class: 'code-input', required: true, maxlength: 32, pattern: '[A-Za-z0-9_\\-]+', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', oninput: tidyInput, onchange: tidyInput, placeholder: 'Código', 'aria-label': 'Código de sala' }) : null;
   const error = h('p', { class: 'form-error', role: 'alert' });
   const submit = h('button', { type: 'submit', class: 'btn primary', html: icon(mode === 'create' ? 'plus' : 'enter') }, h('span', {}, mode === 'create' ? 'Crear sala' : 'Entrar'));
+  let take = false; const say = submit.querySelector('span'); const text = say.textContent; // el nombre sigue abierto en otra ventana: se confirma que es la misma persona
+  name.addEventListener('input', () => { take = false; say.textContent = text; });
   const form = h('form', { class: 'access' }, room, name, submit, error);
   const title = mode === 'create' ? byId[selected].title : mode === 'invite' ? `Sala ${invited}` : 'Unirme';
   const box = dialog(title, form);
@@ -67,12 +69,12 @@ function openAccess(mode) {
     const who = tidy(name.value);
     const code = mode === 'create' ? `${Math.random().toString(36).slice(2, 6).padEnd(4, '0')}-${Math.floor(10 + Math.random() * 90)}`.toUpperCase() : (invited || tidy(room.value));
     try {
-      const joined = await api('join', { room: code, name: who });
+      const joined = await api('join', { room: code, name: who, take });
       token = joined.token; playerName = who;
-      sessionStorage.setItem('sobremesa-token', token); sessionStorage.setItem('sobremesa-name', who); sessionStorage.setItem('sobremesa-room', code);
+      sessionStorage.setItem('sobremesa-token', token); sessionStorage.setItem('sobremesa-name', who); localStorage.setItem('sobremesa-name', who); sessionStorage.setItem('sobremesa-room', code);
       history.replaceState({}, '', `?sala=${encodeURIComponent(code)}&juego=${selected}`);
       box.close(); beginRoom();
-    } catch (reason) { error.textContent = reason.message; submit.disabled = false; }
+    } catch (reason) { error.textContent = reason.message; submit.disabled = false; if (/en uso/.test(reason.message)) { take = true; say.textContent = 'Soy yo, continuar aquí'; } }
   });
 }
 
@@ -110,7 +112,7 @@ function connectSocket() {
     if (socket !== current) return;
     try {
       const data = JSON.parse(event.data);
-      if (data.kicked) { resetSession(); toast('Te sacaron de la sala', true); return; }
+      if (data.kicked) { resetSession(); toast(data.moved ? 'Tu lugar se abrió en otra ventana' : 'Te sacaron de la sala', true); return; }
       if (/sesión no encontrada|token inválido/i.test(data.error || '')) return resetSession();
       if (data.error) throw new Error(data.error);
       snapshot(data);

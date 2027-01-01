@@ -3,6 +3,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { connect } from 'node:net';
 const PORT = 3741; let server; let serial = 0;
 before(async () => { server = spawn(process.execPath, ['server.mjs'], { cwd: new URL('..', import.meta.url), env: { ...process.env, PORT }, windowsHide: true }); await once(server.stdout, 'data'); });
 after(() => server.kill());
@@ -68,7 +69,7 @@ test('caben 16; juegan 8', async () => {
 });
 test('volver con el mismo nombre recupera lugar y mano; con la ventana abierta se rechaza', async () => {
   const r = await room('ANA', 'ISA'); await r.ANA.act('start', { game: 'colors', free: true }); const before = (await r.ISA.see()).g.hand;
-  await assert.rejects(r.join('ISA'), /ya está en la sala/);
+  await assert.rejects(r.join('ISA'), /en uso/);
   await new Promise((done) => { setTimeout(done, 4200); });
   const again = await r.join('ISA'); assert.equal(again.id, r.ISA.id); const s = await again.see(); assert.deepEqual(s.g.hand, before); assert.equal(s.players.length, 2); assert.equal(s.watchers.length, 0);
   await assert.rejects(r.ISA.see(), /Sesión no encontrada/);
@@ -79,4 +80,19 @@ test('el anfitrión saca a alguien y la partida sigue', async () => {
   let s = await r.ANA.act('kick', { playerId: r.BETO.id }); assert.equal(s.game, 'colors'); assert.equal(s.g.turn, 2); await assert.rejects(r.BETO.see(), /Sesión/);
   await assert.rejects(r.ANA.act('kick', { playerId: r.ANA.id }), /ya no está/);
   s = await r.ANA.act('kick', { playerId: r.ISA.id }); assert.equal(s.g.winner, r.ANA.id); s = await r.ANA.act('restart'); assert.equal(names(s.players), 'ANA');
+});
+const wsOpen = async (token) => { const ws = new WebSocket(`ws://localhost:${PORT}/ws`); await once(ws, 'open'); ws.send(JSON.stringify({ token })); await once(ws, 'message'); return ws; };
+test('conexión colgada: entra sola; conexión viva: pide confirmar y avisa a la otra ventana', async () => {
+  const code = `W${++serial}`; await api('join', { room: code, name: 'ANA' }); const isa = await api('join', { room: code, name: 'ISA' });
+  const live = await wsOpen(isa.token); await assert.rejects(api('join', { room: code, name: 'ISA' }), /en uso/);
+  const told = once(live, 'message'); const moved = await api('join', { room: code, name: 'ISA', take: true }); assert.equal(moved.id, isa.id); assert.equal(JSON.parse((await told)[0].data).moved, true); assert.equal(moved.players.length, 2);
+  // Un cliente que abre el socket y nunca contesta al ping, como un teléfono sin señal.
+  const mute = connect(PORT, 'localhost'); mute.write(`GET /ws HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: ${Buffer.alloc(16).toString('base64')}\r\nSec-WebSocket-Version: 13\r\n\r\n`); await once(mute, 'data');
+  const text = Buffer.from(JSON.stringify({ token: moved.token })); mute.write(Buffer.concat([Buffer.from([0x81, 0x80 | text.length, 0, 0, 0, 0]), text])); await once(mute, 'data'); mute.on('error', () => {});
+  const back = await api('join', { room: code, name: 'ISA' }); assert.equal(back.id, isa.id); mute.destroy();
+});
+test('se puede sacar a alguien mientras se prepara el juego sin perder la partida', async () => {
+  for (const game of ['pigs', 'faces']) { const r = await room('ANA', 'BETO', 'ISA'); await r.ANA.act('start', { game, free: false }); let s = await r.ANA.act('kick', { playerId: r.ISA.id }); assert.equal(s.game, game); assert.equal(names(s.players), 'ANA,BETO');
+    if (game === 'pigs') for (const p of [r.ANA, r.BETO]) await p.act('character', { character: 'gato' });
+    s = await r.ANA.act('begin'); assert.equal(s.g.phase, 'playing'); assert.equal(s.g.players.length, 2); }
 });
