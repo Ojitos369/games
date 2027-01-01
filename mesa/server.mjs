@@ -124,7 +124,6 @@ function removePlayer(room, player) {
     ws.close(1000, 'Sesión terminada');
   }
   player.sockets.clear();
-  if (room.game && plays(room, player.id)) resetLobby(room); // quien solo mira no interrumpe la partida
   room.host = room.players[0]?.id || null;
   if (room.state?.host) room.state.host = room.host;
   room.rev++;
@@ -253,6 +252,7 @@ async function perform(input) {
     // Entrega al autor una vista vacía antes de invalidar sus sockets.
     const result = { id, room: room.name, host: null, players: [], game: null, free: true, g: null, rev: room.rev + 1 };
     for (const ws of player.sockets) send(ws, result);
+    await withdraw(room, player);
     removePlayer(room, player);
     if (!room.players.length) rooms.delete(room.name);
     else await broadcast(room);

@@ -29,7 +29,7 @@ test('retirarse: mira, no actúa, puede salir sin cerrar la partida y vuelve con
   let s = await r.BETO.act('watch'); assert.equal(names(s.watchers), 'BETO'); assert.equal(s.players.length, 3); await assert.rejects(r.BETO.act('roll'), /mirando/);
   await r.CARLA.act('watch'); await r.CARLA.act('leave'); s = await r.ANA.see(); assert.equal(s.game, 'race');
   s = await r.ANA.act('restart'); assert.equal(names(s.players), 'ANA,BETO'); assert.equal(s.out.length, 0);
-  await r.BETO.act('leave'); assert.equal((await r.ANA.see()).game, null);
+  await r.BETO.act('leave'); s = await r.ANA.see(); assert.equal(s.game, 'race'); assert.equal(s.out.length, 1);
 });
 test('uno guiado: salta al retirado y gana quien queda', async () => {
   const r = await room('ANA', 'BETO', 'CARLA'); let s = await r.ANA.act('start', { game: 'colors', free: false });
@@ -114,4 +114,17 @@ test('una ausencia larga retira a la persona y la partida sigue', async () => {
     for (let i = 0; i < 5; i += 1) { await new Promise((done) => { setTimeout(done, 250); }); s = await call('state', { token: a.token }); await call('state', { token: b.token }); }
     assert.equal(s.game, 'colors'); assert.equal(s.out.length, 1); assert.equal(s.players.length, 3);
   } finally { slow.kill(); }
+});
+for (const [game, free] of [['pigs', true], ['pigs', false], ['colors', true], ['colors', false], ['tiles', true], ['race', true], ['trio', true], ['trio', false], ['pairs', true], ['pairs', false], ['faces', true], ['faces', false]]) test(`${game} ${free ? 'libre' : 'guiado'}: sale el anfitrión y la partida sigue`, async () => {
+  for (const begun of ['pigs', 'faces'].includes(game) && !(game === 'pigs' && free) ? [false, true] : [true]) {
+    const r = await room('ANA', 'BETO', 'CARLA'); await r.ANA.act('start', { game, free });
+    if (begun && game === 'pigs' && !free) for (const p of [r.ANA, r.BETO, r.CARLA]) await p.act('character', { character: 'gato' });
+    if (begun && (game === 'faces' || (game === 'pigs' && !free))) await r.ANA.act('begin');
+    await r.ANA.act('leave'); let s = await r.BETO.see();
+    assert.equal(s.game, game); assert.equal(s.host, r.BETO.id); assert.ok(s.g); await r.CARLA.see();
+    if (game === 'pigs' && !free && begun) assert.equal(s.g.current, r.BETO.id);
+    if (game === 'colors') { assert.equal(s.g.turn, 1); await r.BETO.act('draw'); }
+    await r.CARLA.act('leave'); s = await r.BETO.see(); assert.equal(s.game, game); // queda una sola persona
+    s = await r.BETO.act('lobby'); assert.equal(s.game, null); await r.BETO.act('leave'); await assert.rejects(r.BETO.see(), /Sesión/);
+  }
 });
