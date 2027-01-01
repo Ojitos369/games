@@ -112,7 +112,7 @@ function packRows(items) {
   const maxW = Math.max(...items.map((item) => item.width));
   const sumW = items.reduce((acc, item) => acc + item.width, 0) + GAP_X * Math.max(0, items.length - 1);
   const sinTilt = Math.sin(THREE.MathUtils.degToRad(TILT_DEG));
-  const targetRatio = items.length > 14 ? 1.18 : 1.38;
+  const targetRatio = items.length > 14 ? 1.18 : 1.55;
 
   const wrap = (limit) => {
     const rows = [];
@@ -139,7 +139,7 @@ function packRows(items) {
   const tried = new Set();
 
   for (let targetRows = 1; targetRows <= maxTry; targetRows++) {
-    const limit = Math.max(maxW, (sumW / targetRows) * 1.06);
+    const limit = Math.max(maxW, (sumW / targetRows) * 1.12);
     const key = Math.round(limit * 10);
     if (tried.has(key)) continue;
     tried.add(key);
@@ -147,12 +147,16 @@ function packRows(items) {
     const rows = wrap(limit);
     const contentW = Math.max(...rows.map((r) => r.width));
     const contentD = rows.length * GROUP_D + Math.max(0, rows.length - 1) * GAP_Z;
-    const projRatio = contentW / Math.max(1, contentD * sinTilt);
+    const framedW = Math.max(7.6, contentW + 1.4);
+    const framedD = Math.max(4.4, contentD + 1.3);
+    const projRatio = framedW / Math.max(1, framedD * sinTilt);
     const ratioPenalty = Math.abs(Math.log(projRatio / targetRatio));
-    // Premia filas equilibradas (evita dejar 1 solo grupo muy corto al final)
+    // Evalúa aprovechamiento real de las filas (evita apilar 1 grupo por fila con mucho vacío lateral)
+    const avgFill = rows.reduce((acc, r) => acc + r.width, 0) / (rows.length * Math.max(contentW, 7.6 - 1.4));
+    const wastePenalty = (1 - Math.min(1, avgFill)) * 0.9;
     const lastFill = rows.length > 1 ? rows[rows.length - 1].width / contentW : 1;
-    const balancePenalty = rows.length > 1 && lastFill < 0.35 ? 0.25 : 0;
-    const score = ratioPenalty + balancePenalty;
+    const orphanPenalty = rows.length > 1 && lastFill < 0.3 ? 0.25 : 0;
+    const score = ratioPenalty + wastePenalty + orphanPenalty;
     if (score < bestScore) {
       bestScore = score;
       best = { rows, contentW, contentD };
@@ -168,7 +172,7 @@ export function create(stage) {
   // Geometrías compartidas
   const tileGeo = slab(TILE_W, TILE_H, TILE_D, 0.13);
   const faceGeo = new THREE.PlaneGeometry(TILE_W * 0.86, TILE_D * 0.86).rotateX(-Math.PI / 2);
-  const haloGeo = slab(TILE_W + 0.14, 0.05, TILE_D + 0.14, 0.17);
+  const haloGeo = slab(TILE_W + 0.14, 0.075, TILE_D + 0.14, 0.17);
   const addPadGeo = slab(TILE_W * 0.94, 0.12, TILE_D * 0.94, 0.13);
   const addIconGeo = new THREE.PlaneGeometry(TILE_W * 0.86, TILE_D * 0.86).rotateX(-Math.PI / 2);
   const newPadGeo = slab(NEW_W - 0.14, 0.14, TILE_D * 1.02, 0.17);
@@ -176,7 +180,6 @@ export function create(stage) {
 
   // Materiales compartidos
   const tableMat = stage.material(0xd7e3dd, { roughness: 0.82 });
-  const rimMat = stage.material(0xbccbc3, { roughness: 0.7 });
   const trayMat = stage.material(0xc5d4cc, { roughness: 0.76 });
   const haloMat = stage.material(0xf2b632, { roughness: 0.35, emissive: new THREE.Color(0xf2b632), emissiveIntensity: 0.22 });
   const slotPadMat = stage.material(0xdcefe7, { roughness: 0.62, transparent: true, opacity: 0.92 });
@@ -221,6 +224,7 @@ export function create(stage) {
   const flatQuat = new THREE.Quaternion();
   const pickedQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.18, 0, 0));
   const darkTint = new THREE.Color(0x0b100e);
+  const goldTint = new THREE.Color(0xf2b632);
   const lightLift = new THREE.Color(0xffffff);
 
   let first = true;
@@ -240,20 +244,18 @@ export function create(stage) {
 
     if (dark) {
       tableMat.color.copy(felt).lerp(surface, 0.42);
-      rimMat.color.copy(line);
       trayMat.color.copy(raised).lerp(lightLift, 0.04);
       slotPadMat.color.copy(soft).lerp(accent, 0.16);
-      haloMat.color.copy(accent).lerp(lightLift, 0.25);
-      haloMat.emissive.copy(accent);
-      haloMat.emissiveIntensity = 0.35;
+      haloMat.color.copy(goldTint);
+      haloMat.emissive.copy(goldTint);
+      haloMat.emissiveIntensity = 0.28;
     } else {
-      tableMat.color.copy(surface).lerp(felt, 0.45);
-      rimMat.color.copy(line);
-      trayMat.color.copy(felt).lerp(darkTint, 0.08);
-      slotPadMat.color.copy(soft).lerp(surface, 0.25);
-      haloMat.color.copy(accent);
-      haloMat.emissive.copy(accent);
-      haloMat.emissiveIntensity = 0.18;
+      tableMat.color.copy(felt).lerp(darkTint, 0.1);
+      trayMat.color.copy(felt).lerp(darkTint, 0.2);
+      slotPadMat.color.copy(soft).lerp(surface, 0.15);
+      haloMat.color.copy(goldTint);
+      haloMat.emissive.copy(goldTint);
+      haloMat.emissiveIntensity = 0.2;
     }
 
     const accentHex = `#${accent.getHexString()}`;
@@ -289,7 +291,7 @@ export function create(stage) {
 
     const halo = new THREE.Mesh(haloGeo, haloMat);
     halo.userData.shared = true;
-    halo.position.y = -0.025;
+    halo.position.y = 0.025;
     halo.visible = false;
     group.add(halo);
 
@@ -351,14 +353,14 @@ export function create(stage) {
     }
 
     const { rows, contentW, contentD } = packRows(items);
-    const nextTableW = Math.max(9.2, contentW + 1.5);
-    const nextTableD = Math.max(5.4, contentD + 1.4);
+    const nextTableW = Math.max(7.6, contentW + 1.4);
+    const nextTableD = Math.max(4.4, contentD + 1.3);
     resizeTable(nextTableW, nextTableD);
 
     const sinTilt = Math.sin(THREE.MathUtils.degToRad(TILT_DEG));
-    const projAspect = (nextTableW + 0.6) / ((nextTableD + 0.6) * sinTilt + 0.85);
-    const aspect = THREE.MathUtils.clamp(projAspect, 1.0, 1.55);
-    stage.frame({ width: nextTableW + 0.4, depth: nextTableD + 0.4, height: TABLE_H + TRAY_H + TILE_H + LIFT_Y + 0.25, tilt: TILT_DEG, aspect });
+    const projAspect = (nextTableW + 0.5) / ((nextTableD + 0.5) * sinTilt + 0.75);
+    const aspect = THREE.MathUtils.clamp(projAspect, 1.0, 1.65);
+    stage.frame({ width: nextTableW + 0.35, depth: nextTableD + 0.35, height: TABLE_H + TRAY_H + TILE_H + LIFT_Y + 0.25, tilt: TILT_DEG, aspect });
 
     emptyFrame.visible = items.length === 0;
 
@@ -527,7 +529,7 @@ export function create(stage) {
     disposed = true;
     for (const tray of trayObjects.values()) tray.geometry?.dispose?.();
     for (const geo of [tableMesh.geometry, emptyFrame.geometry, tileGeo, faceGeo, haloGeo, addPadGeo, addIconGeo, newPadGeo, newIconGeo]) geo?.dispose?.();
-    for (const mat of [tableMat, rimMat, trayMat, haloMat, slotPadMat, addIconMat, newIconMat, emptyFrameMat, ...Object.values(tileBodyMats), ...faceMats.values()]) mat?.dispose?.();
+    for (const mat of [tableMat, trayMat, haloMat, slotPadMat, addIconMat, newIconMat, emptyFrameMat, ...Object.values(tileBodyMats), ...faceMats.values()]) mat?.dispose?.();
     tileObjects.clear();
     trayObjects.clear();
     slotObjects.clear();

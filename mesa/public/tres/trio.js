@@ -70,7 +70,7 @@ export function create(stage) {
   // Geometrías compartidas
   const baseGeo = slab(BASE_SIZE, BASE_H, BASE_SIZE, 0.52);
   const cellGeo = slab(CELL_SIZE, CELL_H, CELL_SIZE, 0.24);
-  const ringGeo = new THREE.RingGeometry(CELL_SIZE * 0.43, CELL_SIZE * 0.47, 4).rotateX(-Math.PI / 2).rotateY(Math.PI / 4);
+  const winRimGeo = slab(CELL_SIZE + 0.08, 0.045, CELL_SIZE + 0.08, 0.27);
   const xGeo = makeXGeometry();
   const oGeo = makeOGeometry();
   const winBarGeo = makeWinBarGeometry();
@@ -79,10 +79,10 @@ export function create(stage) {
   const baseMat = stage.material(0xcad4cf, { roughness: 0.72 });
   const cellMat = stage.material(0xf6f8f7, { roughness: 0.62 });
   const winCellMat = stage.material(0xdcefe7, { roughness: 0.55 });
-  const xMat = stage.material(0x0b7a5b, { roughness: 0.46, metalness: 0.03 });
-  const oMat = stage.material(0xc2482e, { roughness: 0.46, metalness: 0.03 });
-  const winBarMat = stage.material(0x0b6e52, { roughness: 0.35, metalness: 0.05 });
-  const winRingMat = new THREE.MeshBasicMaterial({ color: 0x0b6e52, transparent: true, opacity: 0.32, depthWrite: false });
+  const xMat = stage.material(0x0b7a5b, { roughness: 0.48, metalness: 0.02 });
+  const oMat = stage.material(0xc2482e, { roughness: 0.48, metalness: 0.02 });
+  const winBarMat = stage.material(0xf0b429, { roughness: 0.34, metalness: 0.14 });
+  const winRimMat = stage.material(0x0b6e52, { roughness: 0.45 });
 
   // Base del tablero
   const baseMesh = new THREE.Mesh(baseGeo, baseMat);
@@ -106,9 +106,9 @@ export function create(stage) {
     pad.castShadow = true;
     group.add(pad);
 
-    const halo = new THREE.Mesh(ringGeo, winRingMat);
+    const halo = new THREE.Mesh(winRimGeo, winRimMat);
     halo.userData.shared = true;
-    halo.position.y = CELL_H + 0.004;
+    halo.position.y = -0.02;
     halo.visible = false;
     group.add(halo);
 
@@ -129,9 +129,16 @@ export function create(stage) {
   let lastLineKey = '';
   let disposed = false;
 
-  const tmpColor = new THREE.Color();
-  const darkTint = new THREE.Color(0x0c1210);
-  const lightLift = new THREE.Color(0xffffff);
+  const goldTint = new THREE.Color(0xf2b632);
+  const darkTint = new THREE.Color(0x0b100e);
+
+  function vividColor(target, source, dark) {
+    target.copy(source);
+    if (!dark) return;
+    const hsl = {};
+    target.getHSL(hsl);
+    target.setHSL(hsl.h, Math.min(1, hsl.s * 1.12), Math.min(0.46, Math.max(hsl.l, 0.34)));
+  }
 
   function applyTheme() {
     const bg = stage.css('--bg');
@@ -147,22 +154,21 @@ export function create(stage) {
     const dark = hsl.l < 0.5;
 
     if (dark) {
-      baseMat.color.copy(bg).lerp(darkTint, 0.25);
-      cellMat.color.copy(raised).lerp(lightLift, 0.05);
-      winCellMat.color.copy(soft).lerp(accent, 0.22);
-      xMat.color.copy(p0).lerp(lightLift, 0.2);
-      oMat.color.copy(p1).lerp(lightLift, 0.16);
+      baseMat.color.copy(bg).lerp(darkTint, 0.2);
+      cellMat.color.copy(surface).lerp(raised, 0.45);
+      winCellMat.color.copy(soft).lerp(accent, 0.16);
     } else {
-      baseMat.color.copy(line).lerp(darkTint, 0.08);
-      cellMat.color.copy(surface).lerp(raised, 0.12);
-      winCellMat.color.copy(soft).lerp(accent, 0.08);
-      xMat.color.copy(p0);
-      oMat.color.copy(p1);
+      baseMat.color.copy(line).lerp(darkTint, 0.14);
+      cellMat.color.copy(surface).lerp(raised, 0.2);
+      winCellMat.color.copy(soft).lerp(accent, 0.1);
     }
 
-    winBarMat.color.copy(accent);
-    winBarMat.emissive.copy(accent).multiplyScalar(dark ? 0.28 : 0.14);
-    winRingMat.color.copy(accent);
+    vividColor(xMat.color, p0, dark);
+    vividColor(oMat.color, p1, dark);
+    winRimMat.color.copy(accent);
+    winRimMat.emissive.copy(accent).multiplyScalar(dark ? 0.25 : 0.1);
+    winBarMat.color.copy(goldTint);
+    winBarMat.emissive.copy(goldTint).multiplyScalar(dark ? 0.24 : 0.16);
   }
 
   function createMark(value) {
@@ -256,23 +262,15 @@ export function create(stage) {
       const mz = (a.z + c.z) / 2;
       const dx = c.x - a.x;
       const dz = c.z - a.z;
-      const span = Math.hypot(dx, dz) + 1.1;
+      const span = Math.hypot(dx, dz) + 1.15;
       const angle = Math.atan2(-dz, dx);
 
-      // Tono del ganador o acento
-      if (model.winner === 'X') tmpColor.copy(xMat.color);
-      else if (model.winner === 'O') tmpColor.copy(oMat.color);
-      else tmpColor.copy(stage.css('--accent'));
-      winBarMat.color.copy(tmpColor).lerp(lightLift, 0.16);
-      winBarMat.emissive.copy(tmpColor).multiplyScalar(0.24);
-
       if (lineKey !== lastLineKey) {
-        const y = TOP_Y + 0.09 + CELL_H + MARK_H + 0.14;
+        const y = TOP_Y + 0.09 + CELL_H + MARK_H + 0.13;
         winBar.visible = true;
         winBar.position.set(mx, y, mz);
         winBar.rotation.set(0, angle, 0);
-        // CapsuleGeometry(0.11, 1) tiene largo total 1.22; ajustamos la geometría al span exacto
-        const nextGeo = new THREE.CapsuleGeometry(0.11, Math.max(0.2, span - 0.22), 10, 20).rotateZ(Math.PI / 2);
+        const nextGeo = new THREE.CapsuleGeometry(0.115, Math.max(0.2, span - 0.23), 10, 20).rotateZ(Math.PI / 2);
         winBar.geometry.dispose();
         winBar.geometry = nextGeo;
         if (first) {
@@ -292,8 +290,8 @@ export function create(stage) {
   function dispose() {
     if (disposed) return;
     disposed = true;
-    for (const geo of [baseGeo, cellGeo, ringGeo, xGeo, oGeo, winBar.geometry]) geo?.dispose?.();
-    for (const mat of [baseMat, cellMat, winCellMat, xMat, oMat, winBarMat, winRingMat]) mat?.dispose?.();
+    for (const geo of [baseGeo, cellGeo, winRimGeo, xGeo, oGeo, winBar.geometry]) geo?.dispose?.();
+    for (const mat of [baseMat, cellMat, winCellMat, xMat, oMat, winBarMat, winRimMat]) mat?.dispose?.();
     cells.clear();
     marks.clear();
   }
