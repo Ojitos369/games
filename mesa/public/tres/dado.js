@@ -34,9 +34,9 @@ export function createDie() {
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(WIDTH, HEIGHT, false); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
   const canvas = renderer.domElement; canvas.setAttribute('aria-hidden', 'true');
   const scene = new THREE.Scene(); const camera = new THREE.PerspectiveCamera(26, WIDTH / HEIGHT, 0.1, 40); camera.setViewOffset(WIDTH, HEIGHT, 0, -DROP, WIDTH, HEIGHT);
-  const sun = new THREE.DirectionalLight(0xffffff, 1.9); sun.position.set(-2.2, 6, 2.6); sun.castShadow = true; sun.shadow.mapSize.set(512, 512); sun.shadow.normalBias = 0.02; sun.shadow.radius = 4;
-  Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 4, bottom: -3, near: 0.1, far: 14 }); scene.add(new THREE.HemisphereLight(0xffffff, 0x8a938f, 1.7), sun);
-  const body = new THREE.MeshStandardMaterial({ roughness: 0.5 }); const dots = new THREE.MeshStandardMaterial({ roughness: 0.7 });
+  const sun = new THREE.DirectionalLight(0xffffff, 1.9); sun.position.set(-1.3, 6, 1.1); sun.castShadow = true; sun.shadow.mapSize.set(512, 512); sun.shadow.normalBias = 0.02; sun.shadow.radius = 4;
+  Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 4, bottom: -3, near: 0.1, far: 14 }); scene.add(new THREE.HemisphereLight(0xffffff, 0x8a938f, 1.5), sun);
+  const body = new THREE.MeshStandardMaterial({ roughness: 0.5 }); const dots = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7 });
   const cube = new THREE.Mesh(roundedCube(), body); cube.castShadow = true; const die = new THREE.Group(); die.add(cube, pips(dots));
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(12, 12).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.24 })); floor.receiveShadow = true; scene.add(die, floor);
   const rest = new THREE.Quaternion(); const turn = new THREE.Quaternion(); const axis = new THREE.Vector3(); const side = new THREE.Vector3(); let yaw = 0; let job = 0;
@@ -53,8 +53,8 @@ export function createDie() {
     canvas,
     get lost() { return renderer.getContext().isContextLost(); },
     /** Cae y se detiene en value. Resuelve al quedar quieto; ms=0 lo muestra ya detenido. */
-    roll(value, ms, color, ink) {
-      const mine = ++job; body.color.set(color); dots.color.set(ink);
+    roll(value, ms, color) {
+      const mine = ++job; body.color.set(color);
       rest.setFromUnitVectors(side.set(...NORMALS[value]), UP); yaw = (Math.random() - 0.5) * 0.36; axis.set(0.35 * (Math.random() - 0.5), 0, 1).normalize();
       if (!ms) { pose(1); return Promise.resolve(); }
       pose(0); // compila antes de contar el tiempo
