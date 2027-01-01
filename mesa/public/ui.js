@@ -34,6 +34,11 @@ const PATHS = {
   ungroup: '<rect x="2.5" y="8" width="7" height="8" rx="2"/><rect x="14.5" y="8" width="7" height="8" rx="2"/><path d="M12 5v14" stroke-dasharray="2 3"/>',
   hand: '<path d="M7 12V6.500a1.5 1.5 0 0 1 3 0V11m0-6a1.5 1.5 0 0 1 3 0v6m0-5a1.5 1.5 0 0 1 3 0v6m0-3.500a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1c-2.5 0-4-1-5.5-3L4 14.500a1.5 1.5 0 0 1 2.3-1.900L7 13.5"/>',
   eat: '<path d="M7 3v7a2 2 0 0 0 2 2v9M5 3v5M9 3v5M11 3v7a2 2 0 0 1-2 2M17 3c-2 1-3 4-3 7s1 3 3 3v8z"/>',
+  numbers: '<path d="M5 8l2-1.5V17M11 8.500a2 2 0 1 1 3.6 1.200L11 17h4M18 7h3l-2 3.500a2.7 2.7 0 1 1-1.5 5"/>',
+  palette: '<circle cx="8" cy="9" r="4"/><circle cx="16" cy="9" r="4"/><circle cx="12" cy="16" r="4"/>',
+  real: '<path d="M12 3v3M4 9l2 1.500M20 9l-2 1.5"/><rect x="6.5" y="10" width="11" height="11" rx="3"/><circle cx="12" cy="15.5" r="1.3" fill="currentColor" stroke="none"/>',
+  nest: '<circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.3 2.5 2.5 4.8-5.3"/>',
+  person: '<circle cx="12" cy="8" r="4"/><path d="M4.5 20.500c0-4 3.3-6.5 7.5-6.500s7.5 2.5 7.5 6.5"/>',
   settings: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
 };
 const PIPS = { 1: [[12, 12]], 2: [[8, 8], [16, 16]], 3: [[8, 8], [12, 12], [16, 16]], 4: [[8, 8], [16, 8], [8, 16], [16, 16]], 5: [[8, 8], [16, 8], [12, 12], [8, 16], [16, 16]], 6: [[8, 7.5], [16, 7.5], [8, 12], [16, 12], [8, 16.5], [16, 16.5]] };
@@ -73,6 +78,12 @@ export function segmented(label, options, value, onpick) {
 export const toolbar = (...items) => h('div', { class: 'toolbar', role: 'toolbar', 'aria-label': 'Acciones' }, ...items);
 export const initials = (name) => String(name || '?').trim().split(/\s+/).slice(0, 2).map((part) => [...part][0]).join('').toUpperCase();
 export const avatar = (player, index) => h('span', { class: 'avatar', style: `--p:var(--p${index % 8})`, 'aria-hidden': 'true' }, initials(player.name));
+/** Número con menos y más; onset recibe el valor ya acotado. */
+export function stepper(label, value, min, max, onset) {
+  const step = (delta) => h('button', { type: 'button', class: 'step', html: icon(delta > 0 ? 'plus' : 'minus'), 'aria-label': `${delta > 0 ? 'Más' : 'Menos'} ${label}`, 'data-k': `${label}${delta}`,
+    'aria-disabled': value + delta < min || value + delta > max ? 'true' : undefined, onclick: () => { if (value + delta >= min && value + delta <= max) onset(value + delta); } });
+  return h('span', { class: 'stepper', role: 'group', 'aria-label': label }, step(-1), h('b', {}, String(value)), step(1));
+}
 /** Barra de jugadores común. meta(player,index) devuelve texto o nodo; turn es un id o null. */
 export function playersBar(players, { me, turn = null, meta, winner = null } = {}) {
   return h('ul', { class: 'players', 'aria-label': 'Jugadores' }, players.map((player, index) => {

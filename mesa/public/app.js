@@ -2,13 +2,13 @@ import { h, icon, iconButton, segmented, avatar, toast, dialog, confirmAction, h
 import { art } from './art.js';
 
 const games = [
-  { id: 'pigs', title: 'Huella', min: 1, max: 8 },
-  { id: 'faces', title: '¿Quién se esconde?', min: 2, max: 8 },
-  { id: 'colors', title: 'Frutas', min: 1, max: 8 },
-  { id: 'tiles', title: 'Fichas', min: 1, max: 8, onlyFree: true },
-  { id: 'race', title: 'Carrera al nido', min: 1, max: 8, onlyFree: true },
-  { id: 'trio', title: 'Tres en raya', min: 2, max: 2 },
-  { id: 'pairs', title: 'Memoria', min: 2, max: 2 },
+  { id: 'pigs', title: 'Cerditos', min: 1, max: 8 },
+  { id: 'faces', title: 'Adivina quién', min: 2, max: 8 },
+  { id: 'colors', title: 'Uno', min: 1, max: 8 },
+  { id: 'tiles', title: 'Rummi', min: 1, max: 8, onlyFree: true },
+  { id: 'race', title: 'No te enojes', min: 1, max: 8, onlyFree: true },
+  { id: 'trio', title: 'Gato', min: 2, max: 2 },
+  { id: 'pairs', title: 'Memorama', min: 2, max: 2 },
 ];
 const byId = Object.fromEntries(games.map((game) => [game.id, game]));
 const range = (game) => (game.min === game.max ? `${game.min}` : `${game.min}–${game.max}`);

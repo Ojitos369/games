@@ -1,34 +1,34 @@
-const STYLE = `
-.tiles-game{--ink:#252239;--violet:#7146ed;--cream:#fffaf0;--paper:#fffdf8;color:var(--ink);font-family:ui-rounded,"Trebuchet MS",system-ui,sans-serif;max-width:980px;margin:auto;padding:clamp(12px,3vw,28px);background:var(--cream)}
-.tiles-game *{box-sizing:border-box}.tiles-head{display:flex;justify-content:space-between;gap:16px;align-items:end;margin-bottom:18px}.tiles-kicker{margin:0 0 4px;color:var(--violet);font-size:.78rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase}.tiles-title{margin:0;font-size:clamp(1.8rem,5vw,3rem);line-height:1}.tiles-help{margin:7px 0 0;max-width:620px;font-size:.92rem}.tiles-board-wrap{border:2px solid var(--ink);border-radius:22px;background:#f3e9d2;padding:10px;box-shadow:5px 5px 0 var(--ink)}
-.tiles-board{position:relative;display:grid;grid-template-columns:repeat(12,minmax(30px,1fr));grid-template-rows:repeat(8,48px);gap:4px;min-height:412px;overflow:hidden;border:2px dashed #c6ae8b;border-radius:15px;background-color:#fff3d8;background-image:linear-gradient(#ead7b5 1px,transparent 1px),linear-gradient(90deg,#ead7b5 1px,transparent 1px);background-size:calc(100% / 12) 48px;touch-action:none}
-.tile{width:42px;height:42px;border:2px solid var(--ink);border-radius:13px;color:var(--ink);font-size:1.25rem;font-weight:900;display:grid;place-items:center;box-shadow:3px 3px 0 var(--ink);cursor:grab;user-select:none;touch-action:none}.tile:active{cursor:grabbing}.tile.hand-tile{width:54px;height:54px;font-size:1.5rem}.tile.is-selected{outline:3px solid var(--violet);outline-offset:3px}.tile-note{font-size:.78rem;opacity:.72}.tiles-hands{display:flex;flex-wrap:wrap;gap:18px;margin-top:22px}.tiles-hand{flex:1 1 260px;border:2px solid var(--ink);border-radius:17px;padding:12px;background:var(--paper)}.tiles-hand h2{font-size:1rem;margin:0 0 10px}.tiles-hand-row{display:flex;flex-wrap:wrap;gap:9px;min-height:58px}.tiles-actions{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}.tiles-button{border:2px solid var(--ink);border-radius:999px;background:var(--violet);color:white;padding:9px 14px;font-weight:800;cursor:pointer}.tiles-button.secondary{background:var(--paper);color:var(--ink)}.tiles-button:disabled{opacity:.45;cursor:not-allowed}.tiles-group{position:absolute;display:flex;gap:4px;padding:4px;border:2px solid var(--ink);border-radius:14px;background:#ffffffa8;box-shadow:3px 3px 0 var(--ink);touch-action:none;cursor:grab}.tiles-group .tile{width:36px;height:36px;font-size:1rem;box-shadow:2px 2px 0 var(--ink)}.tiles-group-tools{display:flex;flex-direction:column;gap:3px}.tiles-group-tools button{border:1px solid var(--ink);background:var(--cream);border-radius:7px;cursor:pointer;font-weight:800}.tiles-status{min-height:1.3em;margin:10px 0 0;font-weight:700;color:#a33b2e}
-@media (max-width:600px){.tiles-head{display:block}.tiles-board{grid-template-rows:repeat(8,42px);background-size:calc(100% / 12) 42px}.tile{width:35px;height:35px;border-radius:10px;font-size:1rem}.tiles-game{padding:12px 8px}.tiles-board-wrap{padding:6px}.tiles-group .tile{width:32px;height:32px}}
-`;
-
-const css = () => { if (!document.getElementById('tiles-game-style')) { const style = document.createElement('style'); style.id = 'tiles-game-style'; style.textContent = STYLE; document.head.append(style); } };
-const text = (value) => document.createTextNode(String(value));
-const button = (label, onClick, secondary = false) => { const b = document.createElement('button'); b.type = 'button'; b.className = `tiles-button${secondary ? ' secondary' : ''}`; b.append(text(label)); b.addEventListener('click', onClick); return b; };
-const tileButton = (tile, extra = '') => { const b = document.createElement('button'); b.type = 'button'; b.className = `tile ${extra}`; b.style.background = tile.hex; b.title = `Ficha ${tile.number}, ${tile.color}`; b.append(text(tile.number)); return b; };
-
+import { h, icon, iconButton, mount, playersBar, segmented, toolbar } from './ui.js';
+const ORDER = ['coral', 'azul', 'menta', 'uva', 'comodín']; const local = new WeakMap();
+const byNumber = (a, b) => (a.number ?? 99) - (b.number ?? 99) || ORDER.indexOf(a.color) - ORDER.indexOf(b.color);
+const byColor = (a, b) => ORDER.indexOf(a.color) - ORDER.indexOf(b.color) || (a.number ?? 99) - (b.number ?? 99);
+/** Ordena una jugada; en una escalera el comodín ocupa el hueco. */
+export function arrange(tiles) {
+  const jokers = tiles.filter((tile) => tile.joker); const rest = tiles.filter((tile) => !tile.joker).sort(byNumber);
+  if (rest.length < 2 || rest.every((tile) => tile.number === rest[0].number)) return [...rest, ...jokers];
+  const out = [rest[0]];
+  for (const tile of rest.slice(1)) { let gap = tile.number - out.findLast((item) => !item.joker).number - 1; while (gap-- > 0 && jokers.length) out.push(jokers.shift()); out.push(tile); }
+  return [...out, ...jokers];
+}
 export function render(el, g, ctx) {
-  css();
-  el.replaceChildren();
-  const root = document.createElement('section'); root.className = 'tiles-game';
-  const head = document.createElement('header'); head.className = 'tiles-head';
-  const intro = document.createElement('div'); const kicker = document.createElement('p'); kicker.className = 'tiles-kicker'; kicker.append(text('Mesa libre')); const title = document.createElement('h1'); title.className = 'tiles-title'; title.append(text('Fichas de color')); const help = document.createElement('p'); help.className = 'tiles-help'; help.append(text('Toma fichas, colócalas y muévelas sin turnos ni reloj. Arrastra con el dedo o el ratón.')); intro.append(kicker, title, help); head.append(intro); root.append(head);
-  const status = document.createElement('p'); status.className = 'tiles-status';
-  const boardWrap = document.createElement('div'); boardWrap.className = 'tiles-board-wrap';
-  const actions = document.createElement('div'); actions.className = 'tiles-actions';
-  const selected = new Set();
-  const board = document.createElement('div'); board.className = 'tiles-board';
-  const byId = new Map(g.tiles.map((tile) => [tile.id, tile]));
-  const boardPoint = (event) => { const rect = board.getBoundingClientRect(); return { x: Math.max(0, Math.min(g.board.columns - 1, Math.floor((event.clientX - rect.left) / (rect.width / g.board.columns)))), y: Math.max(0, Math.min(g.board.rows - 1, Math.floor((event.clientY - rect.top) / (rect.height / g.board.rows)))) }; };
-  const drag = (node, startAction) => { let moved = false; let start = null; node.addEventListener('pointerdown', (event) => { event.preventDefault(); node.setPointerCapture?.(event.pointerId); start = { x: event.clientX, y: event.clientY }; }); node.addEventListener('pointermove', (event) => { if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 7) moved = true; }); node.addEventListener('pointerup', (event) => { if (moved) { const point = boardPoint(event); startAction(point); } start = null; setTimeout(() => { moved = false; }, 0); }); return () => moved; };
-  const addTile = (tile, isHand = false) => { const node = tileButton(tile, isHand ? 'hand-tile' : ''); node.style.position = isHand ? '' : 'absolute'; if (!isHand) { node.style.left = `calc(${tile.x} * (100% / ${g.board.columns}) + 3px)`; node.style.top = `${tile.y * 48 + 3}px`; } const wasMoved = drag(node, (point) => ctx.send(isHand ? { type: 'place', tileId: tile.id, ...point } : { type: 'move', tileId: tile.id, ...point })); node.addEventListener('click', () => { if (!wasMoved()) { if (isHand) ctx.send({ type: 'place', tileId: tile.id, x: 5, y: 4 }); else { selected.has(tile.id) ? selected.delete(tile.id) : selected.add(tile.id); node.classList.toggle('is-selected', selected.has(tile.id)); } } }); node.addEventListener('dblclick', () => { if (!isHand) ctx.send({ type: 'take', tileId: tile.id }); }); if (!isHand) board.append(node); return node; };
-  g.tiles.filter((tile) => tile.owner === null).forEach((tile) => addTile(tile));
-  g.groups.forEach((group) => { const box = document.createElement('div'); box.className = 'tiles-group'; box.style.left = `calc(${group.x} * (100% / ${g.board.columns}))`; box.style.top = `${group.y * 48}px`; const wasMoved = drag(box, (point) => ctx.send({ type: 'move-group', groupId: group.id, ...point })); group.tileIds.map((id) => byId.get(id)).filter(Boolean).forEach((tile, index) => { const node = tileButton(tile); node.title = `Ficha ${tile.number} del grupo`; node.addEventListener('click', (event) => { event.stopPropagation(); if (!wasMoved()) selected.has(tile.id) ? selected.delete(tile.id) : selected.add(tile.id); }); box.append(node); const tool = document.createElement('div'); tool.className = 'tiles-group-tools'; if (index > 0) { const up = document.createElement('button'); up.append(text('↑')); up.addEventListener('click', () => ctx.send({ type: 'reorder', groupId: group.id, from: index, to: index - 1 })); tool.append(up); } if (index < group.tileIds.length - 1) { const down = document.createElement('button'); down.append(text('↓')); down.addEventListener('click', () => ctx.send({ type: 'reorder', groupId: group.id, from: index, to: index + 1 })); tool.append(down); } box.append(tool); }); board.append(box); });
-  boardWrap.append(board); root.append(boardWrap);
-  const handArea = document.createElement('div'); handArea.className = 'tiles-hands'; const hand = document.createElement('section'); hand.className = 'tiles-hand'; const handTitle = document.createElement('h2'); handTitle.append(text(`Tu mano · ${g.hand.length}`)); const handRow = document.createElement('div'); handRow.className = 'tiles-hand-row'; g.hand.forEach((tile) => handRow.append(addTile(tile, true))); hand.append(handTitle, handRow); handArea.append(hand);
-  actions.append(button('Formar grupo con fichas seleccionadas', () => { if (selected.size < 2) { status.textContent = 'Selecciona al menos dos fichas del tablero.'; return; } ctx.send({ type: 'group', tileIds: [...selected] }); }, true)); actions.append(button('Quitar selección', () => { selected.clear(); status.textContent = ''; }, true)); root.append(actions, handArea, status); el.append(root);
+  const st = local.get(el) || { picked: new Set(), sort: 'color' }; local.set(el, st);
+  const byId = new Map([...g.tiles, ...g.hand].map((tile) => [tile.id, tile])); const inHand = new Set(g.hand.map((tile) => tile.id));
+  st.picked = new Set([...st.picked].filter((id) => byId.has(id))); // alguien pudo llevarse una ficha elegida
+  const redraw = () => render(el, g, ctx); const picked = [...st.picked].map((id) => byId.get(id)); const fromTable = picked.filter((tile) => !inHand.has(tile.id));
+  const toggle = (id) => { if (!st.picked.delete(id)) st.picked.add(id); redraw(); };
+  const play = (group) => { const ids = new Set([...(group?.tileIds || []), ...st.picked]); st.picked.clear(); redraw(); ctx.send({ type: 'play', tileIds: arrange([...ids].map((id) => byId.get(id))).map((tile) => tile.id), groupId: group?.id }); };
+  const tile = (item) => h('button', { type: 'button', class: `tile t-${item.joker ? 'joker' : item.color}`, 'data-k': item.id, 'aria-pressed': String(st.picked.has(item.id)), 'aria-label': item.joker ? 'Comodín' : `${item.number} ${item.color}`, onclick: () => toggle(item.id) }, item.joker ? '★' : String(item.number));
+  const counts = Object.fromEntries(g.players.map((player) => [player.id, player.handCount]));
+  mount(el,
+    playersBar(ctx.players, { me: ctx.id, meta: (player) => String(counts[player.id] ?? 0) }),
+    h('div', { class: 'melds', role: 'group', 'aria-label': 'Mesa' },
+      g.groups.map((group) => h('div', { class: 'meld' }, group.tileIds.map((id) => byId.get(id)).filter(Boolean).map(tile),
+        picked.some((item) => !group.tileIds.includes(item.id)) ? h('button', { type: 'button', class: 'meld-add', 'data-k': `a${group.id}`, tip: 'Añadir aquí', html: icon('plus'), onclick: () => play(group) }) : null)),
+      picked.length ? h('button', { type: 'button', class: 'meld-new', 'data-k': 'new', tip: 'Nueva jugada', html: icon('plus'), onclick: () => play() }) : g.groups.length ? null : h('p', { class: 'status' }, 'Elige fichas para bajar')),
+    h('div', { class: 'rack', role: 'group', 'aria-label': 'Tu mano' }, [...g.hand].sort(st.sort === 'color' ? byColor : byNumber).map(tile)),
+    toolbar(iconButton('plus', `Robar una ficha. Quedan ${g.bagCount}`, () => ctx.send({ type: 'draw' }), { disabled: !g.bagCount, label: String(g.bagCount) }),
+      iconButton('hand', 'Llevar a tu mano', () => { const tileIds = fromTable.map((item) => item.id); st.picked.clear(); ctx.send({ type: 'take', tileIds }); }, { disabled: !fromTable.length }),
+      iconButton('close', 'Quitar selección', () => { st.picked.clear(); redraw(); }, { disabled: !picked.length }), iconButton('undo', 'Deshacer', () => ctx.send({ type: 'undo' }), { disabled: !g.canUndo }),
+      segmented('Ordenar mano', [{ value: 'color', icon: 'palette', tip: 'Ordenar por color' }, { value: 'number', icon: 'numbers', tip: 'Ordenar por número' }], st.sort, (value) => { st.sort = value; redraw(); })),
+  );
 }

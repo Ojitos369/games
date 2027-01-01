@@ -1,0 +1,50 @@
+// Tablero Huella: reproduce las posiciones del tablero físico (huella/tablero.png).
+import { h, dieFace } from './ui.js';
+export const ANIMALS = [{ id: 'gato', name: 'Gato', src: './huella/gato.png' }, { id: 'perro', name: 'Perro salchicha', src: './huella/perro.png' }, { id: 'cerdito', name: 'Cerdito', emoji: '🐷' }];
+const animalOf = (id) => ANIMALS.find((animal) => animal.id === id) || ANIMALS[2];
+const PAD = 'M456 388Q550 322 644 388L716 458Q750 492 738 540L712 640Q704 672 674 686L588 716Q550 728 512 716L426 686Q396 672 388 640L362 540Q350 492 384 458Z';
+const ZONES = {
+  1: { shape: '<circle cx="235" cy="420" r="102"/>', slots: [[235, 420]], label: [235, 352] },
+  2: { shape: '<circle cx="865" cy="420" r="102"/>', slots: [[888, 380], [841, 462]], label: [802, 380] },
+  3: { shape: '<circle cx="424" cy="255" r="118"/>', slots: [[424, 198], [373, 284], [474, 284]], label: [350, 205] },
+  4: { shape: '<circle cx="677" cy="255" r="118"/>', slots: [[628, 207], [725, 207], [628, 304], [725, 304]], label: [677, 166] },
+  5: { shape: `<path d="${PAD}"/>`, slots: [[415, 516], [451, 617], [550, 661], [649, 617], [685, 516]], label: [550, 400] },
+  6: { shape: '<circle cx="550" cy="530" r="80"/>', slots: [[550, 530]], label: [550, 530] },
+};
+const NS = 'http://www.w3.org/2000/svg';
+const s = (tag, attrs = {}, ...children) => { const node = document.createElementNS(NS, tag); for (const [key, value] of Object.entries(attrs)) if (value !== undefined) node.setAttribute(key, value); node.append(...children.filter(Boolean)); return node; };
+const press = (node, run) => { node.addEventListener('click', (event) => { event.stopPropagation(); run(); }); node.addEventListener('keydown', (event) => { if (event.target === node && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); event.stopPropagation(); run(); } }); };
+
+function token([x, y], piece, selected) {
+  const animal = animalOf(piece.animal);
+  const body = animal.src ? s('image', { href: animal.src, x: x - 33, y: y - 33, width: 66, height: 66 }) : s('text', { x, y: y + 2, class: 'paw-emoji' }, animal.emoji);
+  return s('g', { class: `paw-token${selected ? ' selected' : ''}`, style: `--p:var(--p${piece.owner % 8})` }, s('circle', { cx: x, cy: y, r: 42 }), body);
+}
+/** pieces: [{id, spot, owner (índice), animal, mine}] · active: zonas que responden · onPiece opcional. */
+export function pawBoard({ pieces, active, onZone, onPiece, selected, players }) {
+  const board = s('svg', { viewBox: '118 118 864 622', class: 'paw-board', role: 'group', 'aria-label': 'Tablero' });
+  board.append(s('path', { class: 'paw-frame', d: 'M235 302a118 118 0 0 0 0 236c40 0 78-8 100 30l34 84c10 26 26 40 52 50l96 32q33 10 66 0l96-32c26-10 42-24 52-50l34-84c22-38 60-30 100-30a118 118 0 0 0 0-236c-40 0-58-10-58-48a130 130 0 0 0-257-62 130 130 0 0 0-257 62c0 38-18 48-58 48z' }));
+  for (const [key, zone] of Object.entries(ZONES)) {
+    const spot = Number(key); const here = pieces.filter((piece) => piece.spot === spot); const on = active.includes(spot);
+    const group = s('g', { class: `paw-zone z${spot}${on ? ' on' : ''}${on && active.length === 1 ? ' only' : ''}`, role: 'button', tabindex: on ? 0 : -1, 'data-k': `z${spot}`, 'aria-disabled': on ? undefined : 'true', 'aria-label': `${spot === 6 ? 'Salida' : `Corral ${spot}`}: ${here.length}${spot === 6 ? '' : ` de ${spot}`}` });
+    const shape = document.createElementNS(NS, 'g'); shape.innerHTML = zone.shape; group.append(shape);
+    if (on) press(group, () => onZone(spot));
+    if (spot === 6) group.append(s('text', { x: 550, y: 532, class: 'paw-exit' }, here.length ? String(here.length) : '6'));
+    else {
+      zone.slots.forEach(([cx, cy]) => group.append(s('circle', { cx, cy, r: 41, class: 'paw-slot' })));
+      if (spot !== 1) group.append(s('text', { x: zone.label[0], y: zone.label[1], class: 'paw-number' }, String(spot)));
+      here.slice(0, spot).forEach((piece, index) => {
+        const node = token(zone.slots[index], piece, piece.id === selected);
+        node.append(s('title', {}, `${players[piece.owner]?.name || ''} · ${animalOf(piece.animal).name}`));
+        if (onPiece && piece.mine) { node.setAttribute('role', 'button'); node.setAttribute('tabindex', '0'); node.setAttribute('data-k', piece.id); node.setAttribute('aria-label', `Tu ficha en el corral ${spot}`); press(node, () => onPiece(piece)); }
+        group.append(node);
+      });
+      if (here.length > spot) group.append(s('g', { class: 'paw-more' }, s('circle', { cx: zone.slots.at(-1)[0] + 34, cy: zone.slots.at(-1)[1] - 34, r: 27 }), s('text', { x: zone.slots.at(-1)[0] + 34, y: zone.slots.at(-1)[1] - 33 }, `+${here.length - spot}`)));
+    }
+    board.append(group);
+  }
+  return board;
+}
+export const die = (value, tip, onclick, disabled) => h('button', { type: 'button', class: `die${value ? '' : ' idle'}`, 'data-k': 'die', tip, 'aria-label': value ? `${tip}. Salió ${value}` : tip, html: dieFace(value), 'aria-disabled': disabled ? 'true' : undefined, onclick: disabled ? undefined : onclick });
+export const animalIcon = (id) => { const animal = animalOf(id); return animal.src ? h('img', { class: 'animal', src: animal.src, alt: animal.name }) : h('span', { class: 'animal', role: 'img', 'aria-label': animal.name }, animal.emoji); };
+export const animalPicker = (value, onpick) => h('div', { class: 'animals', role: 'group', 'aria-label': 'Tu ficha' }, ANIMALS.map((animal) => h('button', { type: 'button', tip: animal.name, 'data-k': animal.id, 'aria-pressed': String(value === animal.id), onclick: () => onpick(animal.id) }, animalIcon(animal.id))));

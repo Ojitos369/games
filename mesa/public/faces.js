@@ -1,44 +1,89 @@
-const STYLE = `.faces-game{--cream:#fffaf0;--ink:#252239;--violet:#7146ed;--soft:#eee8ff;box-sizing:border-box;background:var(--cream);color:var(--ink);font:15px/1.45 system-ui,sans-serif;padding:clamp(12px,3vw,24px);border-radius:20px;min-width:0}.faces-game *{box-sizing:border-box}.faces-game h1,.faces-game h2,.faces-game p{margin:0}.faces-game .fg-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px}.faces-game .fg-kicker{color:var(--violet);font-weight:800;font-size:12px;letter-spacing:.1em;text-transform:uppercase}.faces-game h1{font-size:clamp(27px,5vw,42px);line-height:1.1}.faces-game h2{font-size:19px}.faces-game .fg-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(230px,310px);gap:16px;align-items:start}.faces-game .fg-panel{background:white;border:2px solid var(--ink);border-radius:18px;box-shadow:4px 4px 0 var(--ink);padding:16px;min-width:0}.faces-game .fg-stack{display:grid;gap:12px}.faces-game .fg-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.faces-game .fg-note{background:var(--soft);border-radius:12px;padding:11px 13px;overflow-wrap:anywhere}.faces-game .fg-muted{color:#625d78;font-size:13px}.faces-game .fg-btn{font:inherit;font-weight:750;background:var(--violet);color:white;border:2px solid var(--ink);border-radius:11px;padding:9px 13px;cursor:pointer}.faces-game .fg-btn.fg-alt{background:white;color:var(--ink)}.faces-game button:disabled{opacity:.48;cursor:not-allowed}.faces-game :focus-visible{outline:3px solid var(--violet);outline-offset:3px}.faces-game .fg-input{font:inherit;color:var(--ink);background:white;border:2px solid var(--ink);border-radius:10px;padding:9px;min-width:0;width:100%}.faces-game .fg-board{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:10px}.faces-game .fg-tile{display:block;min-width:0;border:2px solid var(--ink);border-radius:13px;background:var(--cream);padding:0;overflow:hidden;color:var(--ink);text-align:left;font:inherit}.faces-game button.fg-tile{cursor:pointer}.faces-game .fg-picture{display:grid;place-items:center;width:100%;aspect-ratio:1;background:var(--soft);font-size:clamp(28px,6vw,55px);overflow:hidden}.faces-game .fg-picture img{width:100%;height:100%;object-fit:cover}.faces-game .fg-label{display:block;padding:7px;font-weight:750;font-size:13px;overflow-wrap:anywhere}.faces-game .fg-out{opacity:.42;filter:grayscale(1)}.faces-game .fg-selected{outline:3px solid var(--violet);outline-offset:1px;background:var(--soft)}.faces-game .fg-edit{display:grid;gap:6px;align-content:start}.faces-game .fg-edit .fg-btn{padding:5px;font-size:12px}.faces-game .fg-log{padding:0;margin:0;list-style:none;display:grid;gap:8px}.faces-game .fg-log li{border-bottom:1px dashed #c8c1df;padding-bottom:7px;font-size:13px;overflow-wrap:anywhere}.faces-game .fg-error{color:#9d2d43;font-weight:700}.faces-game .fg-file{display:none}@media(max-width:720px){.faces-game .fg-layout{grid-template-columns:1fr}.faces-game .fg-panel{padding:12px;box-shadow:3px 3px 0 var(--ink)}.faces-game .fg-board{grid-template-columns:repeat(auto-fill,minmax(85px,1fr));gap:8px}.faces-game .fg-btn{min-height:42px}}`;
-const states = new WeakMap(); const avatars = new Set(['🌼', '🧢', '🦊', '🎈', '🌙', '🍀', '⭐', '🎒']);
-function node(tag, className, text) { const n = document.createElement(tag); if (className) n.className = className; if (text != null) n.textContent = text; return n; }
-function button(text, fn, alt = false, disabled = false) { const b = node('button', `fg-btn${alt ? ' fg-alt' : ''}`, text); b.type = 'button'; b.disabled = disabled; b.addEventListener('click', fn); return b; }
-function panel() { return node('section', 'fg-panel fg-stack'); } function note(text) { return node('p', 'fg-note', text); }
-function input(value, placeholder, max) { const n = node('input', 'fg-input'); n.value = value; n.placeholder = placeholder; n.maxLength = max; return n; }
-function picture(card) { const p = node('span', 'fg-picture'); if (typeof card.image === 'string' && /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(card.image)) { const img = node('img'); img.alt = ''; img.src = card.image; p.append(img); } else p.textContent = avatars.has(card.image) ? card.image : '🙂'; return p; }
-function send(st, action) { try { const result = st.ctx.send(action); if (result?.catch) result.catch((error) => { st.error = error?.message || 'No se pudo enviar.'; draw(st); }); } catch (error) { st.error = error?.message || 'No se pudo enviar.'; draw(st); } }
-function compress(file) { return new Promise((resolve, reject) => { if (!file.type.startsWith('image/') || file.size > 15 * 1024 * 1024) { reject(new Error('Elige imágenes de hasta 15 MB.')); return; } const url = URL.createObjectURL(file); const img = new Image(); const finish = () => URL.revokeObjectURL(url); img.onload = () => { try { const canvas = document.createElement('canvas'); canvas.width = 128; canvas.height = 128; const c = canvas.getContext('2d'); const scale = Math.max(128 / img.width, 128 / img.height); c.fillStyle = '#eee8ff'; c.fillRect(0, 0, 128, 128); c.drawImage(img, (128 - img.width * scale) / 2, (128 - img.height * scale) / 2, img.width * scale, img.height * scale); resolve({ name: file.name.replace(/\.[^.]+$/, '').slice(0, 40) || 'Personaje', image: canvas.toDataURL('image/jpeg', .72) }); } catch { reject(new Error('No se pudo convertir la foto.')); } finally { finish(); } }; img.onerror = () => { finish(); reject(new Error('No se pudo abrir la foto.')); }; img.src = url; }); }
-function draw(st) {
-  const { el, g, ctx } = st; const root = node('div', 'faces-game'); const head = node('header', 'fg-head'); const title = node('div');
-  title.append(node('p', 'fg-kicker', 'Mesa · Caras'), node('h1', '', '¿Quién se esconde?'), node('p', 'fg-muted', `Ronda ${g.round} · ${ctx.players.find((p) => p.id === ctx.id)?.name || 'Jugador'} · ${g.free ? 'reglas libres' : 'modo guiado'}`)); head.append(title);
-  const host = g.host === ctx.id; const playing = g.phase === 'playing'; const guidedTurn = !g.free && g.turn === ctx.id; const dirty = JSON.stringify(st.draft) !== st.signature;
-  if (g.phase === 'config' && host) head.append(button('Empezar partida', () => send(st, { type: 'begin' }), false, dirty || ctx.players.length < 2));
-  if (playing && host) head.append(button('Nueva ronda', () => send(st, { type: 'next' }), true)); if (g.phase === 'won' && host) head.append(button('Nueva ronda', () => send(st, { type: 'next' })));
-  const layout = node('div', 'fg-layout'); const boardPanel = panel(); const side = panel(); const board = node('div', 'fg-board');
-  if (g.phase === 'config') {
-    boardPanel.append(node('h2', '', host ? 'Prepara el mazo' : 'Mazo de la sala'), note(host ? 'Edita nombres o añade fotos. Guarda el mazo antes de empezar.' : 'La persona anfitriona prepara el mazo.'));
-    if (host) { const file = node('input', 'fg-file'); file.type = 'file'; file.accept = 'image/*'; file.multiple = true; file.addEventListener('change', async () => { try { const files = [...file.files]; if (files.length > 24 - st.draft.length) throw new Error('El mazo admite hasta 24 personajes.'); st.draft.push(...await Promise.all(files.map(compress))); st.error = ''; draw(st); } catch (error) { st.error = error.message; draw(st); } }); boardPanel.append(button('Añadir fotos', () => file.click(), true), file); }
-    (host ? st.draft : g.deck).forEach((card, index) => { if (!host) { const tile = node('div', 'fg-tile'); tile.append(picture(card), node('span', 'fg-label', card.name)); board.append(tile); return; } const edit = node('div', 'fg-edit'); const tile = node('div', 'fg-tile'); tile.append(picture(card)); const name = input(card.name, 'Nombre', 40); name.setAttribute('aria-label', `Nombre del personaje ${index + 1}`); name.addEventListener('input', () => { card.name = name.value; updateSave(); }); edit.append(tile, name, button('Quitar', () => { st.draft.splice(index, 1); draw(st); }, true, st.draft.length <= 2)); board.append(edit); }); boardPanel.append(board);
-    if (host) { const save = button('Guardar mazo', () => { if (st.draft.some((c) => !c.name.trim()) || new Set(st.draft.map((c) => c.name.trim().toLocaleLowerCase('es'))).size !== st.draft.length) { st.error = 'Usa nombres distintos y completos.'; draw(st); return; } st.error = ''; send(st, { type: 'deck', cards: st.draft.map((c) => ({ name: c.name.trim(), image: c.image })) }); }, false, !dirty); function updateSave() { save.disabled = JSON.stringify(st.draft) === st.signature; const start = head.querySelector('button'); if (start) start.disabled = !save.disabled || ctx.players.length < 2; } boardPanel.append(save); }
-  } else {
-    const people = g.players?.length ? g.players : ctx.players; const selectedRival = st.rivalId || (g.rival && g.rival !== ctx.id ? g.rival : people.find((p) => p.id !== ctx.id)?.id); const rivalName = people.find((p) => p.id === selectedRival)?.name || g.rivalName || 'un rival';
-    boardPanel.append(node('h2', '', st.guessing ? 'Elige tu intento' : 'Tu tablero privado'), note(st.guessing ? `¿Qué personaje tiene ${rivalName}?` : (g.free ? 'Descarta o restaura cartas. En reglas libres puedes preguntar y adivinar sin turnos.' : 'Toca una carta para descartarla o recuperarla.')));
-    g.deck.forEach((card) => { const out = g.discarded.includes(card.id); const tile = node('button', `fg-tile${!st.guessing && out ? ' fg-out' : ''}${st.guessing && st.choice === card.id ? ' fg-selected' : ''}`); tile.type = 'button'; tile.append(picture(card), node('span', 'fg-label', card.name)); tile.disabled = !playing; tile.setAttribute('aria-pressed', String(st.guessing ? st.choice === card.id : out)); tile.addEventListener('click', () => { if (st.guessing) { st.choice = card.id; draw(st); } else if (g.free && !g.secret) send(st, { type: 'choose-secret', cardId: card.id }); else send(st, { type: 'discard', cardId: card.id }); }); board.append(tile); }); boardPanel.append(board);
-    if (g.free && playing && !g.secret) boardPanel.append(note('Elige una carta para que sea tu personaje secreto.'));
-    if (st.guessing && playing) boardPanel.append(button('Confirmar intento', () => { const cardId = st.choice; st.guessing = false; st.choice = null; send(st, { type: 'guess', cardId, rivalId: selectedRival }); }, false, !st.choice || (!g.free && !guidedTurn)), button('Cancelar', () => { st.guessing = false; st.choice = null; draw(st); }, true));
-    const own = g.deck.find((card) => card.id === g.secret); if (own) side.append(note(`Tu personaje secreto es ${own.name}.`));
-    if (playing) {
-      if (g.free) { const select = node('select', 'fg-input'); people.filter((p) => p.id !== ctx.id).forEach((p) => { const option = node('option', '', p.name); option.value = p.id; option.selected = p.id === selectedRival; select.append(option); }); select.addEventListener('change', () => { st.rivalId = select.value; }); side.append(node('h2', '', 'Elige un rival'), select); }
-      const canAct = g.free || guidedTurn; side.append(node('h2', '', canAct ? 'Tu turno' : 'Turno de otro jugador'));
-      if (g.question) { const asker = people.find((p) => p.id === g.question.by)?.name || 'Rival'; side.append(note(`${asker} pregunta: ${g.question.text}`)); if (g.question.to === ctx.id) ['Sí', 'No', 'Tal vez'].forEach((answer) => side.append(button(answer, () => send(st, { type: 'answer', questionId: g.question.id, answer }), true))); else side.append(node('p', 'fg-muted', 'Esperando la respuesta del rival señalado.')); }
-      else if (canAct) { const question = input(st.question, '¿Tiene sombrero?', 120); question.setAttribute('aria-label', 'Pregunta para el rival'); question.addEventListener('input', () => { st.question = question.value; }); side.append(question, button('Preguntar', () => { if (question.value.trim().length < 3) { st.error = 'Escribe al menos 3 caracteres.'; draw(st); return; } send(st, { type: 'ask', text: question.value, rivalId: selectedRival }); st.question = ''; }), button('Adivinar personaje', () => { st.guessing = true; st.choice = null; draw(st); }, true)); } else side.append(node('p', 'fg-muted', 'Espera tu turno.'));
-    } else if (g.phase === 'won') side.append(note(`Ganó ${g.winner?.name || 'un jugador'}. Personaje: ${g.winner?.card?.name || ''}`));
-  }
-  side.append(node('h2', '', 'Actividad')); const log = node('ul', 'fg-log'); for (const item of g.log ?? []) log.append(node('li', '', `${item.by} · ${item.text}`)); if (!log.childElementCount) log.append(node('li', 'fg-muted', 'Aquí aparecerá la actividad.')); side.append(log);
-  if (st.error) side.append(node('p', 'fg-error', st.error), button('Cerrar aviso', () => { st.error = ''; draw(st); }, true)); layout.append(boardPanel, side); root.append(layout); el.replaceChildren(root);
+import { h, icon, iconButton, mount, playersBar, segmented, showHistory, status, toast, toolbar } from './ui.js';
+const local = new WeakMap(); const MAX_CARDS = 24;
+const JPEG = /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/;
+const picture = (card) => h('span', { class: 'face-picture' }, JPEG.test(card.image) ? h('img', { src: card.image, alt: '' }) : card.image);
+const cards = (deck) => JSON.stringify(deck.map(({ name, image }) => [name.trim(), image]));
+
+/** Recorta al centro y comprime a 192 px; baja la calidad hasta caber en el límite del servidor. */
+function compress(file) {
+  return new Promise((resolve, reject) => {
+    if (!file.type.startsWith('image/') || file.size > 15 * 1024 * 1024) { reject(new Error('Elige imágenes de hasta 15 MB')); return; }
+    const url = URL.createObjectURL(file); const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const canvas = document.createElement('canvas'); canvas.width = canvas.height = 192; const c = canvas.getContext('2d');
+      const scale = Math.max(192 / img.width, 192 / img.height);
+      c.fillStyle = '#fff'; c.fillRect(0, 0, 192, 192); c.drawImage(img, (192 - img.width * scale) / 2, (192 - img.height * scale) / 2, img.width * scale, img.height * scale);
+      let image; for (const quality of [0.8, 0.65, 0.5, 0.35]) { image = canvas.toDataURL('image/jpeg', quality); if (image.length <= 80_000) break; }
+      resolve({ name: file.name.replace(/\.[^.]+$/, '').slice(0, 40) || 'Personaje', image });
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('No se pudo abrir la foto')); };
+    img.src = url;
+  });
 }
+
+function setup(st) {
+  const { el, g, ctx } = st; const host = g.host === ctx.id; const hostName = ctx.players.find((player) => player.id === g.host)?.name || '';
+  if (!host) { mount(el, h('div', { class: 'faces' }, g.deck.map((card) => h('div', { class: 'face' }, picture(card), h('span', { class: 'face-name' }, card.name)))), status(`${hostName} prepara las cartas`)); return; }
+  const file = h('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true, onchange: async () => {
+    const files = [...file.files];
+    if (files.length > MAX_CARDS - st.draft.length) { toast(`Máximo ${MAX_CARDS} cartas`, true); return; }
+    const done = await Promise.allSettled(files.map(compress));
+    st.draft.push(...done.filter((item) => item.status === 'fulfilled').map((item) => item.value));
+    const failed = done.find((item) => item.status === 'rejected'); if (failed) toast(failed.reason.message, true);
+    if (st.g.phase === 'config') draw(st);
+  } });
+  const begin = async () => {
+    const deck = st.draft.map((card) => ({ name: card.name.trim(), image: card.image }));
+    if (deck.some((card) => !card.name)) { toast('Falta un nombre', true); return; }
+    if (new Set(deck.map((card) => card.name.toLocaleLowerCase('es'))).size !== deck.length) { toast('Hay nombres repetidos', true); return; }
+    if (deck.length < ctx.players.length) { toast('Hace falta una carta por jugador', true); return; }
+    if (cards(st.draft) !== cards(g.deck)) await ctx.send({ type: 'deck', cards: deck });
+    await ctx.send({ type: 'begin' });
+  };
+  mount(el,
+    h('div', { class: 'faces' }, st.draft.map((card, index) => h('div', { class: 'face edit' }, picture(card),
+      h('input', { value: card.name, maxlength: 40, 'aria-label': `Nombre de la carta ${index + 1}`, 'data-k': `n${index}`, oninput: (event) => { card.name = event.target.value; } }),
+      st.draft.length > 2 ? h('button', { type: 'button', class: 'face-remove', html: icon('close'), tip: 'Quitar', 'aria-label': `Quitar ${card.name}`, onclick: () => { st.draft.splice(index, 1); draw(st); } }) : null)),
+    st.draft.length < MAX_CARDS ? h('button', { type: 'button', class: 'face-add', 'data-k': 'add', html: icon('image'), onclick: () => file.click() }, h('span', {}, 'Fotos')) : null),
+    file, h('button', { type: 'button', class: 'btn primary', 'data-k': 'begin', html: icon('play'), onclick: begin }, h('span', {}, 'Empezar')));
+}
+
+function playing(st) {
+  const { el, g, ctx } = st; const active = g.phase === 'playing'; const mine = g.turn === ctx.id; const nameOf = (id) => g.players.find((player) => player.id === id)?.name || '';
+  const rivals = g.players.filter((player) => player.id !== ctx.id);
+  const rival = g.free ? (rivals.find((player) => player.id === st.rival) || rivals[0])?.id : g.rival;
+  const choosing = g.free && active && (!g.secret || st.tool === 'mine'); const tool = choosing ? 'mine' : st.tool;
+  const asked = g.question; const secret = g.deck.find((card) => card.id === g.secret); const canAsk = active && !choosing && !asked && (g.free || mine);
+  const guess = tool === 'guess' ? g.deck.find((card) => card.id === st.choice) : null;
+  const setTool = (value) => { st.tool = value; st.choice = null; draw(st); };
+  const tap = (card) => {
+    if (tool === 'mine') { st.tool = 'discard'; ctx.send({ type: 'choose-secret', cardId: card.id }); }
+    else if (tool === 'guess') { st.choice = st.choice === card.id ? null : card.id; draw(st); }
+    else ctx.send({ type: 'discard', cardId: card.id });
+  };
+  const ask = (event) => { event.preventDefault(); const text = st.question.trim(); if (text.length < 3) return; st.question = ''; draw(st); ctx.send({ type: 'ask', text, rivalId: rival }); };
+  const winner = g.winner; const last = g.log?.[0];
+  mount(el,
+    h('div', { class: 'faces-top' }, playersBar(g.players, { me: ctx.id, turn: g.free || !active ? null : g.turn, winner: winner?.id }),
+      secret ? h('div', { class: 'face secret', role: 'img', 'aria-label': `Tu personaje: ${secret.name}`, 'data-tip': `Tu personaje: ${secret.name}` }, picture(secret)) : null),
+    asked ? h('div', { class: 'question' }, h('p', {}, h('b', {}, `${nameOf(asked.by)}: `), asked.text),
+      h('div', { class: 'answers' }, ['Sí', 'No', 'Tal vez'].map((answer) => h('button', { type: 'button', class: 'btn', 'data-k': answer, onclick: () => ctx.send({ type: 'answer', questionId: asked.id, answer }) }, answer)))) : '',
+    h('div', { class: 'faces' }, g.deck.map((card) => { const out = tool !== 'mine' && g.discarded.includes(card.id);
+      return h('button', { type: 'button', 'data-k': card.id, class: `face${out ? ' out' : ''}${guess?.id === card.id ? ' chosen' : ''}`, disabled: !active, 'aria-pressed': String(tool === 'guess' ? guess?.id === card.id : out), onclick: () => tap(card) }, picture(card), h('span', { class: 'face-name' }, card.name)); })),
+    guess ? h('button', { type: 'button', class: 'btn primary', 'data-k': 'guess', html: icon('target'), onclick: () => { setTool('discard'); ctx.send({ type: 'guess', cardId: guess.id, rivalId: rival }); } }, h('span', {}, `${nameOf(rival)} es ${guess.name}`)) : '',
+    canAsk && g.free && rivals.length > 1 ? segmented('Rival', rivals.map((player) => ({ value: player.id, label: player.name, html: ' ', tip: `Preguntar a ${player.name}` })), rival, (value) => { st.rival = value; draw(st); }) : '',
+    canAsk && !guess ? h('form', { class: 'ask', onsubmit: ask }, h('input', { value: st.question, maxlength: 120, 'data-k': 'ask', placeholder: `Pregunta a ${nameOf(rival)}`, 'aria-label': `Pregunta a ${nameOf(rival)}`, oninput: (event) => { st.question = event.target.value; } }), h('button', { type: 'submit', class: 'icon-btn primary', tip: 'Preguntar', html: icon('send') })) : '',
+    toolbar(active && !choosing ? segmented('Al tocar', [{ value: 'discard', icon: 'hide', tip: 'Tocar descarta la carta' }, { value: 'guess', icon: 'target', tip: 'Tocar elige a quién adivinar' }], tool, (value) => { if (value === 'guess' && !g.free && (!mine || asked)) toast('Espera tu turno'); else setTool(value); }) : null,
+      g.free && active && secret ? iconButton('person', 'Cambiar tu personaje', () => setTool(st.tool === 'mine' ? 'discard' : 'mine'), { pressed: tool === 'mine' }) : null,
+      iconButton('history', 'Preguntas y respuestas', () => showHistory((g.log || []).map((item) => `${item.by}: ${item.text}`))), g.host === ctx.id ? iconButton('restart', 'Nueva ronda', () => ctx.send({ type: 'next' }), { primary: g.phase === 'won' }) : null),
+    status(winner ? `${winner.id === ctx.id ? 'Ganaste' : `Ganó ${winner.name}`}: era ${winner.card.name}` : choosing ? 'Elige tu personaje' : last ? `${last.by}: ${last.text}` : ''),
+  );
+}
+function draw(st) { if (st.g.phase === 'config') setup(st); else playing(st); }
 export function render(el, g, ctx) {
-  if (!document.getElementById('faces-style')) { const style = node('style'); style.id = 'faces-style'; style.textContent = STYLE; document.head.append(style); }
-  let st = states.get(el); if (!st || st.ctx.id !== ctx.id) { st = { el, ctx, g, signature: '', draft: [], guessing: false, choice: null, question: '', rivalId: null, error: '' }; states.set(el, st); }
-  const signature = JSON.stringify(g.deck); if (signature !== st.signature) { st.signature = signature; st.draft = g.deck.map((card) => ({ ...card })); }
-  if (st.g.round !== g.round || st.g.phase !== g.phase || g.question) { st.guessing = false; st.choice = null; st.question = ''; } st.g = g; st.ctx = ctx; draw(st);
+  let st = local.get(el); if (!st) { st = { el, draft: [], signature: null, tool: 'discard', choice: null, question: '', rival: null, round: g.round }; local.set(el, st); }
+  const signature = cards(g.deck); if (signature !== st.signature) { st.signature = signature; st.draft = g.deck.map(({ name, image }) => ({ name, image })); }
+  if (st.round !== g.round || g.phase !== 'playing' || (!g.free && g.turn !== ctx.id)) { st.tool = 'discard'; st.choice = null; } st.round = g.round;
+  st.g = g; st.ctx = ctx; draw(st);
 }
