@@ -10,6 +10,8 @@ function setup(s, pairs, theme, layout) {
   if (!values || !LAYOUTS.some((item) => item.id === layout) || !Number.isInteger(pairs) || pairs < PAIRS[0] || pairs > Math.min(PAIRS[1], values.length)) throw Error('Ese tablero no es válido.');
   const chosen = shuffle([...values]).slice(0, pairs);
   Object.assign(s, { pairs, theme, layout, cards: shuffle([...chosen, ...chosen]).map((value, index) => ({ index, value, open: false, found: false, removed: false })), attempts: 0, first: null, mismatch: [], started: false, finished: false, winner: null, hand: (s.hand || 0) + 1 });
+  const active = s.players.find((p) => !s.out.includes(p.id));
+  if (active && s.out.includes(s.turn)) s.turn = active.id;
   for (const player of s.players) player.pairs = 0;
 }
 export function init(players, free = true, previous) {
@@ -24,7 +26,12 @@ export function action(s, id, a, players) {
   }
   if (s.free) {
     if (a.type === 'flip') { const card = cardAt(s, a.index); card.open = !card.open; s.message = card.open ? 'Carta descubierta.' : 'Carta oculta.'; return s; }
-    if (a.type === 'hide') { const indices = Array.isArray(a.indices) ? a.indices : (a.index === undefined ? s.cards.map((c) => c.index) : [a.index]); for (const index of indices) cardAt(s, index).open = false; s.message = 'Cartas ocultas.'; return s; }
+    if (a.type === 'hide') {
+      const indices = Array.isArray(a.indices) ? a.indices : (a.index === undefined ? s.cards.filter((card) => !card.removed).map((c) => c.index) : [a.index]);
+      const cards = indices.map((index) => cardAt(s, index));
+      for (const card of cards) card.open = false;
+      s.message = 'Cartas ocultas.'; return s;
+    }
     if (a.type === 'remove') { const card = cardAt(s, a.index); card.open = false; card.removed = true; s.message = 'Carta retirada.'; return s; }
     if (a.type === 'score') { const target = a.playerId ?? a.target ?? id; const player = s.players.find((p) => p.id === target); if (!player || !Number.isInteger(a.delta)) throw Error('Puntuación no válida.'); player.score += a.delta; s.message = `Puntuación de ${player.name} actualizada.`; return s; }
     throw Error('Acción libre no válida.');
@@ -40,10 +47,12 @@ export function action(s, id, a, players) {
 }
 /** En modo guiado, quien se retira deja su turno; si queda una sola persona, gana. */
 export function retire(s, id) {
-  if (s.free || s.finished) return; s.out.push(id); const left = s.players.filter((p) => !s.out.includes(p.id));
+  if (s.free || s.out.includes(id)) return; s.out.push(id);
+  for (const index of [...s.mismatch, ...(s.first === null ? [] : [s.first])]) s.cards[index].open = false;
+  s.mismatch = []; s.first = null;
+  if (s.finished) return; const left = s.players.filter((p) => !s.out.includes(p.id));
   if (left.length < 2) { s.finished = true; s.winner = left.map((p) => p.id); s.message = 'Los demás pasaron a mirar.'; return; }
   if (s.turn !== id) return;
-  for (const index of [...s.mismatch, ...(s.first === null ? [] : [s.first])]) s.cards[index].open = false;
-  s.mismatch = []; s.first = null; s.turn = next(s);
+  s.turn = next(s);
 }
 export function view(s, id) { return { ...s, you: id, cards: s.cards.map((c) => ({ index: c.index, value: c.removed || (!c.open && !c.found) ? null : c.value, open: c.open, found: c.found, removed: c.removed })), players: s.players.map((p) => ({ ...p })) }; }

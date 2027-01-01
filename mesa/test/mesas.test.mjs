@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as trio from '../games/trio.mjs';
-import { action, init, view } from '../games/pairs.mjs';
+import { action, init, retire as retirePairs, view } from '../games/pairs.mjs';
 
 const solo = [{ id: 'a', name: 'Ana' }];
 const setup = { type: 'setup', pairs: 2, theme: 'figuras', layout: 'cuadro' };
@@ -51,6 +51,47 @@ test('Memorama multijugador bloquea configurar desde el primer giro hasta termin
 });
 
 function play(s, id, a) { return action(s, id, a); }
+
+test('Los retiros guiados quedan registrados aunque la partida ya terminó y no alteran el resultado', () => {
+  const g = trio.init([{ id: 'a', name: 'Ana' }, { id: 'b', name: 'Beto' }], false);
+  trio.action(g, 'a', { type: 'place', index: 0 });
+  trio.action(g, 'b', { type: 'place', index: 1 });
+  trio.action(g, 'a', { type: 'place', index: 4 });
+  trio.action(g, 'b', { type: 'place', index: 2 });
+  trio.action(g, 'a', { type: 'place', index: 8 });
+  const result = { winner: g.winner, line: [...g.line] };
+  trio.retire(g, 'a');
+  assert.deepEqual(g.out, ['a']);
+  assert.equal(g.winner, result.winner);
+  assert.deepEqual(g.line, result.line);
+  trio.action(g, 'b', { type: 'setup', size: 3, need: 3 });
+  assert.equal(g.turn, 'b');
+  assert.deepEqual(g.out, ['a']);
+});
+
+test('Memorama al abandonar cierra cartas pendientes, fija ganador y conserva el resultado final', () => {
+  const s = init([{ id: 'a', name: 'Ana' }, { id: 'b', name: 'Beto' }], false);
+  action(s, 'a', { type: 'flip', index: 0 });
+  assert.equal(s.cards[0].open, true);
+  retirePairs(s, 'a');
+  assert.equal(s.cards[0].open, false);
+  assert.equal(s.first, null);
+  assert.deepEqual(s.winner, ['b']);
+  retirePairs(s, 'b');
+  assert.deepEqual(s.out, ['a', 'b']);
+  assert.deepEqual(s.winner, ['b']);
+});
+
+test('Ocultar todas ignora retiradas y los índices inválidos no mutan cartas', () => {
+  const s = init(solo);
+  action(s, 'a', { type: 'flip', index: 0 });
+  action(s, 'a', { type: 'remove', index: 1 });
+  action(s, 'a', { type: 'hide' });
+  assert.equal(s.cards[0].open, false);
+  action(s, 'a', { type: 'flip', index: 0 });
+  assert.throws(() => action(s, 'a', { type: 'hide', indices: [0, 1] }), /Carta no válida/);
+  assert.equal(s.cards[0].open, true);
+});
 
 test('Memorama libre y multijugador conservan su puntuación sin contar intentos individuales', () => {
   for (const s of [init(solo), init([...solo, { id: 'b', name: 'Beto' }], false)]) {

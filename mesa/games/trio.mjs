@@ -9,6 +9,8 @@ function next(s) { const at = s.players.findIndex((p) => p.id === s.turn); for (
 function setup(s, size, need) {
   if (!Number.isInteger(size) || size < SIZES[0] || size > SIZES[1] || !Number.isInteger(need) || need < 3 || need > size) throw Error('Ese tablero no es válido.');
   Object.assign(s, { size, need, board: Array(size * size).fill(null), line: [], finished: false, winner: null, draw: false });
+  const active = s.players.find((p) => !s.out.includes(p.id));
+  if (active && s.out.includes(s.turn)) s.turn = active.id;
 }
 export function init(players, free = true, previous) {
   validatePlayers(players); const least = players.length > 2 ? Math.min(SIZES[1], players.length + 2) : SIZES[0]; // con más gente, más espacio
@@ -30,7 +32,7 @@ export function action(s, id, a, players) {
 }
 /** En modo guiado, quien se retira deja su turno; si queda una sola persona, gana. */
 export function retire(s, id) {
-  if (s.free || s.finished) return; s.out.push(id); const left = s.players.filter((p) => !s.out.includes(p.id));
+  if (s.free || s.out.includes(id)) return; s.out.push(id); if (s.finished) return; const left = s.players.filter((p) => !s.out.includes(p.id));
   if (left.length < 2) { s.finished = true; s.winner = left.length ? s.symbols[left[0].id] : null; s.message = 'Los demás pasaron a mirar.'; } else if (s.turn === id) s.turn = next(s);
 }
 export function view(s, id) { return { ...s, you: id, board: [...s.board], players: s.players.map((p) => ({ ...p })) }; }
