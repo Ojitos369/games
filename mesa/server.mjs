@@ -10,13 +10,13 @@ const PUBLIC = resolve(ROOT, 'public');
 const PORT = Number(process.env.PORT || 8080);
 const MAX_BODY = 5 * 1024 * 1024;
 const MAX_PLAYERS = 8;
-const IDLE_MS = 3 * 60 * 1000;
+const IDLE_MS = 15 * 60 * 1000;
 const MAX_ROOMS = 1000;
 const MAX_SOCKETS = 2000;
 const MAX_STATE = 5 * 1024 * 1024;
 const MAX_STATES = 64 * 1024 * 1024;
 const MAX_BODIES = 32 * 1024 * 1024;
-const games = new Set(['pigs', 'faces', 'colors', 'tiles', 'trio', 'pairs']);
+const games = new Set(['pigs', 'faces', 'colors', 'tiles', 'trio', 'pairs', 'race']);
 const loaded = new Map();
 const rooms = new Map();
 const sessions = new Map();
@@ -70,8 +70,9 @@ async function body(req) {
   } finally { bodyBytes -= size; }
 }
 
-async function gameModule(id) {
+async function gameModule(id, free) {
   if (!games.has(id)) fail('Juego no disponible');
+  if (free && id === 'pigs') id = 'paw';
   if (!loaded.has(id)) {
     const promise = import(new URL(`./games/${id}.mjs`, import.meta.url));
     loaded.set(id, promise);
@@ -140,7 +141,7 @@ function playersOf(room) {
   return (room.roster || room.players).map(({ id, name }) => ({ id, name }));
 }
 async function snapshot(room, id) {
-  const g = room.game ? (await gameModule(room.game)).view(room.state, id) : null;
+  const g = room.game ? (await gameModule(room.game, room.free)).view(room.state, id) : null;
   return { id, room: room.name, host: room.host, players: playersOf(room), game: room.game, free: room.free, g, rev: room.rev };
 }
 function send(ws, value) {
@@ -201,16 +202,16 @@ async function perform(input) {
     else await broadcast(room);
     return result;
   }
-  if (a.type === 'start' || a.type === 'lobby' || a.type === 'restart') {
+  if ((a.type === 'start' && a.game) || a.type === 'lobby' || a.type === 'restart') {
     if (room.host !== player.id) fail('Solo la persona anfitriona puede cambiar la partida');
     if (a.type === 'lobby' || (a.type === 'start' && a.game === 'lobby')) {
       resetLobby(room);
     } else {
-      const game = a.type === 'restart' ? room.game : (a.game ?? 'faces');
+      const game = a.type === 'restart' ? room.game : a.game;
       if (!game) fail('La sala está en el lobby');
       const free = a.type === 'restart' ? room.free : (a.free ?? true);
       if (typeof free !== 'boolean') fail('La opción libre debe ser booleana');
-      const mod = await gameModule(game);
+      const mod = await gameModule(game, free);
       const roster = playersOf(room);
       const state = mod.init(roster, free);
       setState(room, state);
@@ -220,7 +221,7 @@ async function perform(input) {
     }
   } else {
     if (!room.game) fail('La sala está en el lobby');
-    const mod = await gameModule(room.game);
+    const mod = await gameModule(room.game, room.free);
     const state = structuredClone(room.state);
     mod.action(state, player.id, a, playersOf(room));
     if (Array.isArray(state.history)) state.history = state.history.slice(-100);
@@ -243,7 +244,7 @@ async function serveStatic(req, res) {
     if (!(await stat(file)).isFile()) throw new Error();
     const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.ico': 'image/x-icon' };
     const data = await readFile(file);
-    res.writeHead(200, { ...headers, 'content-type': types[extname(file).toLowerCase()] || 'application/octet-stream' });
+    res.writeHead(200, { ...headers, 'cache-control': 'no-cache', 'content-type': types[extname(file).toLowerCase()] || 'application/octet-stream' });
     res.end(data);
   } catch { json(res, 404, { error: 'No encontrado' }); }
 }
@@ -318,7 +319,7 @@ server.on('upgrade', (req, socket, head) => {
           clearTimeout(authTimeout);
           send(ws, await snapshot(room, player.id));
         } else {
-          const a = input.a ?? (input.type === 'lobby' ? input : null);
+          const a = input.a ?? (typeof input.type === 'string' ? input : null);
           if (!validObject(a)) fail('Acción inválida');
           await perform({ token: ws.player.token, a });
         }
