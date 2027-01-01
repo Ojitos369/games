@@ -10,7 +10,7 @@ export function render(el, g, ctx) {
   mount(el,
     playersBar(g.players, { me: ctx.id, turn: g.free || g.finished ? null : g.turn, winner: winner?.id, meta: (player) => h('span', { html: mark(g.symbols[player.id]) }) }),
     h('div', { class: 'trio-board' }, g.board.map((value, index) => h('button', {
-      type: 'button', 'data-k': `c${index}`, class: `trio-cell${line.includes(index) ? ' win' : ''}`, html: value ? mark(value) : '', 'aria-label': `Casilla ${index + 1}${value ? `: ${value}` : ''}`,
+      type: 'button', 'data-k': `c${index}`, 'data-m': `c${index}${value || ''}`, class: `trio-cell${line.includes(index) ? ' win' : ''}`, html: value ? mark(value) : '', 'aria-label': `Casilla ${index + 1}${value ? `: ${value}` : ''}`,
       disabled: !g.free && (Boolean(value) || !mine), onclick: () => ctx.send(g.free && tool === 'clear' ? { type: 'clear', index } : { type: 'place', index, value: tool }),
     }))),
     g.free ? segmented('Marca', [{ value: 'X', html: mark('X'), tip: 'Poner X' }, { value: 'O', html: mark('O'), tip: 'Poner O' }, { value: 'clear', html: icon('eraser'), tip: 'Borrar casilla' }], tool, (value) => { tools.set(el, value); render(el, g, ctx); }) : '',

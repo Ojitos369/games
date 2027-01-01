@@ -15,10 +15,10 @@ const NS = 'http://www.w3.org/2000/svg';
 export const s = (tag, attrs = {}, ...children) => { const node = document.createElementNS(NS, tag); for (const [key, value] of Object.entries(attrs)) if (value !== undefined) node.setAttribute(key, value); node.append(...children.filter(Boolean)); return node; };
 export const press = (node, run) => { node.addEventListener('click', (event) => { event.stopPropagation(); run(); }); node.addEventListener('keydown', (event) => { if (event.target === node && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); event.stopPropagation(); run(); } }); };
 
-function token([x, y], piece, selected) {
+function token([x, y], piece, selected, key) {
   const animal = animalOf(piece.animal);
   const body = animal.src ? s('image', { href: animal.src, x: x - 44, y: y - 44, width: 88, height: 88 }) : s('text', { x, y: y + 2, class: 'paw-emoji' }, animal.emoji);
-  return s('g', { class: `paw-token${selected ? ' selected' : ''}`, style: `--p:var(--p${piece.owner % 8})` }, s('circle', { cx: x, cy: y, r: 42 }), body);
+  return s('g', { class: `paw-token${selected ? ' selected' : ''}`, 'data-m': piece.id ?? key, style: `--p:var(--p${piece.owner % 8})` }, s('circle', { cx: x, cy: y, r: 42 }), body);
 }
 /** pieces: [{id, spot, owner (índice), animal, mine}] · active: zonas que responden · onPiece opcional. */
 export function pawBoard({ pieces, active, onZone, onPiece, selected, players }) {
@@ -34,7 +34,7 @@ export function pawBoard({ pieces, active, onZone, onPiece, selected, players })
       zone.slots.forEach(([cx, cy]) => group.append(s('circle', { cx, cy, r: 41, class: 'paw-slot' })));
       group.append(s('text', { x: zone.label[0], y: zone.label[1], class: `paw-number n${spot}` }, String(spot)));
       here.slice(0, spot).forEach((piece, index) => {
-        const node = token(zone.slots[index], piece, piece.id === selected);
+        const node = token(zone.slots[index], piece, piece.id === selected, `z${spot}-${index}-${piece.owner}`);
         node.append(s('title', {}, `${players[piece.owner]?.name || ''} · ${animalOf(piece.animal).name}`));
         if (onPiece && piece.mine) { node.setAttribute('role', 'button'); node.setAttribute('tabindex', '0'); node.setAttribute('data-k', piece.id); node.setAttribute('aria-label', `Tu ficha en el corral ${spot}`); press(node, () => onPiece(piece)); }
         group.append(node);

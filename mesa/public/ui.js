@@ -98,12 +98,26 @@ export function playersBar(players, { me, turn = null, meta, winner = null } = {
 }
 export const status = (text) => h('p', { class: 'status', role: 'status' }, text || '');
 
+// Movimiento: cada pieza lleva data-m con su identidad. Al redibujar se desliza desde donde estaba;
+// si es nueva, vuela desde data-from (un selector), gira (data-enter=flip) o aparece.
+const centers = (el) => new Map([...el.querySelectorAll('[data-m]')].map((node) => { const r = node.getBoundingClientRect(); return [node.dataset.m, [r.left + r.width / 2, r.top + r.height / 2]]; }));
+function glide(el, before) {
+  if (!before.size || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const now = centers(el); const timing = { duration: 380, easing: 'cubic-bezier(.2,.8,.2,1)' };
+  for (const node of el.querySelectorAll('[data-m]')) {
+    const source = node.dataset.from && el.querySelector(node.dataset.from)?.getBoundingClientRect(); const known = before.get(node.dataset.m);
+    const old = known || (source ? [source.left + source.width / 2, source.top + source.height / 2] : null);
+    if (!old) { node.animate(node.dataset.enter === 'flip' ? [{ transform: 'rotateY(90deg)' }, { transform: 'none' }] : [{ transform: 'scale(.4)', opacity: 0 }, { transform: 'scale(1.12)', opacity: 1, offset: 0.7 }, { transform: 'none' }], { ...timing, duration: 300 }); continue; }
+    const scale = node.ownerSVGElement ? node.parentNode.getScreenCTM()?.a || 1 : 1; const [x, y] = now.get(node.dataset.m); const dx = (old[0] - x) / scale; const dy = (old[1] - y) / scale;
+    if (Math.hypot(dx, dy) * scale > 2) node.animate([{ transform: `translate(${dx}px, ${dy}px)`, opacity: known ? 1 : 0.3 }, { transform: 'translate(0, 0)', opacity: 1 }], { ...timing, composite: 'add', duration: known ? 380 : 520 });
+  }
+}
 /** Sustituye el contenido conservando foco, texto y cursor del control activo (data-k). */
 export function mount(el, ...nodes) {
   const old = el.contains(document.activeElement) ? document.activeElement : null;
   const key = old?.dataset.k; const range = old && 'selectionStart' in old ? [old.selectionStart, old.selectionEnd] : null;
-  hideTip();
-  el.replaceChildren(...nodes.filter((node) => node !== null));
+  hideTip(); const before = centers(el);
+  el.replaceChildren(...nodes.filter((node) => node !== null)); glide(el, before);
   if (!key) return;
   const next = [...el.querySelectorAll('[data-k]')].find((node) => node.dataset.k === key);
   next?.focus({ preventScroll: true });

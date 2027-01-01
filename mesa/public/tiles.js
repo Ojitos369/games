@@ -17,7 +17,7 @@ export function render(el, g, ctx) {
   const redraw = () => render(el, g, ctx); const picked = [...st.picked].map((id) => byId.get(id)); const fromTable = picked.filter((tile) => !inHand.has(tile.id));
   const toggle = (id) => { if (!st.picked.delete(id)) st.picked.add(id); redraw(); };
   const play = (group) => { const ids = new Set([...(group?.tileIds || []), ...st.picked]); st.picked.clear(); redraw(); ctx.send({ type: 'play', tileIds: arrange([...ids].map((id) => byId.get(id))).map((tile) => tile.id), groupId: group?.id }); };
-  const tile = (item, pressed = st.picked.has(item.id), onclick = () => toggle(item.id)) => h('button', { type: 'button', class: `tile t-${item.joker ? 'joker' : item.color}`, 'data-k': item.id, 'aria-pressed': String(pressed), 'aria-label': item.joker ? 'Comodín' : `${item.number} ${item.color}`, onclick }, item.joker ? '★' : String(item.number));
+  const tile = (item, pressed = st.picked.has(item.id), onclick = () => toggle(item.id)) => h('button', { type: 'button', class: `tile t-${item.joker ? 'joker' : item.color}`, 'data-k': item.id, 'data-m': item.id, 'data-from': inHand.has(item.id) ? '[data-k^="i-Robar"]' : undefined, 'aria-pressed': String(pressed), 'aria-label': item.joker ? 'Comodín' : `${item.number} ${item.color}`, onclick }, item.joker ? '★' : String(item.number));
   const counts = Object.fromEntries(g.players.map((player) => [player.id, player.handCount]));
   const mine = organizer(el, { key: `${ctx.id}-${ctx.deal}`, items: g.hand, suit: (item) => ORDER.indexOf(item.color), rank: (item) => item.number ?? 99, redraw, className: 'rack',
     card: (item, edit) => (edit ? tile(item, edit.pressed, edit.onclick) : tile(item)) });

@@ -13,7 +13,7 @@ export function render(el, g, ctx) {
   mount(el,
     playersBar(g.players, { me: ctx.id, turn: g.free || g.finished ? null : g.turn, winner: g.winner || [], meta: (player) => (g.free ? [step(player, -1), String(player.score), step(player, 1)] : String(player.pairs)) }),
     h('div', { class: 'pairs-board' }, g.cards.map((card) => h('button', {
-      type: 'button', 'data-k': `c${card.index}`, class: `pair${card.value ? ' open' : ''}${card.found ? ' found' : ''}${card.removed ? ' removed' : ''}`, html: card.value ? shape(card.value) : '', 'aria-label': `Carta ${card.index + 1}${card.value ? `: ${NAMES[card.value]}` : ''}`,
+      type: 'button', 'data-k': `c${card.index}`, 'data-m': `c${card.index}${card.value || ''}`, 'data-enter': 'flip', class: `pair${card.value ? ' open' : ''}${card.found ? ' found' : ''}${card.removed ? ' removed' : ''}`, html: card.value ? shape(card.value) : '', 'aria-label': `Carta ${card.index + 1}${card.value ? `: ${NAMES[card.value]}` : ''}`,
       disabled: card.removed || (!g.free && (card.found || card.open || !mine || blocked || g.finished)), onclick: () => ctx.send({ type: g.free ? tool : 'flip', index: card.index }),
     }))),
     g.free ? toolbar(segmented('Al tocar', [{ value: 'flip', icon: 'eye', tip: 'Tocar voltea la carta' }, { value: 'remove', icon: 'trash', tip: 'Tocar retira la carta' }], tool, (value) => { tools.set(el, value); render(el, g, ctx); }), iconButton('hide', 'Ocultar todas', () => ctx.send({ type: 'hide' })))
