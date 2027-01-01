@@ -1,7 +1,8 @@
 import { dialog, h, icon, iconButton, mount, playersBar, status, stepper, tint, toast, toolbar } from './ui.js';
 import { die, press, s } from './pawboard.js';
 import { layout } from './race-mapa.js';
-import { board3d, close3d } from './tres.js';
+import { board3d, close3d, zoom3d } from './tres.js';
+import { zoomable, zoomTo } from './zoom.js';
 const local = new WeakMap();
 const SPREAD = { 1: [[0, 0]], 2: [[-21, 0], [21, 0]], 3: [[-20, -18], [20, -18], [0, 20]], 4: [[-20, -20], [20, -20], [-20, 20], [20, 20]] };
 
@@ -34,10 +35,13 @@ export function render(el, g, ctx) {
   const cellOf = ({ player, pos }) => (pos >= 0 && pos < g.ring ? (first(player) + pos) % g.ring : null);
   const move = (piece, to, keep) => { if (!piece || to === g.pieces[piece.player][piece.piece]) return; if (!keep) st.sel = null; ctx.send({ type: 'move', player: piece.player, piece: piece.piece, to }); };
   const step = (steps) => ctx.send({ type: 'move', player: sel.player, piece: sel.piece, steps }); // relativo: dos toques rápidos suman
-  // Sin ficha elegida, tocar elige; en su propia casilla pasa a la siguiente; en otra, mueve.
+  const pickOne = (pool) => { if (ctx.watch) return;
+    const box = dialog('¿Cuál ficha?', h('div', { class: 'access' }, pool.map((piece) => h('button', { type: 'button', class: 'btn', 'data-k': `pick-${piece.player}-${piece.piece}`, 'aria-pressed': String(Boolean(same(piece, st.sel))), onclick: () => { box.close(); choose(same(piece, st.sel) ? null : { player: piece.player, piece: piece.piece }); } },
+      h('i', { class: 'race-dot', style: tint(piece.player) }, String(piece.piece + 1)), h('span', {}, piece.player === own ? 'Tuya' : g.players[piece.player].name))))); };
+  // Sin ficha elegida, tocar elige (si hay varias, pregunta cuál); con una elegida, tocar otra casilla la mueve.
   const tap = (pool, to) => {
     if (sel && !pool.some((piece) => same(piece, sel))) return to === null ? undefined : move(sel, to);
-    const next = pool.findIndex((piece) => same(piece, sel)) + 1; if (pool.length) choose(next < pool.length ? pool[next] : null);
+    if (pool.length > 1) pickOne(pool); else if (pool.length) choose(same(pool[0], sel) ? null : pool[0]);
   };
   const pawn = ([x, y], piece, size = 1) => s('g', { 'data-m': `${piece.player}-${piece.piece}` }, s('g', { class: `pawn${same(piece, sel) ? ' selected' : picked(piece) ? ' picked' : ''}`, style: tint(piece.player), transform: `translate(${x} ${y}) scale(${size})` }, s('circle', { r: 36 }), s('circle', { r: 15, class: 'pawn-top' })));
   const text = ([x, y], value, name, player) => s('text', { x, y, class: name, style: player === undefined ? undefined : tint(player) }, String(value));
@@ -92,15 +96,26 @@ export function render(el, g, ctx) {
   const next = from === null || from === g.max ? null : from < 0 ? 0 : from < g.ring ? g.ring : g.max;
   const tipNext = next === g.ring ? 'Entrar a su camino final' : next === g.max ? 'Meter a la meta' : 'Sacar de casa';
   const none = !sel; const winner = g.winner === null || g.winner === undefined ? null : g.players[g.winner];
+  // El marco del tablero vive entre dibujos para no cortar un gesto a medias.
+  const zoom = st.zoom ||= { k: 1, x: 0.5, y: 0.5 };
+  const magnify = () => { const { k, x, y } = zoom; const shown = (st.half * 2) / k; st.frame.classList.toggle('near', k > 1);
+    st.frame.querySelector('svg.race-board')?.setAttribute('viewBox', `${(x * 2 - 1) * st.half - shown / 2} ${(y * 2 - 1) * st.half - shown / 2} ${shown} ${shown}`); zoom3d(zoom);
+    st.out?.setAttribute('aria-disabled', String(k <= 1)); st.in?.setAttribute('aria-disabled', String(k >= 4)); };
+  if (!st.frame) { st.frame = h('div', { class: 'race-view' });
+    zoomable(st.frame, zoom, () => { const node = st.frame.firstElementChild; const r = node.getBoundingClientRect(); if (node.localName !== 'svg') return r; const size = Math.min(r.width, r.height); return { left: r.left + (r.width - size) / 2, top: r.top + (r.height - size) / 2, width: size, height: size }; }, () => st.magnify()); }
+  st.magnify = magnify; st.half = map.half; const near = (factor) => { zoomTo(zoom, zoom.k * factor); magnify(); };
+  st.out = iconButton('zoomout', 'Alejar', () => near(1 / 1.5)); st.in = iconButton('zoomin', 'Acercar', () => near(1.5));
+  const board = ctx.tres ? board3d(el, 'race', { g, map, sel, same, picked, cellOf, zones, tap, choose, move }, 'Tablero') : flat();
+  if (st.frame.firstElementChild !== board) st.frame.replaceChildren(board); magnify();
   mount(el,
     playersBar(g.players, { me: ctx.id, winner: winner?.id, hide: (player, index) => player.vacant && g.pieces[index].every((pos) => pos < 0), meta: (player, index) => `${g.pieces[index].filter((pos) => pos === g.max).length}/4` }),
-    ctx.tres ? board3d(el, 'race', { g, map, sel, same, picked, cellOf, zones, tap, choose, move }, 'Tablero') : flat(),
+    st.frame,
     h('div', { class: 'paw-controls' }, die(g.die, ctx.watch ? 'Dado' : 'Tirar dado', () => ctx.send({ type: 'roll' }), ctx.watch),
       ctx.watch ? null : toolbar(iconButton('enter', tipNext, () => move(actor, next), { disabled: next === null }),
         iconButton('send', g.die ? `Avanzar ${g.die}` : 'Avanzar lo que salga', () => move(sel, goal), { disabled: none || !g.die || at >= g.max, primary: !none && Boolean(g.die), label: !none && g.die ? String(g.die) : undefined }),
         iconButton('left', 'Retroceder una', () => step(-1), { disabled: none || at < 0 }), iconButton('right', 'Avanzar una', () => step(1), { disabled: none || at >= g.max }),
         iconButton('home', 'Regresar a casa', () => move(sel, -1), { disabled: none || at < 0 }), iconButton('undo', 'Deshacer', () => ctx.send({ type: 'undo' }), { disabled: !g.canUndo }))),
-    !ctx.watch ? h('div', { class: 'deck-row' }, h('b', {}, 'Colores'), least < 12 ? stepper('colores del tablero', g.arms, least, 12, (arms) => ctx.send({ type: 'size', arms })) : null, iconButton('palette', 'Cambiar colores', () => colorsDialog(g, ctx))) : null,
+    h('div', { class: 'race-options' }, ctx.watch ? null : h('div', { class: 'deck-row' }, h('b', {}, 'Colores'), least < 12 ? stepper('colores del tablero', g.arms, least, 12, (arms) => ctx.send({ type: 'size', arms })) : null, iconButton('palette', 'Cambiar colores', () => colorsDialog(g, ctx))), toolbar(st.out, st.in)),
     status(winner ? (winner.id === ctx.id ? 'Ganaste' : `Ganó ${winner.name}`) : sel ? 'Toca a dónde va' : aims.length ? aims.map((aim) => `${g.players.find((player) => player.id === aim.by).name} eligió ${aim.by === g.players[aim.player].id ? 'su ficha' : `${g.players[aim.player].name},`} ${aim.piece + 1}`).join(' · ') : ctx.watch ? '' : 'Toca una ficha'),
   );
 }

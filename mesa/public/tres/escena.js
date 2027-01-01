@@ -59,7 +59,9 @@ export function createStage(box, onRefresh, onLost) {
     aim(); renderer.render(scene, camera); if (tweens.size) invalidate();
   }
   const invalidate = () => { if (!frameId && !closed) frameId = requestAnimationFrame(draw); };
-  const resize = new ResizeObserver(() => { const { clientWidth: w, clientHeight: t } = box; if (!w || !t) return; renderer.setSize(w, t, false); camera.aspect = w / t; camera.updateProjectionMatrix(); invalidate(); }); resize.observe(box);
+  let near = null; // {k, x, y} de zoom.js: se dibuja solo esa parte del cuadro completo
+  function lens() { const { clientWidth: w, clientHeight: t } = box; if (!w || !t) return; camera.aspect = w / t; if (near?.k > 1) camera.setViewOffset(w * near.k, t * near.k, (near.x * near.k - 0.5) * w, (near.y * near.k - 0.5) * t, w, t); else camera.clearViewOffset(); camera.updateProjectionMatrix(); invalidate(); }
+  const resize = new ResizeObserver(() => { const { clientWidth: w, clientHeight: t } = box; if (!w || !t) return; renderer.setSize(w, t, false); lens(); }); resize.observe(box);
   const scheme = matchMedia('(prefers-color-scheme: dark)'); const recolor = () => stage.refresh(); scheme.addEventListener('change', recolor);
 
   // Arrastrar gira la mesa; un toque corto activa la pieza. En táctil el arrastre vertical sigue moviendo la página.
@@ -73,7 +75,7 @@ export function createStage(box, onRefresh, onLost) {
   canvas.addEventListener('pointercancel', () => { down = null; }); canvas.addEventListener('dblclick', () => { turn = 0; lean = 0; invalidate(); });
 
   const stage = {
-    THREE, scene, camera, box, invalidate,
+    THREE, scene, camera, box, invalidate, zoom(next) { near = next; lens(); },
     refresh() { if (closed) return; hits = []; const key = keys.contains(document.activeElement) ? document.activeElement.dataset.k : null; keys.replaceChildren(); onRefresh(); if (key) [...keys.children].find((node) => node.dataset.k === key)?.focus({ preventScroll: true }); invalidate(); },
     /** Encuadra una mesa de width×depth (y height sobre ella). aspect fija la proporción del lienzo. */
     frame(next) { view = { ...view, ...next }; if (next.aspect) box.style.aspectRatio = String(next.aspect); const reach = Math.max(view.width, view.depth); sun.position.set(-reach * 0.35, reach * 1.1, reach * 0.3); Object.assign(sun.shadow.camera, { left: -reach * 0.75, right: reach * 0.75, top: reach * 0.75, bottom: -reach * 0.75, near: 0.1, far: reach * 3 }); sun.shadow.camera.updateProjectionMatrix(); invalidate(); },
