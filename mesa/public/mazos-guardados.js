@@ -1,6 +1,7 @@
 // Cartas de Adivina quién: mazo inicial, validación (la usan cliente y servidor) y mazos guardados en este dispositivo.
-export const MAX_CARDS = 24;
+export const MAX_CARDS = 64;
 export const MAX_IMAGE = 80_000;
+const MAX_TOTAL = 2_000_000; // todas las imágenes juntas: viajan en cada jugada
 /** Dibujo de una carta de los catálogos base. */
 export const drawing = (id, index) => `./catalogos/${id}-${String(index + 1).padStart(2, '0')}.webp`;
 export const ORIGINALS = ['Lola', 'Bruno', 'Mina', 'Teo', 'Nora', 'Paco', 'Vera', 'Simón'].map((name, index) => [name, drawing('originales', index)]);
@@ -16,12 +17,13 @@ const validImage = (image) => typeof image === 'string' && (image === ''
 
 /** Devuelve las cartas limpias o lanza el motivo por el que el mazo no sirve. */
 export function checkDeck(cards) {
-  if (!Array.isArray(cards) || cards.length < 2 || cards.length > MAX_CARDS) throw new Error('El mazo debe tener entre 2 y 24 personajes.');
-  const names = new Set();
+  if (!Array.isArray(cards) || cards.length < 2 || cards.length > MAX_CARDS) throw new Error(`El mazo debe tener entre 2 y ${MAX_CARDS} personajes.`);
+  const names = new Set(); let total = 0;
   return cards.map((card) => {
     const name = cleanText(card?.name, 40); const key = name.toLocaleLowerCase('es'); const image = card?.image ?? '';
     if (!name || names.has(key)) throw new Error('Cada personaje necesita un nombre distinto.');
     if (!validImage(image)) throw new Error('Cada imagen debe ser un emoji o una foto JPEG comprimida.');
+    total += image.length; if (total > MAX_TOTAL) throw new Error('Las fotos del mazo pesan demasiado; quita algunas.');
     names.add(key); return { name, image };
   });
 }

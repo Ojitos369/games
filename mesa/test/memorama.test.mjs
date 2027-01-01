@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { action, init, view } from '../games/pairs.mjs';
 import { ORIGINALS } from '../public/mazos-guardados.js';
+import { THEMES } from '../public/memorama.js';
 
 const people = [{ id: 'a', name: 'Ana' }, { id: 'b', name: 'Beto' }];
 const names = (n) => Array.from({ length: n }, (_, i) => ({ name: `Persona ${i + 1}`, image: '' }));
@@ -42,13 +43,14 @@ test('view no revela cartas tapadas ni el catálogo completo', () => {
   for (const card of unused) assert.equal(text.includes(card.name), false, `filtra ${card.name}`);
 });
 
-test('límites de parejas: entre 2 y el tamaño del catálogo, máximo 24', () => {
+test('la mesa crece con el catálogo: de 2 parejas al catálogo o tema completo', () => {
   const s = init(people, false);
   assert.throws(() => pick(s, { deck: { name: 'Amigos', cards: names(6) }, pairs: 1 }), /no es válido/);
   assert.throws(() => pick(s, { deck: { name: 'Amigos', cards: names(6) }, pairs: 7 }), /no es válido/);
-  assert.throws(() => pick(s, { deck: { name: 'Grande', cards: names(25) }, pairs: 24 }), /entre 2 y 24/);
-  pick(s, { deck: { name: 'Grande', cards: names(24) }, pairs: 24 }); assert.equal(s.cards.length, 48);
-  assert.throws(() => pick(s, { pairs: 25 }), /no es válido/);
+  assert.throws(() => pick(s, { deck: { name: 'Grande', cards: names(65) }, pairs: 64 }), /entre 2 y 64/);
+  pick(s, { deck: { name: 'Grande', cards: names(64) }, pairs: 64 }); assert.equal(s.cards.length, 128);
+  assert.throws(() => pick(s, { pairs: 65 }), /no es válido/);
+  for (const theme of THEMES) { const pairs = theme.values.length; action(s, 'a', { type: 'setup', pairs, theme: theme.id, layout: 'cuadro' }); assert.equal(new Set(s.cards.map((card) => card.value)).size, pairs); }
 });
 
 test('reinicio conserva el catálogo', () => {

@@ -17,11 +17,12 @@ test('rechaza texto, HTML, URL y otros formatos como imagen', () => {
     assert.throws(() => deck(init(P), pair(image)), /emoji o una foto/, String(image).slice(0, 30));
   }
 });
-test('de 2 a 24 cartas con nombres distintos', () => {
+test('de 2 a 64 cartas con nombres distintos', () => {
   const many = (n) => Array.from({ length: n }, (_, i) => ({ name: `Carta ${i}` }));
-  assert.equal(deck(init(P), many(24)).deck.length, 24);
-  for (const bad of [many(1), many(25), null, [{ name: 'Olla' }, { name: ' olla ' }], [{ name: 'Olla' }, { name: '  ' }]]) assert.throws(() => deck(init(P), bad));
+  assert.equal(deck(init(P), many(64)).deck.length, 64);
+  for (const bad of [many(1), many(65), null, [{ name: 'Olla' }, { name: ' olla ' }], [{ name: 'Olla' }, { name: '  ' }]]) assert.throws(() => deck(init(P), bad));
   assert.equal(deck(init(P), [{ name: 'x'.repeat(60) }, { name: 'y' }]).deck[0].name.length, 40);
+  const heavy = many(40).map((card) => ({ ...card, image: `data:image/jpeg;base64,/9j/${'A'.repeat(60_000)}` })); assert.throws(() => deck(init(P), heavy), /pesan demasiado/);
   assert.throws(() => action(init(P), 'b', { type: 'deck', cards: many(2) }, P), /Solo quien creó/);
 });
 test('una ronda completa con un mazo de solo nombres', () => {

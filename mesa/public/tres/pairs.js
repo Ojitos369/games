@@ -175,15 +175,15 @@ function build(stage, { spots, width, depth }) {
   const boardDepth = depth * TILE_S + 0.88;
   function slotPosition(index) {
     const [x, z] = spots[index];
-    return new THREE.Vector3(x * TILE_S, BOARD_H + TILE_H / 2 + 0.008, z * TILE_S);
+    return new THREE.Vector3(x * TILE_S, BOARD_H + TILE_H / 2 + 0.024, z * TILE_S);
   }
   const root = new THREE.Group();
   stage.scene.add(root);
 
   // Geometrías compartidas
   const tileBodyGeo = slab(TILE_S, TILE_H, TILE_S, TILE_R).translate(0, -TILE_H / 2, 0);
-  const topFaceGeo = roundedPlane(TILE_S - 0.04, TILE_S - 0.04, TILE_R - 0.02, false).translate(0, TILE_H / 2 + 0.002, 0);
-  const botFaceGeo = roundedPlane(TILE_S - 0.04, TILE_S - 0.04, TILE_R - 0.02, true).translate(0, -TILE_H / 2 - 0.002, 0);
+  const topFaceGeo = roundedPlane(TILE_S - 0.04, TILE_S - 0.04, TILE_R - 0.02, false).translate(0, TILE_H / 2 + 0.012, 0);
+  const botFaceGeo = roundedPlane(TILE_S - 0.04, TILE_S - 0.04, TILE_R - 0.02, true).translate(0, -TILE_H / 2 - 0.012, 0);
   const wellGeo = roundedPlane(TILE_S - 0.04, TILE_S - 0.04, TILE_R - 0.02, false);
 
   // Materiales compartidos

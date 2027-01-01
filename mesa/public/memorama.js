@@ -1,10 +1,12 @@
 // Memorama configurable: temas de las cartas y acomodo en la mesa. Sin DOM: lo usan el servidor y el cliente.
 import { EMOJI_CATS } from './emojis.js';
+import { MAX_CARDS } from './mazos-guardados.js';
 export const FIGURES = [...'ABCDEFGH']; // figuras dibujadas, distinguibles sin color
 const HIDDEN = ['symbols', 'hearts']; // se parecen demasiado entre sí
 export const THEMES = [{ id: 'figuras', name: 'Figuras', icon: '🔷', values: FIGURES }, ...EMOJI_CATS.filter((cat) => !HIDDEN.includes(cat.id)).map((cat) => ({ id: cat.id, name: cat.name, icon: cat.icon, values: cat.emojis.map(([emoji]) => emoji) }))];
 export const LAYOUTS = [{ id: 'cuadro', name: 'Cuadrícula' }, { id: 'circulo', name: 'Círculo' }, { id: 'piramide', name: 'Pirámide' }, { id: 'panal', name: 'Panal' }];
-export const PAIRS = [2, 24];
+/** Parejas: el máximo real es el tamaño del tema o catálogo elegido. */
+export const PAIRS = [2, MAX_CARDS];
 /** Centro de cada carta; una carta mide 1 y la mesa width × depth. */
 export function places(layout, count) {
   const list = []; const row = (amount, z, shift = 0) => { for (let i = 0; i < amount; i++) list.push([(i - (amount - 1) / 2) * 1.12 + shift, z]); };

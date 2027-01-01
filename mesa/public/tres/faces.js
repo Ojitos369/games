@@ -42,7 +42,8 @@ function gridFor(count) {
   else if (count === 9) cols = 3;
   else if (count <= 16) cols = 4;
   else if (count <= 20) cols = 5;
-  else cols = 6;
+  else if (count <= 24) cols = 6;
+  else cols = Math.ceil(Math.sqrt(count * 1.5)); // más ancha que honda: la primera fila cabe en el cuadro
   const rows = Math.max(1, Math.ceil(count / cols));
   return { cols, rows };
 }
