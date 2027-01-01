@@ -1,7 +1,8 @@
 // Figuras de las fichas: la comparten Cerditos y No te enojes. Base en y=0, cerca de 1 de alto.
-import { THREE, loadModel } from './escena.js';
+import { THREE, canvasTexture, loadModel } from './escena.js';
+import { emojiOf } from '../fichas.js';
 // Los modelos del usuario (gato, perro) miran a +X; turn los gira hacia el jugador. Las demás ya miran a +Z y traen su color por vértice.
-export const FIGURES = { gato: { color: '#f0923c', size: 1.2, turn: -1.5 }, perro: { color: '#96593a', size: 0.8, turn: -0.85 }, cerdito: { size: 1, turn: 0 }, eevee: { size: 1, turn: 0 }, casco: { size: 1, turn: 0.5 }, compu: { size: 1, turn: 0.35 } };
+export const FIGURES = { gato: { color: '#f0923c', size: 1.2, turn: -1.5 }, perro: { color: '#96593a', size: 0.8, turn: -0.85 }, cerdito: { size: 1, turn: 0 }, casco: { size: 1, turn: 0.5 }, compu: { size: 1, turn: 0.35 } };
 const ball = (r, ...cut) => new THREE.SphereGeometry(r, 24, 16, ...cut); const box = (x, y, z) => new THREE.BoxGeometry(x, y, z); const tube = (top, bottom, height, sides = 20) => new THREE.CylinderGeometry(top, bottom, height, sides);
 const FRONT = Math.PI / 2; // en una esfera, el ángulo que mira a +Z
 /** Une primitivas en una sola malla con color por vértice. add(geometría, color, lugar, escala, [giroX, giroZ, giroY]). */
@@ -25,27 +26,6 @@ const SHAPES = {
     }
     add(new THREE.TorusGeometry(0.07, 0.025, 8, 16), deep, [0, 0.5, -0.49]);
   },
-  eevee(add) {
-    const fur = '#ae7046', light = '#dfab74', cream = '#f5dfac', dark = '#49332a';
-    const oval = (color, at, size, rotation) => add(ball(1), color, at, size, rotation);
-    oval(fur, [0,.37,-.09], [.25,.27,.34]);
-    for (const x of [-.16,.16]) for (const z of [-.27,.12]) {
-      oval(fur,[x,.19,z],[.10,.19,.11]); oval(light,[x,.08,z+.025],[.105,.08,.13]);
-    }
-    oval(cream,[0,.51,.16],[.35,.18,.29]);
-    for (const x of [-.23,0,.23]) add(new THREE.ConeGeometry(.12,.23,12),cream,[x,.43,.30],undefined,[Math.PI]);
-    oval(fur,[0,.69,.23],[.30,.25,.25]); oval(light,[0,.61,.43],[.17,.12,.13]);
-    oval(dark,[0,.65,.545],[.060,.045,.046]);
-    for (const side of [-1,1]) {
-      oval('#30262b',[side*.15,.73,.435],[.064,.087,.041]);
-      oval('#fff3df',[side*.15-.015,.76,.468],[.018,.022,.013]);
-      oval(fur,[side*.22,.93,.19],[.105,.28,.09],[.10,side*-.36]);
-      oval(dark,[side*.235,.96,.255],[.064,.19,.036],[.10,side*-.36]);
-    }
-    oval(fur,[0,.39,-.43],[.17,.20,.25],[-.55]);
-    oval(fur,[.12,.53,-.59],[.19,.27,.19],[-.5,-.45]);
-    oval(cream,[.18,.70,-.65],[.14,.17,.15],[-.5,-.45]);
-  },
   casco(add) {
     const shell = '#d8302f'; const dark = '#1b2026'; const white = '#f7f7f5'; const size = [0.92, 0.94, 1.04]; const mid = [0, 0.55, 0];
     add(ball(0.47, 0, Math.PI * 2, 0, 2.35), shell, mid, size); // calota, abierta por abajo
@@ -68,6 +48,9 @@ const SHAPES = {
   },
 };
 const ready = new Map();
-export function figureGeometry(name) { if (!ready.has(name)) ready.set(name, SHAPES[name] ? Promise.resolve(build(SHAPES[name])) : loadModel(name)); return ready.get(name); }
+/** Un emoji es una lámina de pie, un poco recostada para verse desde arriba. */
+export const figureSpec = (name) => (emojiOf(name) ? { size: 0.95, turn: 0 } : FIGURES[name]);
+const picture = (emoji) => canvasTexture(`ficha|${emoji}`, 256, 256, (ctx) => { ctx.font = '200px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(emoji, 128, 140); });
+export function figureGeometry(name) { if (emojiOf(name)) name = 'emoji'; if (!ready.has(name)) ready.set(name, name === 'emoji' ? Promise.resolve(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0).rotateX(-0.45).translate(0, 0, 0.2)) : SHAPES[name] ? Promise.resolve(build(SHAPES[name])) : loadModel(name)); return ready.get(name); }
 /** extra: por ejemplo traslúcido para señalar un destino. */
-export const figureMaterial = (stage, name, extra) => stage.material(FIGURES[name].color || '#ffffff', { roughness: name === 'casco' ? 0.3 : 0.6, vertexColors: Boolean(SHAPES[name]), ...extra });
+export const figureMaterial = (stage, name, extra) => emojiOf(name) ? stage.material('#ffffff', { map: picture(emojiOf(name)), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.9, ...extra }) : stage.material(FIGURES[name].color || '#ffffff', { roughness: name === 'casco' ? 0.3 : 0.6, vertexColors: Boolean(SHAPES[name]), ...extra });

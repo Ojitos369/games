@@ -1,6 +1,7 @@
 import { h, icon, iconButton, paintPlayers, segmented, avatar, toast, dialog, confirmAction, hideTip, settled, benched } from './ui.js';
 import { art } from './art.js';
 import { wants3d, set3d, close3d } from './tres.js';
+import { applyScene, scenesDialog } from './ambiente.js';
 
 const games = [
   { id: 'pigs', title: 'Cerditos', min: 1, max: 8 },
@@ -9,8 +10,8 @@ const games = [
   { id: 'flip', title: 'Uno Flip', min: 1, max: 8, deck: true },
   { id: 'tiles', title: 'Rummi', min: 1, max: 8, onlyFree: true },
   { id: 'race', title: 'No te enojes', min: 1, max: 12, onlyFree: true },
-  { id: 'trio', title: 'Gato', min: 2, max: 2 },
-  { id: 'pairs', title: 'Memorama', min: 2, max: 2 },
+  { id: 'trio', title: 'Gato', min: 1, max: 8 },
+  { id: 'pairs', title: 'Memorama', min: 1, max: 8 },
 ];
 const byId = Object.fromEntries(games.map((game) => [game.id, game]));
 const range = (game) => (game.min === game.max ? `${game.min}` : `${game.min}–${game.max}`);
@@ -42,7 +43,7 @@ const showError = (reason) => toast(reason.message, true);
 const brand = () => h('span', { class: 'brand-mark', 'aria-hidden': 'true', html: '<i></i><i></i><i></i><i></i>' });
 
 function catalog() {
-  hideTip(); close3d();
+  hideTip(); close3d(); applyScene();
   root.replaceChildren(
     h('header', { class: 'topbar' }, brand(), h('strong', { class: 'brand-name' }, 'Sobremesa'), h('span', { class: 'spacer' }),
       iconButton('enter', 'Entrar con un código', () => openAccess('join'), { label: 'Unirme' })),
@@ -89,7 +90,7 @@ function announceRoll(state) {
 function snapshot(state) {
   if (!state || state.error) throw new Error(state?.error || 'Estado inválido.');
   if (!token || state.rev < lastRev) return;
-  announceRoll(state);
+  announceRoll(state); applyScene(state.scene);
   if (roomState?.game && roomState.game === state.game && roomState.deal === state.deal && roomState.free === state.free && roomState.host === state.host && root.querySelector('#game-mount')) {
     if (state.rev > lastRev) { roomState = state; lastRev = state.rev; settled('game', loadGame); }
     return;
@@ -162,6 +163,7 @@ const leaveButton = () => iconButton('leave', 'Salir', () => {
   const option = (name, label, look, run) => h('button', { type: 'button', class: `btn${look}`, 'data-k': `leave-${name}`, html: icon(name), onclick: () => { box.close(); run(); } }, h('span', {}, label));
   const box = dialog('¿Dejas la partida?', h('div', { class: 'access' }, option('eye', 'Quedarme mirando', ' primary', () => act({ type: 'watch' })), option('leave', 'Salir de la sala', ' danger', leave)));
 }, { danger: true });
+const sceneButton = () => iconButton('scene', 'Cambiar escenario', () => scenesDialog(roomState.scene, (scene) => act({ type: 'scene', scene })));
 const kick = (player) => confirmAction(`¿Sacar a ${player.name}?`, 'leave', 'Sacar', () => act({ type: 'kick', playerId: player.id }));
 /** Todas las personas de la sala, con la opción de sacarlas. */
 function openPeople() {
@@ -185,7 +187,7 @@ function renderRoom() {
   if (!game) { renderLobby(state, host); return; }
   root.replaceChildren(
     h('header', { class: 'topbar' }, brand(), h('h1', { class: 'bar-title' }, game.title), h('span', { class: 'spacer' }),
-      iconButton('cube', wants3d() ? 'Vista plana' : 'Vista 3D', () => { set3d(!wants3d()); renderRoom(); }, { pressed: wants3d() }),
+      iconButton('cube', wants3d() ? 'Vista plana' : 'Vista 3D', () => { set3d(!wants3d()); renderRoom(); }, { pressed: wants3d() }), sceneButton(),
       host ? iconButton('users', 'Jugadores', openPeople) : null,
       host ? iconButton('restart', 'Reiniciar', () => confirmAction('¿Empezar de nuevo?', 'restart', 'Reiniciar', () => act({ type: 'restart' }))) : null,
       host ? iconButton('games', 'Cambiar juego', () => confirmAction('¿Cambiar de juego?', 'games', 'Cambiar', () => act({ type: 'lobby' }))) : null,
@@ -203,7 +205,7 @@ function renderLobby(state, host) {
   const start = h('button', { type: 'button', 'data-k': 'start', class: 'btn primary play', html: icon('play'), 'aria-disabled': fits ? undefined : 'true', 'data-tip': fits ? undefined : `Mínimo ${game.min} jugadores`,
     onclick: () => (fits ? act({ type: 'start', game: selected, free, config: game.deck ? savedDeck(selected) : undefined }) : toast(`Faltan jugadores: mínimo ${game.min}`, true)) }, h('span', {}, 'Jugar'));
   root.replaceChildren(
-    h('header', { class: 'topbar' }, brand(), h('span', { class: 'spacer' }), leaveButton()),
+    h('header', { class: 'topbar' }, brand(), h('span', { class: 'spacer' }), sceneButton(), leaveButton()),
     h('main', { class: 'room lobby' },
       h('div', { class: 'invite' }, h('strong', { class: 'room-code', 'aria-label': `Sala ${state.room.toUpperCase()}` }, state.room.toUpperCase()), inviteButton()),
       h('ul', { class: 'seats', 'aria-label': 'Jugadores' }, state.players.map((player, index) => h('li', { class: player.id === state.id ? 'me' : '' }, avatar(player, index), h('span', {}, player.id === state.id ? 'Tú' : player.name),

@@ -1,8 +1,9 @@
 // Tablero Huella: silueta del tablero físico (huella/tablero.png), con los corrales en orden de izquierda a derecha.
-import { h, dieFace } from './ui.js';
+import { h, dieFace, icon } from './ui.js';
 import { board3d } from './tres.js';
-import { ANIMALS } from './fichas.js';
-const animalOf = (id) => ANIMALS.find((animal) => animal.id === id) || ANIMALS[2];
+import { ANIMALS, emojiId, emojiOf } from './fichas.js';
+import { emojiDialog } from './emojipicker.js';
+const animalOf = (id) => emojiOf(id) ? { id, name: emojiOf(id), emoji: emojiOf(id) } : ANIMALS.find((animal) => animal.id === id) || ANIMALS[2];
 const PAD = 'M456 388Q550 322 644 388L716 458Q750 492 738 540L712 640Q704 672 674 686L588 716Q550 728 512 716L426 686Q396 672 388 640L362 540Q350 492 384 458Z';
 export const FRAME = 'M235 302a118 118 0 0 0 0 236c40 0 78-8 100 30l34 84c10 26 26 40 52 50l96 32q33 10 66 0l96-32c26-10 42-24 52-50l34-84c22-38 60-30 100-30a118 118 0 0 0 0-236c-40 0-58-10-58-48a130 130 0 0 0-257-62 130 130 0 0 0-257 62c0 38-18 48-58 48z';
 export const ZONES = {
@@ -51,6 +52,7 @@ export function pawBoard({ el, tres, ...model }) {
 export const die = (value, tip, onclick, disabled) => h('button', { type: 'button', class: `die${value ? '' : ' idle'}`, 'data-k': 'die', tip, 'aria-label': value ? `${tip}. Salió ${value}` : tip, html: dieFace(value), 'aria-disabled': disabled ? 'true' : undefined, onclick: disabled ? undefined : onclick });
 export const animalIcon = (id) => { const animal = animalOf(id); return animal.src ? h('img', { class: 'animal', src: animal.src, alt: animal.name }) : h('span', { class: 'animal', role: 'img', 'aria-label': animal.name }, animal.emoji); };
 /** plain: agrega el peón clásico (null) al principio. */
-export const animalPicker = (value, onpick, plain = false) => h('div', { class: 'animals', role: 'group', 'aria-label': 'Tu ficha' }, [...(plain ? [{ id: null, name: 'Peón' }] : []), ...ANIMALS].map((animal) => h('button', { type: 'button', tip: animal.name, 'data-k': animal.id || 'peon', 'aria-pressed': String((value ?? null) === animal.id), onclick: () => onpick(animal.id) }, animal.id ? animalIcon(animal.id) : h('i', { class: 'race-dot' }))));
+export const animalPicker = (value, onpick, plain = false) => h('div', { class: 'animals', role: 'group', 'aria-label': 'Tu ficha' }, [...(plain ? [{ id: null, name: 'Peón' }] : []), ...ANIMALS, ...(emojiOf(value) ? [animalOf(value)] : [])].map((animal) => h('button', { type: 'button', tip: animal.name, 'data-k': animal.id || 'peon', 'aria-pressed': String((value ?? null) === animal.id), onclick: () => onpick(animal.id) }, animal.id ? animalIcon(animal.id) : h('i', { class: 'race-dot' }))),
+  h('button', { type: 'button', tip: 'Elegir un emoji', 'data-k': 'emoji', class: 'more-emoji', onclick: () => emojiDialog((emoji) => onpick(emojiId(emoji))) }, '😀', h('i', { html: icon('plus') })));
 /** Dibujo de la figura centrado en (0,0), para un tablero plano. */
 export const figureArt = (id, size) => { const animal = animalOf(id); return animal.src ? s('image', { href: animal.src, x: -size / 2, y: -size / 2, width: size, height: size }) : s('text', { y: size * 0.04, class: 'figure-emoji', style: `font-size:${size * 0.78}px` }, animal.emoji); };

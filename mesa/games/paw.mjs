@@ -1,4 +1,5 @@
 import { isAnimal } from '../public/fichas.js';
+import { isBoard } from '../public/corrales.js';
 const SPOTS = new Set([1, 2, 3, 4, 5, 6]);
 
 function copy(value) { return JSON.parse(JSON.stringify(value)); }
@@ -18,13 +19,13 @@ function piece(s, id) {
 }
 function spotLabel(spot) { return spot === 'hand' ? 'la mano' : spot === 6 ? 'la salida central' : 'el corral ' + spot; }
 
-export function init(players) {
+export function init(players, free, previous) {
   if (!Array.isArray(players) || players.length < 1) throw Error('La sala necesita al menos un usuario.');
   const clean = players.map((p) => ({ id: String(p.id), name: String(p.name || 'Usuario') }));
   return {
-    game: 'paw', players: clean,
-    selected: Object.fromEntries(clean.map((p) => [p.id, 'gato'])),
-    pieces: clean.flatMap((p,i) => Array.from({length:Math.min(20,Math.floor(60/clean.length))},(_,j)=>({id:'start-'+i+'-'+j, owner:p.id, animal:'gato', spot:'hand'}))), die: null, passes: 0,
+    game: 'paw', players: clean, board: previous?.board || 'huella',
+    selected: Object.fromEntries(clean.map((p) => [p.id, previous?.selected?.[p.id] || 'gato'])),
+    pieces: clean.flatMap((p,i) => Array.from({length:Math.min(20,Math.floor(60/clean.length))},(_,j)=>({id:'start-'+i+'-'+j, owner:p.id, animal:previous?.selected?.[p.id] || 'gato', spot:'hand'}))), die: null, passes: 0,
     message: 'Elige tu animal y ajusta tus fichas. Todo es libre.',
     history: [], nextPiece: 1
   };
@@ -35,6 +36,7 @@ export function action(s, id, a, players) {
   if (!a || typeof a !== 'object' || typeof a.type !== 'string') throw Error('Acción no válida.');
   if (Array.isArray(players)) s.players = players.map((p) => ({ id: String(p.id), name: String(p.name || 'Usuario') }));
 
+  if (a.type === 'board') { if (!isBoard(a.board)) throw Error('Tablero no válido.'); s.board = a.board; return message(s, 'Tablero cambiado.'); }
   if (a.type === 'select_animal') {
     if (!isAnimal(a.animal)) throw Error('Animal no válido.');
     begin(s, 'Animal elegido: ' + a.animal + '.'); s.selected[id] = a.animal; for(const f of s.pieces) if(f.owner===id && f.spot==='hand') f.animal=a.animal; return s;
@@ -96,7 +98,7 @@ export function action(s, id, a, players) {
 export function view(s, id) {
   const players = s.players.map((p) => ({ ...p, animal: selectedAnimal(s, p.id), count: s.pieces.filter((f) => f.owner === p.id).length }));
   return {
-    game: s.game, you: id, players, selected: { ...s.selected },
+    game: s.game, board: s.board, you: id, players, selected: { ...s.selected },
     pieces: s.pieces.map((p) => ({ ...p })), die: s.die ? { ...s.die } : null,
     passes: s.passes, message: s.message, canUndo: s.history.length > 0
   };

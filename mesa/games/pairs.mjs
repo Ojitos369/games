@@ -1,9 +1,27 @@
-function next(s) { return s.players[(s.players.findIndex((p) => p.id === s.turn) + 1) % s.players.length].id; }
-function validatePlayers(players) { if (!Array.isArray(players) || players.length !== 2) throw Error('La sala necesita exactamente dos jugadores.'); if (players.some((p) => !p || typeof p.id !== 'string' || !p.id || typeof p.name !== 'string')) throw Error('Los jugadores no son válidos.'); if (new Set(players.map((p) => p.id)).size !== players.length) throw Error('Los jugadores deben ser distintos.'); }
+import { LAYOUTS, PAIRS, THEMES } from '../public/memorama.js';
+/** Siguiente persona que no se ha retirado. */
+function next(s) { const at = s.players.findIndex((p) => p.id === s.turn); for (let i = 1; i <= s.players.length; i++) { const p = s.players[(at + i) % s.players.length]; if (!s.out.includes(p.id)) return p.id; } return s.turn; }
+function validatePlayers(players) { if (!Array.isArray(players) || players.length < 1 || players.length > 8) throw Error('La sala necesita entre 1 y 8 jugadores.'); if (players.some((p) => !p || typeof p.id !== 'string' || !p.id || typeof p.name !== 'string')) throw Error('Los jugadores no son válidos.'); if (new Set(players.map((p) => p.id)).size !== players.length) throw Error('Los jugadores deben ser distintos.'); }
 function cardAt(s, index) { if (!Number.isInteger(index) || !s.cards[index] || s.cards[index].removed) throw Error('Carta no válida.'); return s.cards[index]; }
-export function init(players, free = true) { validatePlayers(players); const values = [...'AABBCCDDEEFFGGHH']; for (let i = values.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [values[i], values[j]] = [values[j], values[i]]; } return { game: 'pairs', free: Boolean(free), players: players.map((p) => ({ id: p.id, name: p.name, pairs: 0, score: 0 })), cards: values.map((value, index) => ({ index, value, open: false, found: false, removed: false })), turn: players[0].id, first: null, mismatch: [], finished: false, winner: null, message: free ? 'Modo libre: voltea, oculta, retira cartas o ajusta puntos.' : 'Encuentra dos cartas iguales.' }; }
+const shuffle = (list) => { for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; } return list; };
+/** Reparte cartas nuevas; los puntos del modo libre se conservan. */
+function setup(s, pairs, theme, layout) {
+  const { values } = THEMES.find((item) => item.id === theme) || {};
+  if (!values || !LAYOUTS.some((item) => item.id === layout) || !Number.isInteger(pairs) || pairs < PAIRS[0] || pairs > Math.min(PAIRS[1], values.length)) throw Error('Ese tablero no es válido.');
+  const chosen = shuffle([...values]).slice(0, pairs);
+  Object.assign(s, { pairs, theme, layout, cards: shuffle([...chosen, ...chosen]).map((value, index) => ({ index, value, open: false, found: false, removed: false })), first: null, mismatch: [], finished: false, winner: null, hand: (s.hand || 0) + 1 });
+  for (const player of s.players) player.pairs = 0;
+}
+export function init(players, free = true, previous) {
+  validatePlayers(players); const s = { game: 'pairs', free: Boolean(free), players: players.map((p) => ({ id: p.id, name: p.name, pairs: 0, score: 0 })), turn: players[0].id, out: [], message: free ? 'Modo libre: voltea, oculta, retira cartas o ajusta puntos.' : 'Encuentra dos cartas iguales.' };
+  setup(s, previous?.pairs ?? 8, previous?.theme ?? 'figuras', previous?.layout ?? 'cuadro'); return s;
+}
 export function action(s, id, a, players) {
   validatePlayers(players || s.players); if (!s.players.some((p) => p.id === id)) throw Error('Jugador no válido.'); if (!a || typeof a.type !== 'string') throw Error('Acción no válida.');
+  if (a.type === 'setup') {
+    if (!s.free && !s.finished && s.cards.some((card) => card.open || card.found)) throw Error('Termina la partida para cambiar el tablero.');
+    setup(s, a.pairs, a.theme, a.layout); s.message = `Mesa de ${a.pairs} parejas.`; return s;
+  }
   if (s.free) {
     if (a.type === 'flip') { const card = cardAt(s, a.index); card.open = !card.open; s.message = card.open ? 'Carta descubierta.' : 'Carta oculta.'; return s; }
     if (a.type === 'hide') { const indices = Array.isArray(a.indices) ? a.indices : (a.index === undefined ? s.cards.map((c) => c.index) : [a.index]); for (const index of indices) cardAt(s, index).open = false; s.message = 'Cartas ocultas.'; return s; }
@@ -18,6 +36,12 @@ export function action(s, id, a, players) {
   if (s.first === null) { s.first = a.index; s.message = 'Elige la segunda carta.'; return s; }
   const first = s.cards[s.first]; if (first.value === card.value) { first.found = card.found = true; s.first = null; s.players.find((p) => p.id === id).pairs += 1; s.message = '¡Pareja encontrada! Sigue jugando.'; if (s.cards.filter((c) => !c.removed).every((c) => c.found)) { s.finished = true; s.winner = s.players.filter((p) => p.pairs === Math.max(...s.players.map((x) => x.pairs))).map((p) => p.id); s.message = '¡Se terminaron las cartas!'; } } else { s.mismatch = [s.first, a.index]; s.first = null; s.message = 'No coinciden. Pulsa continuar para pasar el turno.'; } return s;
 }
-/** En modo guiado, quien se retira cede la partida. */
-export function retire(s, id) { if (s.free || s.finished) return; s.finished = true; s.winner = [next({ ...s, turn: id })]; s.message = 'El rival pasó a mirar.'; }
+/** En modo guiado, quien se retira deja su turno; si queda una sola persona, gana. */
+export function retire(s, id) {
+  if (s.free || s.finished) return; s.out.push(id); const left = s.players.filter((p) => !s.out.includes(p.id));
+  if (left.length < 2) { s.finished = true; s.winner = left.map((p) => p.id); s.message = 'Los demás pasaron a mirar.'; return; }
+  if (s.turn !== id) return;
+  for (const index of [...s.mismatch, ...(s.first === null ? [] : [s.first])]) s.cards[index].open = false;
+  s.mismatch = []; s.first = null; s.turn = next(s);
+}
 export function view(s, id) { return { ...s, you: id, cards: s.cards.map((c) => ({ index: c.index, value: c.removed || (!c.open && !c.found) ? null : c.value, open: c.open, found: c.found, removed: c.removed })), players: s.players.map((p) => ({ ...p })) }; }

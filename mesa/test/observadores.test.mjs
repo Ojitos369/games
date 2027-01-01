@@ -25,7 +25,7 @@ for (const [game, free] of [['pigs', true], ['colors', true], ['colors', false],
   assert.equal(names(s.players), 'ANA,BETO'); assert.equal(names(s.watchers), 'CARLA'); assert.ok(s.g);
   assert.equal(s.g.hand?.length ?? 0, 0);
   for (const type of ['roll', 'draw', 'undo', 'watch', 'place', 'flip', 'pass']) await assert.rejects(C.act(type, { index: 0 }), /Estás mirando/);
-  s = await r.ANA.act('restart'); assert.ok(names(s.players).includes('CARLA')); assert.equal(s.players.length, ['trio', 'pairs'].includes(game) ? 2 : 3);
+  s = await r.ANA.act('restart'); assert.ok(names(s.players).includes('CARLA')); assert.equal(s.players.length, 3);
 });
 test('retirarse: mira, no actúa, puede salir sin cerrar la partida y vuelve con la siguiente', async () => {
   const r = await room('ANA', 'BETO', 'CARLA'); await r.ANA.act('start', { game: 'race', free: true });
@@ -56,10 +56,14 @@ test('adivina quién: la nueva ronda incluye a quien miraba y al retirado', asyn
   await assert.rejects(D.act('next'), /Solo quien creó/);
   s = await ANA.act('next'); assert.equal(names(s.g.players), 'ANA,BETO,CARLA,DANI'); assert.equal(s.watchers.length, 0); assert.ok((await D.see()).g.secret);
 });
-test('gato con tres: entra quien esperaba y sigue quien ganó', async () => {
-  const r = await room('ANA', 'BETO', 'CARLA'); let s = await r.ANA.act('start', { game: 'trio', free: false }); assert.equal(names(s.watchers), 'CARLA');
-  s = await r.ANA.act('watch'); assert.equal(s.g.symbols[r.BETO.id], s.g.winner);
-  s = await r.ANA.act('restart'); assert.equal(names(s.players), 'BETO,CARLA');
+test('gato con tres: juegan todos y, si se retiran, gana quien queda', async () => {
+  const r = await room('ANA', 'BETO', 'CARLA'); let s = await r.ANA.act('start', { game: 'trio', free: false }); assert.equal(s.players.length, 3); assert.equal(s.g.size, 5);
+  s = await r.ANA.act('watch'); assert.equal(s.g.finished, false); assert.equal(s.g.turn, r.BETO.id);
+  s = await r.BETO.act('watch'); assert.equal(s.g.symbols[r.CARLA.id], s.g.winner);
+});
+test('el escenario lo cambia cualquiera, también mirando, y sobrevive al cambio de juego', async () => {
+  const r = await room('ANA', 'BETO'); assert.equal((await r.ANA.see()).scene, 'clasico'); await r.BETO.act('scene', { scene: 'playa' }); await r.ANA.act('start', { game: 'race', free: true });
+  const C = await r.join('CARLA'); await C.act('scene', { scene: 'espacio' }); const s = await r.ANA.act('lobby'); assert.equal(s.scene, 'espacio'); await assert.rejects(r.ANA.act('scene', { scene: 'otro' }), /no existe/);
 });
 test('memorama guiado: quien se retira cede; la mano ajena nunca se envía a quien mira', async () => {
   const r = await room('ANA', 'BETO'); await r.ANA.act('start', { game: 'pairs', free: false }); const s = await r.ANA.act('watch'); assert.deepEqual(s.g.winner, [r.BETO.id]);

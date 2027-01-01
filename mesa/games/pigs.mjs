@@ -1,4 +1,5 @@
 import { isAnimal } from '../public/fichas.js';
+import { isBoard } from '../public/corrales.js';
 const CAPACITIES = [1, 2, 3, 4, 5];
 
 function clone(value) { return JSON.parse(JSON.stringify(value)); }
@@ -48,18 +49,19 @@ function put(state, id, value) {
   }
   if (!winIfEmpty(state, player, id) && state.rolls >= rollsFor(state)) advance(state, `${player.name} terminó sus tiradas y pasó.`);
 }
-export function init(players) {
+export function init(players, free, previous) {
   if (!Array.isArray(players) || players.length < 1) throw new Error('Se necesita al menos un jugador.');
   const clean = players.map((player) => {
     if (!player || typeof player.id !== 'string' || !/^[\w-]{1,80}$/u.test(player.id)) throw new Error('Identificador de jugador inválido.');
     return { id: player.id, name: String(player.name || 'Jugador').slice(0, 40), character: null, hand: 0, placed: 0, eaten: 0 };
   });
-  return { title: 'Huella · Cerditos', phase: 'setup', players: clean, initialPieces: Math.min(20, Math.max(1, Math.floor(60 / clean.length))), capacities: [...CAPACITIES], corrals: [[], [], [], [], []], exit: [], current: clean[0].id, round: 0, rolls: 0, pending: null, lastDie: null, winner: null, message: 'Cada jugador elige su pieza. Después, quien creó la sala puede comenzar.' };
+  return { title: 'Huella · Cerditos', board: previous?.board || 'huella', phase: 'setup', players: clean, initialPieces: Math.min(20, Math.max(1, Math.floor(60 / clean.length))), capacities: [...CAPACITIES], corrals: [[], [], [], [], []], exit: [], current: clean[0].id, round: 0, rolls: 0, pending: null, lastDie: null, winner: null, message: 'Cada jugador elige su pieza. Después, quien creó la sala puede comenzar.' };
 }
 export function action(state, id, a, players) {
   if (!state || !a || typeof a.type !== 'string') throw new Error('Acción inválida.');
   if (!Array.isArray(players) || players.length !== state.players.length) throw new Error('La sala cambió mientras jugabas.');
   const own = indexOf(state, id);
+  if (a.type === 'board') { if (!isBoard(a.board)) throw new Error('Tablero no válido.'); state.board = a.board; return state; }
   if (a.type === 'character') {
     if (state.phase !== 'setup') throw new Error('La elección terminó.');
     if (!isAnimal(a.character)) throw new Error('Elige una de las fichas disponibles.');
@@ -117,5 +119,5 @@ export function retire(state, id) {
 }
 export function view(state, id) {
   const me = state.players.find((player) => player.id === id);
-  return { title: state.title, phase: state.phase, players: state.players.map((player) => ({ id: player.id, name: player.name, character: player.character, hand: player.id === id ? player.hand : null, handCount: player.hand, placed: player.placed, eaten: player.eaten })), me: me ? { id: me.id, name: me.name, character: me.character, hand: me.hand, placed: me.placed, eaten: me.eaten } : null, initialPieces: state.initialPieces, capacities: [...state.capacities], corrals: clone(state.corrals), exit: clone(state.exit), current: state.current, round: state.round, rolls: state.rolls, maxRolls: rollsFor(state) === Infinity ? null : rollsFor(state), pending: state.pending, lastDie: state.lastDie, winner: state.winner, message: state.message, canRoll: state.phase === 'playing' && state.current === id && state.pending === null && state.rolls < rollsFor(state), canPlace: state.phase === 'playing' && state.current === id && state.pending !== null, canPass: state.phase === 'playing' && state.current === id && state.round >= 2 && state.pending === null && state.rolls > 0 };
+  return { title: state.title, board: state.board, phase: state.phase, players: state.players.map((player) => ({ id: player.id, name: player.name, character: player.character, hand: player.id === id ? player.hand : null, handCount: player.hand, placed: player.placed, eaten: player.eaten })), me: me ? { id: me.id, name: me.name, character: me.character, hand: me.hand, placed: me.placed, eaten: me.eaten } : null, initialPieces: state.initialPieces, capacities: [...state.capacities], corrals: clone(state.corrals), exit: clone(state.exit), current: state.current, round: state.round, rolls: state.rolls, maxRolls: rollsFor(state) === Infinity ? null : rollsFor(state), pending: state.pending, lastDie: state.lastDie, winner: state.winner, message: state.message, canRoll: state.phase === 'playing' && state.current === id && state.pending === null && state.rolls < rollsFor(state), canPlace: state.phase === 'playing' && state.current === id && state.pending !== null, canPass: state.phase === 'playing' && state.current === id && state.round >= 2 && state.pending === null && state.rolls > 0 };
 }

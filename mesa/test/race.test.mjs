@@ -31,9 +31,9 @@ test('todos los tamaños de 4 a 12 conservan el avance y el reinicio crece si ha
 });
 test('de 4 a 12 colores las casillas y las casas no se enciman y todo cabe en el tablero', () => {
   const apart = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-  for (let arms = 4; arms <= 12; arms++) {
-    const map = layout(arms, 1); const cells = [...map.ring, ...map.lanes.flat()]; const homes = map.homes.map((home) => home.center);
-    assert.equal(map.ring.length, arms * 9);
+  for (let side = 3; side <= 7; side++) for (let arms = 4; arms <= 12; arms++) {
+    const map = layout(arms, 1, side); const cells = [...map.ring, ...map.lanes.flat()]; const homes = map.homes.map((home) => home.center);
+    assert.equal(map.ring.length, arms * (side * 2 + 1)); assert.equal(map.lanes[0].length, side - 1);
     cells.forEach((cell, i) => { for (const other of cells.slice(i + 1)) assert.ok(apart(cell, other) >= 99.9, `casillas encimadas con ${arms}`); });
     homes.forEach((home, i) => {
       for (const cell of cells) assert.ok(apart(home, cell) >= map.house + 44, `casa sobre una casilla con ${arms}`);

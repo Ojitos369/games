@@ -1,6 +1,5 @@
 import { isAnimal } from '../public/fichas.js';
-const SIDE = 4; // casillas por lado de cada brazo
-const LANE = 3; // casillas del camino final de cada jugador
+const SIDES = [3, 7]; // casillas por lado de cada brazo; el camino final tiene una menos
 const LIMIT = 30;
 const NAMES = ['Verde', 'Rojo', 'Azul', 'Naranja', 'Morado', 'Rosa', 'Celeste', 'Lima', 'Amarillo', 'Café', 'Gris', 'Marino']; // mismo orden que --p0…--p11
 const MIN = 4; // colores del tablero: de MIN a MAX; los que no tienen dueño también se pueden mover
@@ -14,12 +13,12 @@ function seats(people, arms) {
   return [...people.map(({ id, name }, index) => ({ id, name, arm: used[index] })),
     ...free.map((arm, index) => ({ id: `color-${people.length + index}`, name: NAMES[people.length + index], arm, vacant: true }))];
 }
-function measure(s, arms) { s.arms = arms; s.ring = arms * (SIDE * 2 + 1); s.max = s.ring + LANE; }
-/** Cambia cuántos colores tiene el tablero; cada ficha conserva los pasos que lleva. */
-function resize(s, arms) {
+function measure(s, arms, side = s.side) { s.arms = arms; s.side = side; s.ring = arms * (side * 2 + 1); s.max = s.ring + side - 1; }
+/** Cambia los colores o el largo de los brazos; cada ficha conserva los pasos que lleva. */
+function resize(s, arms, side) {
   const { ring, max } = s; const people = s.players.filter(player => !player.vacant);
-  measure(s, arms); s.players = seats(people, arms);
-  s.pieces = s.players.map((_, index) => (s.pieces[index] || [-1, -1, -1, -1]).map(pos => (pos === max ? s.max : pos >= ring ? s.ring + pos - ring : Math.min(pos, s.ring - 1))));
+  measure(s, arms, side); s.players = seats(people, arms);
+  s.pieces = s.players.map((_, index) => (s.pieces[index] || [-1, -1, -1, -1]).map(pos => (pos === max ? s.max : pos >= ring ? Math.min(s.ring + pos - ring, s.max - 1) : Math.min(pos, s.ring - 1))));
 }
 
 const copyPieces = pieces => pieces.map(group => [...group]);
@@ -62,7 +61,7 @@ export function init(players, free, previous) {
     history: [],
     lastAction: 'Elige cualquier ficha para empezar.',
   };
-  measure(s, arms);
+  measure(s, arms, previous?.side ?? 4);
   return s;
 }
 
@@ -94,7 +93,7 @@ export function action(s, id, a) {
   if (a.type === 'undo') {
     const previous = s.history.pop();
     if (!previous) throw new Error('No hay movimientos para deshacer.');
-    if (previous.arms) { s.picks = {}; measure(s, previous.arms); s.size = previous.size; s.players = previous.players; }
+    if (previous.arms) { s.picks = {}; measure(s, previous.arms, previous.side); s.size = previous.size; s.players = previous.players; }
     s.pieces = previous.pieces;
     s.die = previous.die;
     updateWinner(s);
@@ -107,12 +106,13 @@ export function action(s, id, a) {
     return;
   }
   if (a.type === 'size') {
-    if (!Number.isInteger(a.arms) || a.arms < MIN || a.arms > MAX || a.arms < s.players.filter(player => !player.vacant).length) throw new Error('Ese tamaño de tablero no es válido.');
-    if (a.arms === s.arms) return;
-    s.history.push({ arms: s.arms, size: s.size, players: s.players, pieces: copyPieces(s.pieces), die: s.die });
+    const { arms = s.arms, side = s.side } = a;
+    if (!Number.isInteger(arms) || arms < MIN || arms > MAX || arms < s.players.filter(player => !player.vacant).length || !Number.isInteger(side) || side < SIDES[0] || side > SIDES[1]) throw new Error('Ese tamaño de tablero no es válido.');
+    if (arms === s.arms && side === s.side) return;
+    s.history.push({ arms: s.arms, side: s.side, size: s.size, players: s.players, pieces: copyPieces(s.pieces), die: s.die });
     if (s.history.length > LIMIT) s.history.shift();
-    s.picks = {}; resize(s, a.arms); s.size = a.arms; updateWinner(s);
-    s.lastAction = `${user.name} puso el tablero de ${a.arms} colores.`;
+    s.picks = {}; if (arms !== s.arms) s.size = arms; resize(s, arms, side); updateWinner(s);
+    s.lastAction = `${user.name} cambió el tablero.`;
     return;
   }
   if (a.type !== 'move') throw new Error('Tipo de acción desconocido.');
@@ -154,6 +154,7 @@ export function view(s, id) {
     title: s.title,
     subtitle: s.subtitle,
     arms: s.arms,
+    side: s.side,
     ring: s.ring,
     max: s.max,
     me: id,

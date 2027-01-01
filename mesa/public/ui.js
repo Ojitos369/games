@@ -3,6 +3,8 @@ const PATHS = {
   plus: '<path d="M12 5v14M5 12h14"/>',
   minus: '<path d="M5 12h14"/>',
   figure: '<circle cx="12" cy="7" r="3.5"/><path d="M9.5 10.5h5L16 18H8zM6 21h12"/>',
+  scene: '<path d="m3 19 6-10 4 6 2.5-3.500L21 19z"/><circle cx="16.5" cy="6.5" r="2.2"/>',
+  board: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 12h16M12 4v16"/>',
   zoomin: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5M10.5 7.5v6M7.5 10.5h6"/>',
   zoomout: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5M7.5 10.5h6"/>',
   close: '<path d="m6 6 12 12M18 6 6 18"/>',

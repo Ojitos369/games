@@ -1,0 +1,57 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import * as trio from '../games/trio.mjs';
+import * as pairs from '../games/pairs.mjs';
+import * as paw from '../games/paw.mjs';
+import * as pigs from '../games/pigs.mjs';
+import * as race from '../games/race.mjs';
+import { findLine } from '../public/marcas.js';
+import { LAYOUTS, THEMES, places } from '../public/memorama.js';
+import { emojiId, isAnimal } from '../public/fichas.js';
+import { EMOJI_CATS } from '../public/emojis.js';
+import { SCENES } from '../public/escenarios.js';
+const people = (n) => Array.from({ length: n }, (_, i) => ({ id: `u${i}`, name: `U${i}` }));
+
+test('emojis: todo el catálogo vale como ficha; texto, código o dos emojis no', () => {
+  for (const [emoji] of EMOJI_CATS.flatMap((cat) => cat.emojis)) assert.ok(isAnimal(emojiId(emoji)), emoji);
+  for (const emoji of ['👩🏽‍🚀', '🇲🇽', '🏴‍☠️', '1️⃣']) assert.ok(isAnimal(emojiId(emoji)), emoji);
+  for (const bad of ['', 'a', '<b>', '🐶🐱', '🐶 ', '1', '🐶'.repeat(50)]) assert.equal(isAnimal(emojiId(bad)), false, bad); for (const bad of ['🐶', null, 7, {}]) assert.equal(isAnimal(bad), false);
+  const list = people(2); const s = paw.init(list); paw.action(s, 'u0', { type: 'select_animal', animal: 'emoji:🦊' }, list); paw.action(s, 'u0', { type: 'place', spot: 2 }, list); assert.equal(s.pieces.find((p) => p.spot === 2).animal, 'emoji:🦊'); assert.equal(paw.init(list, true, s).selected.u0, 'emoji:🦊');
+  const g = pigs.init(list); for (const p of list) pigs.action(g, p.id, { type: 'character', character: 'emoji:🐸' }, list); assert.equal(g.players[1].character, 'emoji:🐸');
+  const r = race.init(list); race.action(r, 'u0', { type: 'figure', player: 0, figure: 'emoji:🚀' }); assert.equal(race.view(r, 'u1').players[0].figure, 'emoji:🚀');
+});
+test('gato: líneas en las cuatro direcciones sin dar la vuelta al borde', () => {
+  const at = (size, cells) => { const board = Array(size * size).fill(null); for (const cell of cells) board[cell] = 'X'; return board; };
+  for (const cells of [[6, 7, 8, 9], [1, 6, 11, 16], [0, 6, 12, 18], [4, 8, 12, 16]]) assert.deepEqual(findLine(at(5, cells), 5, 4), cells);
+  for (const cells of [[3, 4, 5, 6], [13, 14, 15, 16], [3, 9, 15, 21]]) assert.equal(findLine(at(5, cells), 5, 4), null);
+});
+test('gato: de 1 a 8 personas, tablero a gusto y guiado con varias', () => {
+  for (let n = 1; n <= 8; n++) { const s = trio.init(people(n), false); assert.equal(new Set(Object.values(s.symbols)).size, n); }
+  const s = trio.init(people(3), false); trio.action(s, 'u0', { type: 'setup', size: 4, need: 3 }); for (const [id, index] of [['u0', 0], ['u1', 4], ['u2', 8], ['u0', 1], ['u1', 5], ['u2', 9], ['u0', 2]]) trio.action(s, id, { type: 'place', index });
+  assert.equal(s.winner, 'X'); assert.deepEqual(s.line, [0, 1, 2]); assert.throws(() => trio.action(s, 'u1', { type: 'place', index: 3 })); trio.action(s, 'u1', { type: 'setup', size: 3, need: 3 }); trio.action(s, 'u0', { type: 'place', index: 0 }); assert.throws(() => trio.action(s, 'u1', { type: 'setup', size: 5, need: 3 }), /Termina/);
+  for (const bad of [[2, 3], [9, 3], [4, 5], [4, 2], ['4', 3]]) assert.throws(() => trio.action(trio.init(people(1)), 'u0', { type: 'setup', size: bad[0], need: bad[1] }));
+});
+test('memorama: todos los temas y acomodos caben sin encimarse; no revela cartas cerradas', () => {
+  for (const { id } of LAYOUTS) for (let count = 4; count <= 48; count += 2) { const { spots, width, depth } = places(id, count); assert.equal(spots.length, count);
+    spots.forEach(([x, z], i) => { assert.ok(Math.abs(x) + 0.5 <= width / 2 + 1e-9 && Math.abs(z) + 0.5 <= depth / 2 + 1e-9); for (const [u, v] of spots.slice(i + 1)) assert.ok(Math.max(Math.abs(x - u), Math.abs(z - v)) >= 1 - 1e-9, `${id} ${count}`); }); }
+  const s = pairs.init(people(3), false); for (const theme of THEMES) { const max = Math.min(24, theme.values.length); pairs.action(s, 'u0', { type: 'setup', pairs: max, theme: theme.id, layout: 'panal' }); assert.equal(s.cards.length, max * 2); assert.equal(new Set(s.cards.map((c) => c.value)).size, max); }
+  assert.ok(pairs.view(s, 'u0').cards.every((card) => card.value === null)); assert.throws(() => pairs.action(s, 'u0', { type: 'setup', pairs: 9, theme: 'figuras', layout: 'cuadro' }));
+  const again = pairs.init(people(1), true, s); assert.deepEqual([again.pairs, again.layout], [s.pairs, 'panal']);
+});
+test('memorama guiado con tres: quien se retira a media jugada no deja cartas abiertas', () => {
+  const s = pairs.init(people(3), false); pairs.action(s, 'u0', { type: 'flip', index: 0 }); pairs.retire(s, 'u0'); assert.equal(s.turn, 'u1'); assert.equal(s.cards[0].open, false); assert.equal(s.first, null); pairs.action(s, 'u1', { type: 'flip', index: 0 }); pairs.retire(s, 'u2'); assert.deepEqual(s.winner, ['u1']);
+});
+test('no te enojes: brazos cortos y largos conservan casa y meta, y se deshacen', () => {
+  const s = race.init(people(2)); s.pieces[0] = [-1, 7, s.ring + 2, s.max]; const before = structuredClone([s.side, s.ring, s.max, s.pieces]);
+  for (const side of [3, 7, 5]) { race.action(s, 'u0', { type: 'size', side }); assert.equal(s.ring, 4 * (side * 2 + 1)); assert.equal(s.pieces[0][0], -1); assert.ok(s.pieces[0][2] >= s.ring && s.pieces[0][2] < s.max); assert.equal(s.pieces[0][3], s.max); }
+  assert.equal(race.init(people(2), true, s).side, 5); for (let i = 0; i < 3; i++) race.action(s, 'u1', { type: 'undo' }); assert.deepEqual([s.side, s.ring, s.max, s.pieces[0][3]], [before[0], before[1], before[2], before[2]]); assert.deepEqual(s.pieces, before[3]); assert.throws(() => race.action(s, 'u0', { type: 'size', side: 8 }));
+});
+test('cerditos: cualquiera de los tableros, en libre y guiado', () => {
+  const list = people(2); const free = paw.init(list); paw.action(free, 'u1', { type: 'board', board: 'flor' }, list); assert.equal(paw.view(free, 'u0').board, 'flor'); assert.equal(paw.init(list, true, free).board, 'flor');
+  const guided = pigs.init(list); pigs.action(guided, 'u1', { type: 'board', board: 'granja' }, list); assert.equal(pigs.view(guided, 'u0').board, 'granja'); assert.throws(() => pigs.action(guided, 'u0', { type: 'board', board: 'x' }, list));
+});
+test('escenarios: el texto se lee sobre todas sus superficies', () => {
+  const light = (hex) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const contrast = (a, b) => { const [x, y] = [light(a), light(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+  for (const { id, colors } of SCENES.slice(1)) { const [bg, surface, raised, , ink, muted, accent, on, soft] = colors.split(' '); for (const [a, b] of [[ink, bg], [ink, surface], [ink, raised], [ink, soft], [muted, bg], [muted, surface], [on, accent]]) assert.ok(contrast(a, b) >= 4.5, `${id}: ${a} sobre ${b} = ${contrast(a, b).toFixed(2)}`); assert.ok(contrast(accent, bg) >= 3, `${id} acento`); }
+});

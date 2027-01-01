@@ -1,7 +1,7 @@
 // No te enojes en 3D. La partida, los textos y lo que hace cada toque llegan en model (race.js); aquí solo se dibuja.
 // Una casilla mide 1 unidad: layout() usa 100. La cara de arriba del tablero está en y=0.
 import { THREE, canvasTexture, pawnGeometry, slab } from './escena.js';
-import { FIGURES, figureGeometry, figureMaterial } from './figuras.js';
+import { figureGeometry, figureMaterial, figureSpec } from './figuras.js';
 import { inkOn } from '../ui.js';
 const TOP = { cell: 0.16, home: 0.15, goal: 0.34 };
 const SIZE = 0.37; // radio de un peón solo
@@ -29,15 +29,15 @@ export function create(stage) {
   function build({ g, map }) {
     const half = map.half / 100; const inner = map.inner / 100; const radius = inner - 0.22; const homeSize = 1.18 * map.scale;
     const body = mesh(g.arms === 4 ? slab(half * 2, 0.4, half * 2, 1.3) : new THREE.CylinderGeometry(half, half - 0.12, 0.4, 96).translate(0, 0.2, 0), matte(), new THREE.Vector3(0, -0.4, 0));
-    const track = matte(); const arm = slab(3.16, 0.06, 4.2, 0.5);
-    map.turns.forEach((turn) => { const out = (inner + 1.98) * 100; mesh(arm, track, spot([out * Math.sin(turn), -out * Math.cos(turn)], 0)).rotation.y = -turn; });
+    const track = matte(); const arm = slab(3.16, 0.06, g.side + 0.2, 0.5);
+    map.turns.forEach((turn) => { const out = (inner + g.side / 2 - 0.02) * 100; mesh(arm, track, spot([out * Math.sin(turn), -out * Math.cos(turn)], 0)).rotation.y = -turn; });
     const coin = new THREE.CylinderGeometry(0.42, 0.45, 0.12, 40).translate(0, 0.06, 0);
     const cells = many(coin, [...map.ring, ...g.players.flatMap((player) => map.lanes[player.arm])], TOP.cell - 0.12);
     const plate = new THREE.CylinderGeometry(homeSize, homeSize + 0.04, 0.1, 64).translate(0, 0.05, 0); const tray = new THREE.CylinderGeometry(homeSize - 0.09, homeSize - 0.09, 0.02, 64).translate(0, 0.11, 0);
     const homes = g.players.map((player) => { const at = spot(map.homes[player.arm].center, 0); return { plate: mesh(plate, matte(), at), tray: mesh(tray, matte(), at) }; });
     const slots = many(new THREE.CylinderGeometry(0.38, 0.38, 0.03, 40), g.players.flatMap((player) => map.homes[player.arm].slots), TOP.home - 0.015);
     const arrowShape = polygon([[-0.05, -0.22], [0.05, -0.22], [0.05, 0.04], [0.19, 0.04], [0, 0.25], [-0.19, 0.04], [-0.05, 0.04]]);
-    const arrows = g.players.map((player) => { const node = mesh(arrowShape, new THREE.MeshBasicMaterial(), spot(map.ring[player.arm * (g.ring / g.arms) + 5], TOP.cell + 0.012)); node.rotation.y = Math.PI - map.turns[player.arm]; return node; });
+    const arrows = g.players.map((player) => { const node = mesh(arrowShape, new THREE.MeshBasicMaterial(), spot(map.ring[player.arm * (g.ring / g.arms) + g.side + 1], TOP.cell + 0.012)); node.rotation.y = Math.PI - map.turns[player.arm]; return node; });
     const goal = mesh(new THREE.CylinderGeometry(radius - 0.05, radius, TOP.goal, 72).translate(0, TOP.goal / 2, 0), matte()); goal.castShadow = true;
     const check = mesh(polygon([[-0.34, 0.02], [-0.25, 0.11], [-0.08, -0.06], [0.27, 0.29], [0.36, 0.2], [-0.08, -0.24]]), new THREE.MeshBasicMaterial(), new THREE.Vector3(0, TOP.goal + 0.012, 0)); check.scale.setScalar(g.arms === 4 ? 0.85 : 1.9);
     const goalTarget = ring(radius, 0.08); goalTarget.position.y = TOP.goal;
@@ -47,13 +47,13 @@ export function create(stage) {
     stage.frame({ width: half * (g.arms === 4 ? 1.86 : 1.66), depth: half * 2, height: 0.3, tilt: 60, y: half * -0.17, aspect: 1.1 });
   }
   function paint({ g }) {
-    const now = matchMedia('(prefers-color-scheme: dark)').matches; const colors = g.players.map((player) => player.color).join(); if (now === dark && colors === chosen) return; dark = now; chosen = colors;
+    const tint = stage.css('--bg'); const now = tint.r * 0.3 + tint.g * 0.59 + tint.b * 0.11 < 0.22; const colors = g.players.map((player) => player.color).join() + tint.getHexString(); if (now === dark && colors === chosen) return; dark = now; chosen = colors;
     const mix = (from, to, amount) => from.clone().lerp(to, amount); const surface = stage.css('--surface'); const ink = stage.css('--ink'); mark.color.copy(ink); const tone = g.players.map((_, index) => stage.css(`--p${index % 12}`));
     const game = stage.css('--ga'); const base = dark ? surface : mix(surface, ink, 0.2); const coin = dark ? mix(surface, ink, 0.16) : mix(surface, ink, 0.08); // la luz aclara: en claro no se parte de blanco puro
     board.body.material.color.copy(base); board.track.color.copy(dark ? mix(surface, game, 0.16) : mix(stage.css('--gc'), ink, 0.12));
     for (let cell = 0; cell < g.ring; cell++) board.cells.setColorAt(cell, coin);
     g.players.forEach((player, index) => {
-      board.cells.setColorAt(player.arm * (g.ring / g.arms) + 5, tone[index]); for (let step = 0; step < 3; step++) board.cells.setColorAt(g.ring + index * 3 + step, mix(coin, tone[index], 0.9));
+      board.cells.setColorAt(player.arm * (g.ring / g.arms) + g.side + 1, tone[index]); for (let step = 0; step < g.side - 1; step++) board.cells.setColorAt(g.ring + index * (g.side - 1) + step, mix(coin, tone[index], 0.9));
       board.homes[index].plate.material.color.copy(tone[index]); board.homes[index].tray.material.color.copy(mix(base, tone[index], 0.8)); for (let slot = 0; slot < 4; slot++) board.slots.setColorAt(index * 4 + slot, mix(coin, tone[index], 0.14));
       board.paints[index].color.copy(tone[index]); board.arrows[index].material.color.set(player.color ? inkOn(player.color) : '#ffffff');
     });
@@ -77,7 +77,7 @@ export function create(stage) {
   /** Viste la ficha: peón clásico, o la figura elegida sobre una base del color de su dueño. */
   function dress(pawn, figure) {
     if (pawn.figure === figure) return; pawn.figure = figure; pawn.body.geometry = figure ? board.foot : board.pawn; pawn.model?.removeFromParent(); pawn.model = null; if (!figure) return;
-    figureGeometry(figure).then((geometry) => { if (pawn.figure !== figure || !pawn.node.parent) return; const { size, turn } = FIGURES[figure]; const model = new THREE.Mesh(geometry, skin(figure)); model.castShadow = model.receiveShadow = true; model.scale.setScalar(size * 2.3); model.rotation.y = turn; model.position.y = 0.34; pawn.model = model; pawn.node.add(model); stage.invalidate(); }, console.error);
+    figureGeometry(figure).then((geometry) => { if (pawn.figure !== figure || !pawn.node.parent) return; const { size, turn } = figureSpec(figure); const model = new THREE.Mesh(geometry, skin(figure)); model.castShadow = model.receiveShadow = true; model.scale.setScalar(size * 2.3); model.rotation.y = turn; model.position.y = 0.34; pawn.model = model; pawn.node.add(model); stage.invalidate(); }, console.error);
   }
   /** Deja un peón en su sitio: la primera vez sin animar; después salta si avanzó o se acomoda si cambió su grupo. */
   function place(model, { player, piece, pos }, at, size, shown = true) {

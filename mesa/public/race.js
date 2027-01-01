@@ -25,9 +25,9 @@ function figuresDialog(g, ctx) {
 }
 export function render(el, g, ctx) {
   const st = local.get(el) || {}; local.set(el, st); if (st.deal !== ctx.deal) { st.deal = ctx.deal; st.sel = g.picks[ctx.id] || null; } if (ctx.watch) st.sel = null;
-  if (st.arms && st.arms !== g.arms) { st.sel = null; close3d(); } st.arms = g.arms; // otro tablero: la escena 3D se vuelve a armar
+  const shape = `${g.arms}-${g.side}`; if (st.arms && st.arms !== shape) { st.sel = null; close3d(); } st.arms = shape; // otro tablero: la escena 3D se vuelve a armar
   const people = g.players.filter((player) => !player.vacant).length; const least = Math.max(4, people);
-  const own = g.players.findIndex((player) => player.id === ctx.id); const map = layout(g.arms, g.players[own]?.arm);
+  const own = g.players.findIndex((player) => player.id === ctx.id); const map = layout(g.arms, g.players[own]?.arm, g.side);
   const sel = st.sel; const at = sel ? g.pieces[sel.player]?.[sel.piece] : null;
   const choose = (next) => { if (ctx.watch) return; st.sel = next; render(el, g, ctx); ctx.send({ type: 'pick', player: next ? next.player : null, piece: next?.piece }); };
   const same = (a, b) => a && b && a.player === b.player && a.piece === b.piece;
@@ -36,7 +36,7 @@ export function render(el, g, ctx) {
     return { by, player, piece, pos: pos < 0 ? 0 : g.die && pos < g.max ? Math.min(g.max, pos + g.die) : null }; });
   const picked = (piece) => aims.some((aim) => same(aim, piece));
   const all = g.pieces.flatMap((list, player) => list.map((pos, piece) => ({ player, piece, pos }))).sort((a, b) => (b.player === own) - (a.player === own));
-  const first = (player) => g.players[player].arm * (g.ring / g.arms) + 5; // su salida dentro del circuito
+  const first = (player) => g.players[player].arm * (g.ring / g.arms) + g.side + 1; // su salida dentro del circuito
   const cellOf = ({ player, pos }) => (pos >= 0 && pos < g.ring ? (first(player) + pos) % g.ring : null);
   const move = (piece, to, keep) => { if (!piece || to === g.pieces[piece.player][piece.piece]) return; if (!keep) st.sel = null; ctx.send({ type: 'move', player: piece.player, piece: piece.piece, to }); };
   const step = (steps) => ctx.send({ type: 'move', player: sel.player, piece: sel.piece, steps }); // relativo: dos toques rápidos suman
@@ -120,7 +120,7 @@ export function render(el, g, ctx) {
         iconButton('send', g.die ? `Avanzar ${g.die}` : 'Avanzar lo que salga', () => move(sel, goal), { disabled: none || !g.die || at >= g.max, primary: !none && Boolean(g.die), label: !none && g.die ? String(g.die) : undefined }),
         iconButton('left', 'Retroceder una', () => step(-1), { disabled: none || at < 0 }), iconButton('right', 'Avanzar una', () => step(1), { disabled: none || at >= g.max }),
         iconButton('home', 'Regresar a casa', () => move(sel, -1), { disabled: none || at < 0 }), iconButton('undo', 'Deshacer', () => ctx.send({ type: 'undo' }), { disabled: !g.canUndo }))),
-    h('div', { class: 'race-options' }, ctx.watch ? null : h('div', { class: 'deck-row' }, h('b', {}, 'Colores'), least < 12 ? stepper('colores del tablero', g.arms, least, 12, (arms) => ctx.send({ type: 'size', arms })) : null, iconButton('palette', 'Cambiar colores', () => colorsDialog(g, ctx)), iconButton('figure', 'Elegir fichas', () => figuresDialog(g, ctx))), toolbar(st.out, st.in)),
+    h('div', { class: 'race-options' }, ctx.watch ? null : h('div', { class: 'deck-row' }, h('b', {}, 'Colores'), least < 12 ? stepper('colores del tablero', g.arms, least, 12, (arms) => ctx.send({ type: 'size', arms })) : null, h('b', {}, 'Largo'), stepper('casillas por brazo', g.side, 3, 7, (side) => ctx.send({ type: 'size', side })), iconButton('palette', 'Cambiar colores', () => colorsDialog(g, ctx)), iconButton('figure', 'Elegir fichas', () => figuresDialog(g, ctx))), toolbar(st.out, st.in)),
     status(winner ? (winner.id === ctx.id ? 'Ganaste' : `Ganó ${winner.name}`) : sel ? 'Toca a dónde va' : aims.length ? aims.map((aim) => `${g.players.find((player) => player.id === aim.by).name} eligió ${aim.by === g.players[aim.player].id ? 'su ficha' : `${g.players[aim.player].name},`} ${aim.piece + 1}`).join(' · ') : ctx.watch ? '' : 'Toca una ficha'),
   );
 }

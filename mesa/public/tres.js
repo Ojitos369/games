@@ -12,7 +12,7 @@ export function zoom3d(zoom) { if (!current) return; current.zoom = zoom; curren
 function giveUp(reason) { console.error(reason); close3d(); set3d(false); toast('Este equipo no pudo mantener la vista 3D', true); setTimeout(() => dispatchEvent(new Event('sobremesa-3d'))); }
 /** Devuelve el lienzo persistente del juego y le entrega el modelo. view: archivo de ./tres/ que exporta create(stage). */
 export function board3d(el, view, model, label = 'Tablero') {
-  if (current?.el !== el || current.view !== view) {
+  if (current?.el !== el || current.view !== view || current.model.variant !== model.variant) { // otra disposición: la escena se arma de nuevo
     close3d();
     const box = h('div', { class: `stage3d stage-${view}`, role: 'group', 'aria-label': label });
     const mine = { el, view, box, model, live: null, closed: false, close() { mine.closed = true; mine.live?.dispose?.(); mine.stage?.dispose(); } };
