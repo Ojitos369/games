@@ -150,3 +150,10 @@ test('imagen de perfil: se elige en la sala o mirando, la ven todos y vuelve al 
   await C.act('avatar', { avatar: null }); assert.equal((await r.BETO.see()).avatars[C.id], undefined);
   const code = s.room; assert.equal((await api('join', { room: code, name: 'BETO', take: true, avatar: 'perro' })).avatars[r.BETO.id], 'perro'); assert.equal((await api('join', { room: code, name: 'DANI', avatar: 'emoji:<b>' })).avatars[r.BETO.id], 'perro');
 });
+test('memorama: un catálogo con fotos grandes llega por el socket sin cortar la conexión', async () => {
+  const code = `T${++serial}`; const { token } = await api('join', { room: code, name: 'ANA' }); await api('action', { token, a: { type: 'start', game: 'pairs', free: true } });
+  const ws = new WebSocket(`ws://localhost:${PORT}/ws`); await once(ws, 'open'); ws.send(JSON.stringify({ token })); await once(ws, 'message');
+  const cards = Array.from({ length: 24 }, (_, i) => ({ name: `Foto ${i}`, image: `data:image/jpeg;base64,/9j/${'A'.repeat(70000)}` }));
+  ws.send(JSON.stringify({ a: { type: 'setup', theme: 'mazo', pairs: 24, layout: 'cuadro', deck: { name: 'Familia', cards } } }));
+  const [event] = await Promise.race([once(ws, 'message'), once(ws, 'close').then(() => { throw new Error('se cortó'); })]); const s = JSON.parse(event.data); assert.deepEqual(s.g.catalog, { name: 'Familia', size: 24 }); assert.equal(s.g.cards.length, 48); ws.close();
+});

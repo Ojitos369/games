@@ -127,13 +127,12 @@ function fitText(ctx, text, maxW, maxH) {
 /** Carta del catálogo: foto o emoji centrados y nombre abajo; sin imagen, el nombre ocupa la carta. */
 function drawCatalog(canvas, card, { surfaceHex, lineHex, inkHex }, found, img) {
   const ctx = canvas.getContext('2d'); const w = canvas.width;
-  ctx.clearRect(0, 0, w, w);
-  ctx.fillStyle = surfaceHex; ctx.fillRect(0, 0, w, w);
+  ctx.globalAlpha = 1; ctx.fillStyle = surfaceHex; ctx.fillRect(0, 0, w, w); // se pinta otra vez al llegar la imagen
   ctx.strokeStyle = lineHex; ctx.lineWidth = 8; strokeRoundRect(ctx, 7, 7, w - 14, w - 14, 34); ctx.stroke();
   ctx.globalAlpha = found ? 0.45 : 1; ctx.fillStyle = inkHex; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   if (!card.image) {
     const { size, lines } = fitText(ctx, card.name, w - 40, w - 48);
-    lines.forEach((line, i) => ctx.fillText(line, w / 2, w / 2 + (i - (lines.length - 1) / 2) * size * 1.15));
+    lines.forEach((line, i) => ctx.fillText(line, w / 2, w / 2 + (i - (lines.length - 1) / 2) * size * 1.15, w - 40));
     return;
   }
   const box = w * 0.6; const top = w * 0.08;
@@ -147,7 +146,7 @@ function drawCatalog(canvas, card, { surfaceHex, lineHex, inkHex }, found, img) 
     ctx.fillText(card.image, w / 2, top + box / 2);
   }
   const { size, lines } = fitText(ctx, card.name, w - 40, w * 0.2);
-  lines.forEach((line, i) => ctx.fillText(line, w / 2, w * 0.84 + (i - (lines.length - 1) / 2) * size * 1.15));
+  lines.forEach((line, i) => ctx.fillText(line, w / 2, w * 0.84 + (i - (lines.length - 1) / 2) * size * 1.15, w - 40));
 }
 
 function backTexture(accentHex) {
@@ -250,7 +249,8 @@ function build(stage, { spots, width, depth }) {
       const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = 4;
       const mat = new THREE.MeshStandardMaterial({ map: texture, color: 0xdcdcdc, roughness: 0.78, metalness: 0 });
       mat.userData.own = true;
-      const paint = (img) => { drawCatalog(canvas, card, { surfaceHex, lineHex, inkHex }, found, img); texture.needsUpdate = true; };
+      const tones = { surfaceHex, lineHex, inkHex };
+      const paint = (img) => { drawCatalog(canvas, card, tones, found, img); texture.needsUpdate = true; };
       paint(null); faceMats.set(key, mat);
       if (isPicture(card.image)) {
         const img = new Image();

@@ -19,6 +19,7 @@ const MAX_SOCKETS = 2000;
 const MAX_STATE = 5 * 1024 * 1024;
 const MAX_STATES = 64 * 1024 * 1024;
 const MAX_BODIES = 32 * 1024 * 1024;
+const PHOTO_GAMES = new Set(['faces', 'pairs']); // reciben catálogos con fotos: mensajes grandes
 const games = new Set(['pigs', 'faces', 'colors', 'flip', 'tiles', 'trio', 'pairs', 'race']);
 const loaded = new Map();
 const rooms = new Map();
@@ -385,7 +386,7 @@ server.on('upgrade', (req, socket, head) => {
     let chain = Promise.resolve();
     let messages = 0;
     ws.on('message', (data, binary) => {
-      if (binary || (data.length>16384 && (!ws.player || sessions.get(ws.player.token)?.room.game!=='faces')) || !allowRequest(ws.ip) || messages >= 8) {
+      if (binary || (data.length>16384 && !PHOTO_GAMES.has(ws.player && sessions.get(ws.player.token)?.room.game)) || !allowRequest(ws.ip) || messages >= 8) {
         ws.close(1008, 'Límite de solicitudes');
         return;
       }

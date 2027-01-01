@@ -11,7 +11,7 @@ const catalogFace = (card) => (card.image
   ? h('span', { class: 'pair-face' }, h('span', { class: 'pair-picture' }, isPicture(card.image) ? h('img', { src: card.image, alt: '' }) : card.image), h('span', { class: 'pair-name' }, card.name))
   : h('span', { class: 'pair-word' }, card.name));
 
-/** Tablero: temas, catálogos base y guardados en este dispositivo; si la mesa usa otro catálogo, aparece «(en uso)». */
+/** Tablero: temas, catálogos base y guardados en este dispositivo; el catálogo de la mesa va aparte, «(en uso)», porque otro puede llamarse igual. */
 function configure(g, ctx) {
   const theme = h('select'); const layout = h('select', {}, LAYOUTS.map((l) => new Option(l.name, l.id)));
   const pairs = h('select');
@@ -29,14 +29,13 @@ function configure(g, ctx) {
   // Se llama otra vez al llegar los guardados: conserva lo elegido si sigue en la lista.
   function fill(saved = []) {
     const mine = saved.map((deck) => ({ value: `s:${deck.name}`, name: deck.name, cards: deck.cards }));
-    const known = [...base, ...mine].find((deck) => deck.name === g.catalog?.name);
     const prev = theme.value; sent.clear();
     theme.replaceChildren(...[
       h('optgroup', { label: 'Temas' }, THEMES.map((t) => option(t.id, `${t.icon} ${t.name}`, t.values.length, { theme: t.id }))),
-      h('optgroup', { label: 'Catálogos' }, g.catalog && !known ? option('mazo', `${g.catalog.name} (en uso)`, g.catalog.size, { theme: 'mazo' }) : null, base.map(deckOption)),
+      h('optgroup', { label: 'Catálogos' }, g.catalog ? option('mazo', `${g.catalog.name} (en uso)`, g.catalog.size, { theme: 'mazo' }) : null, base.map(deckOption)),
       mine.length ? h('optgroup', { label: 'Guardados' }, mine.map(deckOption)) : null,
     ].filter(Boolean));
-    theme.value = sent.has(prev) ? prev : (known?.value ?? (g.catalog ? 'mazo' : g.theme));
+    theme.value = sent.has(prev) ? prev : (g.catalog ? 'mazo' : g.theme);
     limits();
   }
   layout.value = g.layout;
