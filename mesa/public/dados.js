@@ -31,7 +31,7 @@ async function rollFlat(value, ms) {
 async function play({ name, mine, index, value, tres }) {
   const pace = () => (queue.length > 1 ? 0.45 : 1); // con más de dos tiradas por ver (esta y las que esperan), aprisa
   const die = tres ? await loadSolid() : null; const ms = calm() ? 0 : ROLL * pace(); const who = mine ? 'Tú' : name;
-  view.layer.style.setProperty('--who', `var(--p${index % 8})`); view.name.textContent = who; view.layer.classList.add('show');
+  view.layer.style.setProperty('--who', `var(--p${index % 12})`); view.name.textContent = who; view.layer.classList.add('show');
   if (die) { if (die.canvas.parentNode !== view.die) view.die.replaceChildren(die.canvas); await die.roll(value, ms, getComputedStyle(view.die).color); } else await rollFlat(value, ms);
   view.said.textContent = mine ? `Te salió ${value}` : `A ${name} le salió ${value}`; view.layer.dataset.value = value;
   for (let held = 0; held < HOLD * pace(); held += 50) await wait(50); // si la cola crece mientras tanto, también se apura

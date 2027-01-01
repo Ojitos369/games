@@ -8,7 +8,7 @@ const games = [
   { id: 'colors', title: 'Uno', min: 1, max: 8, deck: true },
   { id: 'flip', title: 'Uno Flip', min: 1, max: 8, deck: true },
   { id: 'tiles', title: 'Rummi', min: 1, max: 8, onlyFree: true },
-  { id: 'race', title: 'No te enojes', min: 1, max: 8, onlyFree: true },
+  { id: 'race', title: 'No te enojes', min: 1, max: 12, onlyFree: true },
   { id: 'trio', title: 'Gato', min: 2, max: 2 },
   { id: 'pairs', title: 'Memorama', min: 2, max: 2 },
 ];
