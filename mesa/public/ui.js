@@ -77,7 +77,7 @@ export function segmented(label, options, value, onpick) {
   }, option.label ? h('span', {}, option.label) : null)));
 }
 export const toolbar = (...items) => h('div', { class: 'toolbar', role: 'toolbar', 'aria-label': 'Acciones' }, ...items);
-export const initials = (name) => String(name || '?').trim().split(/\s+/).slice(0, 2).map((part) => [...part][0]).join('').toUpperCase();
+export const initials = (name) => String(name || '?').trim().split(/[\s_-]+/).filter(Boolean).slice(0, 2).map((part) => [...part][0]).join('').toUpperCase();
 export const avatar = (player, index) => h('span', { class: 'avatar', style: `--p:var(--p${index % 8})`, 'aria-hidden': 'true' }, initials(player.name));
 /** Número con menos y más; onset recibe el valor ya acotado. */
 export function stepper(label, value, min, max, onset) {

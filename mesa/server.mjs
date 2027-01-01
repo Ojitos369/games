@@ -157,10 +157,10 @@ async function broadcast(room) {
   }
 }
 async function joinRoom(input) {
-  const name = typeof input.name === 'string' ? input.name.trim().replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 40) : '';
-  const roomName = typeof input.room === 'string' ? input.room.trim().toLowerCase() : '';
-  if (!/^[a-z0-9_-]{1,32}$/.test(roomName)) fail('Sala inválida');
-  if (!name) fail('Escribe un nombre');
+  const name = typeof input.name === 'string' ? input.name.trim().toUpperCase() : '';
+  const roomName = typeof input.room === 'string' ? input.room.trim().toUpperCase() : '';
+  if (!/^[A-Z0-9_-]{1,32}$/.test(roomName)) fail('Sala: solo letras, números, guion y guion bajo');
+  if (!/^[A-Z0-9_-]{1,24}$/.test(name)) fail('Nombre: solo letras, números, guion y guion bajo');
   let room = rooms.get(roomName);
   if (room) { await cleanAndNotify(room); room = rooms.get(roomName); }
   if (input.token) {

@@ -31,6 +31,9 @@ const api = async (path, body) => {
   if (!response.ok || data.error) throw new Error(data.error || 'No se pudo completar la acción.');
   return data;
 };
+// Nombres y salas: mayúsculas, números, guion y guion bajo. Los acentos se quitan y los espacios pasan a guion bajo.
+const tidy = (text) => String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\s+/g, '_').replace(/[^A-Z0-9_-]/g, '');
+const tidyInput = (event) => { const field = event.target; if (event.isComposing) return; const end = tidy(field.value.slice(0, field.selectionStart)).length; const clean = tidy(field.value); if (clean !== field.value) { field.value = clean; field.setSelectionRange(end, end); } };
 const showError = (reason) => toast(reason.message, true);
 const brand = () => h('span', { class: 'brand-mark', 'aria-hidden': 'true', html: '<i></i><i></i><i></i><i></i>' });
 
@@ -48,9 +51,9 @@ function catalog() {
 
 /** mode: create (desde un juego), join (código a mano) o invite (enlace con sala). */
 function openAccess(mode) {
-  const invited = mode === 'invite' ? params.get('sala').toUpperCase() : '';
-  const name = h('input', { name: 'name', required: true, maxlength: 24, autocomplete: 'nickname', value: playerName, placeholder: 'Tu nombre', 'aria-label': 'Tu nombre' });
-  const room = mode === 'join' ? h('input', { name: 'room', class: 'code-input', required: true, maxlength: 32, pattern: '[A-Za-z0-9_\\-]+', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', placeholder: 'Código', 'aria-label': 'Código de sala' }) : null;
+  const invited = mode === 'invite' ? tidy(params.get('sala')) : '';
+  const name = h('input', { name: 'name', required: true, maxlength: 24, autocomplete: 'nickname', autocapitalize: 'characters', spellcheck: 'false', oninput: tidyInput, onchange: tidyInput, value: tidy(playerName).slice(0, 24), placeholder: 'Tu nombre', 'aria-label': 'Tu nombre' });
+  const room = mode === 'join' ? h('input', { name: 'room', class: 'code-input', required: true, maxlength: 32, pattern: '[A-Za-z0-9_\\-]+', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', oninput: tidyInput, onchange: tidyInput, placeholder: 'Código', 'aria-label': 'Código de sala' }) : null;
   const error = h('p', { class: 'form-error', role: 'alert' });
   const submit = h('button', { type: 'submit', class: 'btn primary', html: icon(mode === 'create' ? 'plus' : 'enter') }, h('span', {}, mode === 'create' ? 'Crear sala' : 'Entrar'));
   const form = h('form', { class: 'access' }, room, name, submit, error);
@@ -59,8 +62,8 @@ function openAccess(mode) {
   (room || name).focus();
   form.addEventListener('submit', async (event) => {
     event.preventDefault(); error.textContent = ''; submit.disabled = true;
-    const who = name.value.trim();
-    const code = mode === 'create' ? `${Math.random().toString(36).slice(2, 6).padEnd(4, '0')}-${Math.floor(10 + Math.random() * 90)}`.toUpperCase() : (invited || room.value.trim().toUpperCase());
+    const who = tidy(name.value);
+    const code = mode === 'create' ? `${Math.random().toString(36).slice(2, 6).padEnd(4, '0')}-${Math.floor(10 + Math.random() * 90)}`.toUpperCase() : (invited || tidy(room.value));
     try {
       const joined = await api('join', { room: code, name: who });
       token = joined.token; playerName = who;
