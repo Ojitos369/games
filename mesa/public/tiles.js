@@ -1,7 +1,7 @@
-import { h, icon, iconButton, mount, playersBar, segmented, toolbar } from './ui.js';
+import { h, icon, iconButton, mount, playersBar, toolbar } from './ui.js';
+import { organizer } from './organizador.js';
 const ORDER = ['coral', 'azul', 'menta', 'uva', 'comodín']; const local = new WeakMap();
 const byNumber = (a, b) => (a.number ?? 99) - (b.number ?? 99) || ORDER.indexOf(a.color) - ORDER.indexOf(b.color);
-const byColor = (a, b) => ORDER.indexOf(a.color) - ORDER.indexOf(b.color) || (a.number ?? 99) - (b.number ?? 99);
 /** Ordena una jugada; en una escalera el comodín ocupa el hueco. */
 export function arrange(tiles) {
   const jokers = tiles.filter((tile) => tile.joker); const rest = tiles.filter((tile) => !tile.joker).sort(byNumber);
@@ -11,24 +11,24 @@ export function arrange(tiles) {
   return [...out, ...jokers];
 }
 export function render(el, g, ctx) {
-  const st = local.get(el) || { picked: new Set(), sort: 'color' }; local.set(el, st);
+  const st = local.get(el) || { picked: new Set() }; local.set(el, st);
   const byId = new Map([...g.tiles, ...g.hand].map((tile) => [tile.id, tile])); const inHand = new Set(g.hand.map((tile) => tile.id));
   st.picked = new Set([...st.picked].filter((id) => byId.has(id))); // alguien pudo llevarse una ficha elegida
   const redraw = () => render(el, g, ctx); const picked = [...st.picked].map((id) => byId.get(id)); const fromTable = picked.filter((tile) => !inHand.has(tile.id));
   const toggle = (id) => { if (!st.picked.delete(id)) st.picked.add(id); redraw(); };
   const play = (group) => { const ids = new Set([...(group?.tileIds || []), ...st.picked]); st.picked.clear(); redraw(); ctx.send({ type: 'play', tileIds: arrange([...ids].map((id) => byId.get(id))).map((tile) => tile.id), groupId: group?.id }); };
-  const tile = (item) => h('button', { type: 'button', class: `tile t-${item.joker ? 'joker' : item.color}`, 'data-k': item.id, 'aria-pressed': String(st.picked.has(item.id)), 'aria-label': item.joker ? 'Comodín' : `${item.number} ${item.color}`, onclick: () => toggle(item.id) }, item.joker ? '★' : String(item.number));
+  const tile = (item, edit) => h('button', { type: 'button', class: `tile t-${item.joker ? 'joker' : item.color}`, 'data-k': item.id, 'aria-pressed': edit?.pressed ?? String(st.picked.has(item.id)), 'aria-label': item.joker ? 'Comodín' : `${item.number} ${item.color}`, onclick: edit?.onclick || (() => toggle(item.id)) }, item.joker ? '★' : String(item.number));
   const counts = Object.fromEntries(g.players.map((player) => [player.id, player.handCount]));
+  const hand = organizer(el, g.hand, { className: 'rack', fresh: !g.canUndo, color: (item) => ORDER.indexOf(item.color), number: (item) => item.number ?? 99, draw: tile, redraw });
   mount(el,
     playersBar(ctx.players, { me: ctx.id, meta: (player) => String(counts[player.id] ?? 0) }),
     h('div', { class: 'melds', role: 'group', 'aria-label': 'Mesa' },
-      g.groups.map((group) => h('div', { class: 'meld' }, group.tileIds.map((id) => byId.get(id)).filter(Boolean).map(tile),
-        picked.some((item) => !group.tileIds.includes(item.id)) ? h('button', { type: 'button', class: 'meld-add', 'data-k': `a${group.id}`, tip: 'Añadir aquí', html: icon('plus'), onclick: () => play(group) }) : null)),
-      picked.length ? h('button', { type: 'button', class: 'meld-new', 'data-k': 'new', tip: 'Nueva jugada', html: icon('plus'), onclick: () => play() }) : g.groups.length ? null : h('p', { class: 'status' }, 'Elige fichas para bajar')),
-    h('div', { class: 'rack', role: 'group', 'aria-label': 'Tu mano' }, [...g.hand].sort(st.sort === 'color' ? byColor : byNumber).map(tile)),
-    toolbar(iconButton('plus', `Robar una ficha. Quedan ${g.bagCount}`, () => ctx.send({ type: 'draw' }), { disabled: !g.bagCount, label: String(g.bagCount) }),
+      g.groups.map((group) => h('div', { class: 'meld' }, group.tileIds.map((id) => byId.get(id)).filter(Boolean).map((item) => tile(item)),
+        !hand.editing && picked.some((item) => !group.tileIds.includes(item.id)) ? h('button', { type: 'button', class: 'meld-add', 'data-k': `a${group.id}`, tip: 'Añadir aquí', html: icon('plus'), onclick: () => play(group) }) : null)),
+      picked.length && !hand.editing ? h('button', { type: 'button', class: 'meld-new', 'data-k': 'new', tip: 'Nueva jugada', html: icon('plus'), onclick: () => play() }) : g.groups.length ? null : h('p', { class: 'status' }, 'Elige fichas para bajar')),
+    hand.zone,
+    hand.editing ? '' : toolbar(iconButton('plus', `Robar una ficha. Quedan ${g.bagCount}`, () => ctx.send({ type: 'draw' }), { disabled: !g.bagCount, label: String(g.bagCount) }),
       iconButton('hand', 'Llevar a tu mano', () => { const tileIds = fromTable.map((item) => item.id); st.picked.clear(); ctx.send({ type: 'take', tileIds }); }, { disabled: !fromTable.length }),
-      iconButton('close', 'Quitar selección', () => { st.picked.clear(); redraw(); }, { disabled: !picked.length }), iconButton('undo', 'Deshacer', () => ctx.send({ type: 'undo' }), { disabled: !g.canUndo }),
-      segmented('Ordenar mano', [{ value: 'color', icon: 'palette', tip: 'Ordenar por color' }, { value: 'number', icon: 'numbers', tip: 'Ordenar por número' }], st.sort, (value) => { st.sort = value; redraw(); })),
+      iconButton('close', 'Quitar selección', () => { st.picked.clear(); redraw(); }, { disabled: !picked.length }), iconButton('undo', 'Deshacer', () => ctx.send({ type: 'undo' }), { disabled: !g.canUndo })),
   );
 }

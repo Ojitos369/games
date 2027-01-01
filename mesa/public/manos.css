@@ -1,0 +1,12 @@
+/* Organizador de la mano: Uno y Rummi */
+.hand-zone { display: flex; flex-direction: column; align-items: center; gap: 14px; width: 100%; }
+.hand-zone .hand, .hand-zone .rack { align-items: center; max-width: 720px; border-radius: 22px; }
+.hand-group { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; min-width: 0; max-width: 100%; padding: 5px; border-radius: 16px; background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.hand-group.manual { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent); }
+.hand-split { display: grid; place-items: center; width: 44px; height: 52px; border-radius: 10px; color: var(--muted); }
+.hand-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; }
+.organizing .hand, .organizing .rack { padding: 12px 8px; outline: 2px dashed var(--line); }
+/* En manos largas la barra queda al alcance del pulgar. */
+.organizing .hand-bar { position: sticky; bottom: max(12px, env(safe-area-inset-bottom)); z-index: 2; padding: 6px; border-radius: 18px; background: var(--surface); box-shadow: var(--shadow), inset 0 0 0 1px var(--line); }
+.hand-zone .hand .card[aria-pressed=true] { transform: translateY(-5px); box-shadow: 0 0 0 2px var(--bg), 0 0 0 5px var(--ink), 0 6px 12px rgb(0 0 0 / .2); }
+@media (hover: hover) { .hand-split:hover { color: var(--danger); background: var(--raised); } .organizing .hand .card:not([aria-pressed=true]):hover { transform: none; } }
