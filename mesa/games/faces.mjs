@@ -72,9 +72,9 @@ export function action(s, id, a = {}, players) {
     addLog(s, me.name, 'Actualizó el mazo.');
     return;
   }
-  if (a.type === 'start' || a.type === 'next') {
+  if (a.type === 'begin' || a.type === 'start' || a.type === 'next') {
     if (id !== s.host) throw new Error('Solo quien creó la sala puede iniciar la ronda.');
-    if ((a.type === 'start' && s.phase !== 'config') || (a.type === 'next' && s.phase !== 'won'))
+    if ((a.type !== 'next' && s.phase !== 'config') || (a.type === 'next' && s.phase !== 'won'))
       throw new Error('No se puede iniciar la ronda ahora.');
     startRound(s, players);
     if (a.type === 'next') {
