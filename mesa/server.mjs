@@ -179,7 +179,8 @@ const skipGone = (room) => { if (room.turns && !plays(room, room.turn)) passTurn
 /** De quién es el turno en «Por turnos»; null si no aplica o la partida no está en marcha. */
 function turnOf(room) {
   if (!room.turns || !room.game || ['setup', 'config', 'finished', 'won'].includes(room.state.phase)) return null;
-  return UNO.has(room.game) ? (room.state.winner ? null : room.state.seats[room.state.turn]) : room.turn;
+  if (!UNO.has(room.game)) return room.turn;
+  const id = room.state.seats[room.state.turn]; return !room.state.winner && plays(room, id) ? id : null;
 }
 const won = (state, id) => [state?.winner].flat().some((w) => w && (w === id || w.id === id || w === state.symbols?.[id]));
 /** Quién juega la siguiente ronda. Si no caben todos entra primero quien lleva más tiempo mirando y, entre iguales, quien ganó. */
@@ -301,7 +302,7 @@ async function perform(input) {
     if (room.game) {
       const mod = await gameModule(room.game, room.free); const state = structuredClone(room.state);
       if (mod.reorder) mod.reorder(state, ids); else if (state.players) sort(state.players);
-      setState(room, state); sort(room.roster);
+      setState(room, state); sort(room.roster); if (room.turns && ['setup', 'config'].includes(state.phase)) room.turn = room.roster[0].id; // aún no empieza: abre la primera persona
     }
     sort(room.players); room.rev++; await broadcast(room); return snapshot(room, player.id);
   }
@@ -351,7 +352,8 @@ async function perform(input) {
       if (UNO.has(room.game)) { mod.action(state, turn, { type: 'pass' }, playersOf(room)); setState(room, state); } else passTurn(room);
       room.rev++; await broadcast(room); return snapshot(room, player.id);
     }
-    if (turn && turn !== player.id && TURN_ACTIONS[room.game].includes(a.type)) fail(`Le toca a ${room.roster.find((p) => p.id === turn).name}`);
+    const barred = TURN_ACTIONS[room.game].includes(a.type) || (UNO.has(room.game) && a.type === 'undo' && state.by !== player.id); // en Uno el turno avanza solo: quien jugó puede corregir
+    if (turn && turn !== player.id && barred) fail(`Le toca a ${room.roster.find((p) => p.id === turn).name}`);
     const roster = round ? nextRoster(room, Math.min(MAX_PLAYERS, state.deck.length), room.host) : playersOf(room);
     mod.action(state, player.id, a, roster);
     if (a.type === 'roll') { const value = state.die?.value ?? state.die ?? state.lastDie; if (Number.isInteger(value)) room.roll = { n: room.rev + 1, by: player.id, value }; }

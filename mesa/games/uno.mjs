@@ -84,7 +84,8 @@ function init(game, players, free = true, previous, config) {
 /** Quien avisó «¡Uno!» pierde el aviso en cuanto su mano vuelve a crecer. */
 function action(s, id, a, players) {
   const before = Object.fromEntries(Object.entries(s.hands).map(([key, cards]) => [key, cards.length]));
-  move(s, id, a, players); s.uno = (s.uno || []).filter((key) => s.hands[key].length <= before[key]);
+  move(s, id, a, players); if (!['undo', 'uno', 'catch'].includes(a.type)) s.by = id; // quien hizo la última jugada
+  s.uno = (s.uno || []).filter((key) => s.hands[key].length <= before[key]);
   return s;
 }
 function move(s, id, a, players) {

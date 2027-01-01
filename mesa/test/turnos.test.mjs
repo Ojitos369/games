@@ -62,3 +62,15 @@ test('ordenar a media partida conserva de quién es el turno, las manos y las fi
   await ANA.act('order', { ids: [ANA.id, BETO.id, CARLA.id] }); await ANA.act('start', { game: 'trio', free: false }); await ANA.act('place', { index: 0 }); await ANA.act('order', { ids }); let s = await BETO.act('place', { index: 1 }); assert.equal(s.g.turn, ANA.id);
   await ANA.act('start', { game: 'race', free: true, turns: true }); s = await ANA.act('endturn'); const { players } = s.g; s = await ANA.act('order', { ids: [ANA.id, BETO.id, CARLA.id] }); assert.deepEqual(s.g.players, players); assert.equal(s.turn, BETO.id);
 });
+test('uno por turnos: deshace quien jugó o quien tiene el turno; sin nadie jugando no hay turno', async () => {
+  const { ANA, BETO, CARLA } = await room('ANA', 'BETO', 'CARLA'); let s = await ANA.act('start', { game: 'colors', free: true, turns: true });
+  const count = s.g.hand.length; await ANA.act('draw'); await ANA.act('endturn'); await assert.rejects(CARLA.act('undo'), /Le toca a BETO/);
+  s = await ANA.act('undo'); assert.equal(s.turn, ANA.id); s = await ANA.act('undo'); assert.equal(s.g.hand.length, count);
+  await ANA.act('watch'); await BETO.act('watch'); s = await CARLA.act('watch'); assert.equal(s.turn, null);
+});
+test('adivina quién por turnos: ordenar antes o durante la ronda cambia quién sigue', async () => {
+  const { ANA, BETO, CARLA } = await room('ANA', 'BETO', 'CARLA'); await ANA.act('start', { game: 'faces', free: true, turns: true });
+  await ANA.act('order', { ids: [BETO.id, ANA.id, CARLA.id] }); let s = await ANA.act('begin'); assert.equal(s.turn, BETO.id);
+  s = await ANA.act('order', { ids: [CARLA.id, BETO.id, ANA.id] }); assert.equal(names(s.g.players), 'CARLA,BETO,ANA'); s = await BETO.act('endturn'); assert.equal(s.turn, ANA.id);
+  await ANA.act('start', { game: 'faces', free: false }); await ANA.act('begin'); const rival = (await ANA.see()).g.rival; s = await ANA.act('order', { ids: [ANA.id, BETO.id, CARLA.id] }); assert.equal(s.g.rival, rival);
+});

@@ -105,6 +105,8 @@ export function action(s, id, a = {}, players) {
 
 /** Mientras se prepara el mazo todavía se puede entrar. */
 export const join = (s) => s.phase === 'config';
+/** En guiado el orden decide a quién adivina cada quien: no cambia a media ronda, sino en la siguiente. */
+export function reorder(s, ids) { if (s.free) for (const list of [s.order, s.seats ?? []]) list.sort((a, b) => ids.indexOf(a) - ids.indexOf(b)); }
 /** id deja de jugar y se queda mirando. */
 export function retire(s, id) {
   if (s.phase !== 'playing') return;
