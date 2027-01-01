@@ -65,7 +65,8 @@ export function h(tag, props = {}, ...children) {
 /** Botón de icono. Deshabilitado usa aria-disabled para que su tooltip siga disponible. */
 export function iconButton(name, tip, onclick, { primary, danger, pressed, disabled, label, html } = {}) {
   return h('button', {
-    type: 'button', tip, 'data-k': `i-${tip}`, html: html || icon(name),
+    type: 'button', tip, 'data-k': `i-${name}`, // el texto puede cambiar; la clave no, para conservar el foco
+    html: html || icon(name),
     class: `icon-btn${primary ? ' primary' : ''}${danger ? ' danger' : ''}${label ? ' labeled' : ''}`,
     'aria-pressed': pressed === undefined ? undefined : String(pressed), 'aria-disabled': disabled ? 'true' : undefined,
     onclick: disabled ? undefined : onclick, 'aria-label': tip,
@@ -97,6 +98,12 @@ export function playersBar(players, { me, turn = null, meta, winner = null } = {
 }
 export const status = (text) => h('p', { class: 'status', role: 'status' }, text || '');
 
+// Mientras hay un botón pulsado no se redibuja: se perdería el clic. Lo último pedido se aplica al soltar.
+let held = false; const waiting = new Map();
+export function settled(key, run) { if (held) waiting.set(key, run); else run(); }
+const letGo = () => { held = false; setTimeout(() => { if (held) return; const runs = [...waiting.values()]; waiting.clear(); runs.forEach((run) => run()); }); };
+document.addEventListener('pointerdown', () => { held = true; }, true); for (const name of ['pointerup', 'pointercancel']) document.addEventListener(name, letGo, true);
+addEventListener('blur', letGo);
 // Movimiento: cada pieza lleva data-m con su identidad. Al redibujar se desliza desde donde estaba;
 // si es nueva, vuela desde data-from (un selector), gira (data-enter=flip) o aparece.
 const centers = (el) => new Map([...el.querySelectorAll('[data-m]')].map((node) => { const r = node.getBoundingClientRect(); return [node.dataset.m, [r.left + r.width / 2, r.top + r.height / 2]]; }));

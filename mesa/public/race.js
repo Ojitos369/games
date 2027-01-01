@@ -24,6 +24,7 @@ export function render(el, g, ctx) {
   const first = (player) => g.players[player].arm * (g.ring / g.arms) + 5; // su salida dentro del circuito
   const cellOf = ({ player, pos }) => (pos >= 0 && pos < g.ring ? (first(player) + pos) % g.ring : null);
   const move = (piece, to, keep) => { if (!piece || to === g.pieces[piece.player][piece.piece]) return; if (!keep) st.sel = null; ctx.send({ type: 'move', player: piece.player, piece: piece.piece, to }); };
+  const step = (steps) => ctx.send({ type: 'move', player: sel.player, piece: sel.piece, steps }); // relativo: dos toques rápidos suman
   // Sin ficha elegida, tocar elige; en su propia casilla pasa a la siguiente; en otra, mueve.
   const tap = (pool, to) => {
     if (sel && !pool.some((piece) => same(piece, sel))) return to === null ? undefined : move(sel, to);
@@ -76,7 +77,7 @@ export function render(el, g, ctx) {
     h('div', { class: 'paw-controls' }, die(g.die, 'Tirar dado', () => ctx.send({ type: 'roll' })),
       toolbar(iconButton('enter', tipNext, () => move(actor, next), { disabled: next === null }),
         iconButton('send', g.die ? `Avanzar ${g.die}` : 'Avanzar lo que salga', () => move(sel, goal), { disabled: none || !g.die || at >= g.max, primary: !none && Boolean(g.die), label: !none && g.die ? String(g.die) : undefined }),
-        iconButton('left', 'Retroceder una', () => move(sel, at - 1, true), { disabled: none || at < 0 }), iconButton('right', 'Avanzar una', () => move(sel, at + 1, true), { disabled: none || at >= g.max }),
+        iconButton('left', 'Retroceder una', () => step(-1), { disabled: none || at < 0 }), iconButton('right', 'Avanzar una', () => step(1), { disabled: none || at >= g.max }),
         iconButton('home', 'Regresar a casa', () => move(sel, -1), { disabled: none || at < 0 }), iconButton('undo', 'Deshacer', () => ctx.send({ type: 'undo' }), { disabled: !g.canUndo }))),
     status(winner ? (winner.id === ctx.id ? 'Ganaste' : `Ganó ${winner.name}`) : sel ? 'Toca a dónde va' : 'Toca una ficha'),
   );

@@ -1,4 +1,4 @@
-import { h, icon, iconButton, segmented, avatar, toast, dialog, confirmAction, hideTip } from './ui.js';
+import { h, icon, iconButton, segmented, avatar, toast, dialog, confirmAction, hideTip, settled } from './ui.js';
 import { art } from './art.js';
 
 const games = [
@@ -78,7 +78,7 @@ function snapshot(state) {
   if (!state || state.error) throw new Error(state?.error || 'Estado inválido.');
   if (!token || state.rev < lastRev) return;
   if (roomState?.game && roomState.game === state.game && roomState.deal === state.deal && roomState.free === state.free && root.querySelector('#game-mount')) {
-    if (state.rev > lastRev) { roomState = state; lastRev = state.rev; loadGame(); }
+    if (state.rev > lastRev) { roomState = state; lastRev = state.rev; settled('game', loadGame); }
     return;
   }
   const changed = state.rev !== lastRev || !root.querySelector('.room');
