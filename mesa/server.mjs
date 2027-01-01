@@ -226,6 +226,7 @@ async function perform(input) {
     const mod = await gameModule(room.game, room.free);
     const state = structuredClone(room.state);
     mod.action(state, player.id, a, playersOf(room));
+    if (a.type === 'roll') { const value = state.die?.value ?? state.die ?? state.lastDie; if (Number.isInteger(value)) room.roll = { n: room.rev + 1, by: player.id, value }; }
     if (Array.isArray(state.history)) state.history = state.history.slice(-100);
     if (Array.isArray(state.log)) state.log = state.log.slice(0, 100);
     setState(room, state);

@@ -40,7 +40,7 @@ export function loadModel(name) {
 
 export function createStage(box, onRefresh) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.domElement.setAttribute('aria-hidden', 'true');
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.domElement.setAttribute('aria-hidden', 'true');
   const keys = h('div', { class: 'stage3d-keys' }); box.replaceChildren(renderer.domElement, keys);
   const scene = new THREE.Scene(); const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 500);
   const sky = new THREE.HemisphereLight(0xffffff, 0x8a938f, 1.9); const sun = new THREE.DirectionalLight(0xffffff, 2.1); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.02; scene.add(sky, sun, sun.target);
