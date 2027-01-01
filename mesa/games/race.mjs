@@ -1,40 +1,23 @@
 const MAX = 32;
-const COLORS = ['#ef6f61', '#46a6a0', '#f0b84d', '#7146ed'];
+const LIMIT = 30;
+const COLORS = ['#ef6f61', '#46a6a0', '#f0b84d', '#7146ed', '#d36fa9', '#6b91d6', '#86aa54', '#bd8053'];
 
-const clone = value => JSON.parse(JSON.stringify(value));
+const copyPieces = pieces => pieces.map(group => [...group]);
 
-function validPlayer(players, id) {
-  const player = players.find(item => item.id === id);
+function actor(s, id) {
+  const player = s.players.find(item => item.id === id);
   if (!player) throw new Error('Ese usuario no está en la sala.');
   return player;
 }
 
-function pieceOf(s, id, piece) {
-  if (!Number.isInteger(piece) || piece < 0 || piece > 3) {
-    throw new Error('La ficha debe ser un número del 1 al 4.');
-  }
-  const owner = s.players.findIndex(player => player.id === id);
-  if (owner < 0) throw new Error('Ese usuario no está en la sala.');
-  return { owner, piece: s.pieces[owner][piece] };
-}
-
-function destination(value, current) {
-  if (value === 'home' || value === 'casa') return -1;
-  const number = Number(value);
-  if (!Number.isInteger(number) || number < -1 || number > MAX) {
-    throw new Error(`El destino debe estar entre 0 y ${MAX}, o ser casa.`);
-  }
-  return number;
-}
-
-function checkFinish(s) {
-  s.winner = s.pieces.findIndex(group => group.every(position => position === MAX));
-  if (s.winner < 0) s.winner = null;
+function updateWinner(s) {
+  const index = s.pieces.findIndex(group => group.every(position => position === MAX));
+  s.winner = index < 0 ? null : index;
 }
 
 export function init(players) {
-  if (!Array.isArray(players) || players.length < 1 || players.length > 4) {
-    throw new Error('La sala necesita entre 1 y 4 jugadores.');
+  if (!Array.isArray(players) || players.length < 1 || players.length > 8) {
+    throw new Error('La sala necesita entre 1 y 8 jugadores.');
   }
   const fixed = players.map((player, index) => ({
     id: String(player.id),
@@ -46,7 +29,7 @@ export function init(players) {
   }
   return {
     title: 'Carrera al nido',
-    subtitle: 'Juego libre: mueve, prueba y decide.',
+    subtitle: 'Juego libre, sin turnos. Elige cualquier ficha y su destino.',
     max: MAX,
     players: fixed,
     pieces: fixed.map(() => [-1, -1, -1, -1]),
@@ -57,53 +40,65 @@ export function init(players) {
   };
 }
 
-export function action(s, id, a, players) {
-  validPlayer(players, id);
+export function action(s, id, a) {
+  const user = actor(s, id);
   if (!a || typeof a.type !== 'string') throw new Error('La acción no es válida.');
   if (a.type === 'undo') {
-    const previous = [...s.history].reverse().find(entry => entry.id === id);
-    if (!previous) throw new Error('No tienes una acción para deshacer.');
-    const restored = clone(previous.state);
-    Object.keys(s).forEach(key => delete s[key]);
-    Object.assign(s, restored);
-    s.lastAction = `${s.players.find(player => player.id === id).name} deshizo su movimiento.`;
+    const previous = s.history.pop();
+    if (!previous) throw new Error('No hay movimientos para deshacer.');
+    s.pieces = previous.pieces;
+    s.die = previous.die;
+    updateWinner(s);
+    s.lastAction = `${user.name} deshizo el último movimiento.`;
     return;
   }
   if (a.type === 'roll') {
-    s.history.push({ id, state: clone(s) });
-    s.die = Math.floor(Math.random() * 8) + 1;
-    s.lastAction = `${s.players.find(player => player.id === id).name} obtuvo ${s.die}.`;
+    s.die = Math.floor(Math.random() * 6) + 1;
+    s.lastAction = `${user.name} obtuvo ${s.die}.`;
     return;
   }
   if (a.type !== 'move') throw new Error('Tipo de acción desconocido.');
-  const { owner, piece: current } = pieceOf(s, id, a.piece);
+  const owner = a.player === undefined ? s.players.findIndex(p => p.id === id) : a.player;
+  if (!Number.isInteger(owner) || owner < 0 || owner >= s.players.length ||
+      !Number.isInteger(a.piece) || a.piece < 0 || a.piece > 3) {
+    throw new Error('Elige una ficha válida.');
+  }
+  const current = s.pieces[owner][a.piece];
   const hasTo = Object.prototype.hasOwnProperty.call(a, 'to');
   const hasSteps = Object.prototype.hasOwnProperty.call(a, 'steps');
-  if (!hasTo && !hasSteps) throw new Error('Indica un destino o cuántas casillas mover.');
-  const to = hasTo ? destination(a.to, current) : destination(current < 0 ? Number(a.steps) - 1 : current + Number(a.steps), current);
-  if (hasSteps && (!Number.isInteger(Number(a.steps)) || Number(a.steps) < -MAX || Number(a.steps) > MAX)) {
-    throw new Error(`El avance debe estar entre -${MAX} y ${MAX}.`);
+  if (hasTo === hasSteps) throw new Error('Indica un destino o un número de pasos.');
+  let to;
+  if (hasTo) {
+    to = a.to === 'home' || a.to === 'casa' ? -1 : a.to;
+    if (!Number.isInteger(to) || to < -1 || to > MAX) throw new Error('El destino no es válido.');
+  } else {
+    if (!Number.isInteger(a.steps) || a.steps < -MAX || a.steps > MAX || a.steps === 0) {
+      throw new Error(`Los pasos deben ser un entero distinto de cero entre -${MAX} y ${MAX}.`);
+    }
+    to = Math.max(-1, Math.min(MAX, current + a.steps));
   }
-  s.history.push({ id, state: clone(s) });
+  if (to === current) throw new Error('La ficha ya está en ese destino.');
+  s.history.push({ pieces: copyPieces(s.pieces), die: s.die });
+  if (s.history.length > LIMIT) s.history.shift();
   s.pieces[owner][a.piece] = to;
   s.die = null;
-  checkFinish(s);
+  updateWinner(s);
   const label = to < 0 ? 'volvió a casa' : to === MAX ? 'llegó al nido' : `fue a la casilla ${to}`;
-  s.lastAction = `${s.players[owner].name} ${label}.`;
+  s.lastAction = `${s.players[owner].name} · ficha ${a.piece + 1} ${label}.`;
 }
 
 export function view(s, id) {
-  validPlayer(s.players, id);
+  actor(s, id);
   return {
     title: s.title,
     subtitle: s.subtitle,
     max: s.max,
     me: id,
-    players: clone(s.players),
-    pieces: clone(s.pieces),
+    players: s.players.map(player => ({ ...player })),
+    pieces: copyPieces(s.pieces),
     die: s.die,
     winner: s.winner,
-    canUndo: s.history.some(entry => entry.id === id),
+    canUndo: s.history.length > 0,
     lastAction: s.lastAction,
   };
 }
