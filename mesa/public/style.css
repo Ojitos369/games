@@ -121,8 +121,9 @@ input::placeholder { color: var(--muted); } input:focus { outline: 2.5px solid v
 /* Frutas */
 .cards-table { display: flex; align-items: center; justify-content: center; gap: 22px; padding: 22px 30px; border-radius: 26px; background: var(--felt); }
 .card { position: relative; width: 62px; height: 90px; border-radius: 12px; display: grid; place-items: center; color: #fff; background: var(--c, #37423d); flex: none; transition: transform .15s, opacity .15s; } .card b { position: absolute; top: 5px; left: 8px; font-size: 1rem; line-height: 1.1; } .card svg { width: 34px; height: 34px; } .cards-table .card { width: 82px; height: 118px; border-radius: 16px; } .cards-table .card svg { width: 46px; height: 46px; } .cards-table .card b { font-size: 1.3rem; top: 8px; left: 11px; }
-[data-c=rojo] { --c: #c93648; } [data-c=naranja] { --c: #b85c06; } [data-c=verde] { --c: #2f7d43; } [data-c=morado] { --c: #7a45b5; }
-.card.wild { background: conic-gradient(#c93648 0 25%, #b85c06 0 50%, #2f7d43 0 75%, #7a45b5 0); } .card.back { background: #2a3a34; } .card.back b { position: static; font-size: 1.5rem; }
+[data-c=rojo] { --c:#d92e3d } [data-c=amarillo] { --c:#ffcf24 } [data-c=verde] { --c:#078449 } [data-c=azul] { --c:#1764d7 }
+
+.card.wild { background:#20242b; } .card.back { background: #2a3a34; } .card.back b { position: static; font-size: 1.5rem; }
 .discard { padding: 5px; border-radius: 21px; box-shadow: 0 0 0 4px var(--c, transparent); } .hand { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 720px; } .hand .card.dim { opacity: .35; }
 @media (hover: hover) { .hand .card:not(.dim):hover { transform: translateY(-6px); } } .swatches { display: flex; gap: 10px; align-items: center; } .swatch { width: 48px; height: 48px; border-radius: 50%; background: var(--c); display: grid; place-items: center; color: #fff; } .swatch svg { width: 24px; height: 24px; }
 
@@ -163,3 +164,10 @@ input::placeholder { color: var(--muted); } input:focus { outline: 2.5px solid v
 .meld { display: flex; flex-wrap: wrap; gap: 3px; padding: 5px; border-radius: 14px; background: color-mix(in srgb, var(--ink) 7%, transparent); } .tile { width: 44px; height: 52px; display: grid; place-items: center; border-radius: 10px; background: #fff; color: var(--t); font-size: 1.3rem; font-weight: 760; font-variant-numeric: tabular-nums; box-shadow: 0 1px 2px rgb(0 0 0 / .2), inset 0 -4px 0 color-mix(in srgb, var(--t) 24%, #fff); transition: transform .12s; }
 .t-coral { --t: #c93a2c; } .t-azul { --t: #2558c4; } .t-menta { --t: #1d7a48; } .t-uva { --t: #7433b8; } .t-joker { --t: #a86408; } .tile[aria-pressed=true] { transform: translateY(-5px); box-shadow: 0 0 0 3px #f2b632, 0 6px 12px rgb(0 0 0 / .2); }
 .meld-add, .meld-new { display: grid; place-items: center; width: 44px; height: 52px; border-radius: 10px; border: 2px dashed var(--accent); color: var(--accent); } .meld-new { width: 92px; height: 62px; border-radius: 14px; } .rack { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+
+.card[data-c=amarillo] {color:#302504}
+.card .rank {font:900 2.55rem/1 system-ui,sans-serif;letter-spacing:-.045em; padding-right:.045em}
+.cards-table .card .rank {font-size:3.5rem}
+.card:not(.back) b {font-size:.78rem;top:6px;left:7px}
+.card:not(.back) {box-shadow:inset 0 0 0 2px #ffffff80,0 2px 3px #0002}
+.card .color-wheel {display:block;width:56%;aspect-ratio:1;border-radius:50%;background:conic-gradient(#d92e3d 25%,#ffcf24 0 50%,#078449 0 75%,#1764d7 0);border:2px solid white}

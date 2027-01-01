@@ -1,10 +1,9 @@
-const COLORS = ['rojo', 'naranja', 'verde', 'morado'];
-const FRUITS = { rojo: 'fresa', naranja: 'naranja', verde: 'manzana', morado: 'uva' };
+const COLORS = ['rojo', 'amarillo', 'verde', 'azul'];
 const SAFE_ID = /^[a-zA-Z0-9_-]{1,64}$/;
 const clone = value => JSON.parse(JSON.stringify(value));
 const playerOf = (players, id) => players.find(player => player.id === id);
 const nextIndex = (s, players, step = 1) => (s.turn + step * s.direction + players.length * 10) % players.length;
-const cardLabel = card => card.kind === 'number' ? `${FRUITS[card.color]} ${card.value}` : ({ roba2: 'roba dos', salta: 'salta turno', cambia: 'elige color' }[card.kind]);
+const cardLabel = card => card.kind === 'number' ? `${card.value} ${card.color}` : ({ roba2: 'roba dos', salta: 'salta turno', cambia: 'elige color' }[card.kind]);
 
 function buildDeck() {
   const deck = []; let serial = 0;
