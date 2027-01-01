@@ -177,3 +177,13 @@ input::placeholder { color: var(--muted); } input:focus { outline: 2.5px solid v
 .cards-left { min-width: 22px; height: 28px; padding: 0 4px; display: grid !important; place-items: center; border-radius: 5px; border: 1.5px solid currentColor; font-size: .82rem; line-height: 1; }
 .cards-left.last { background: var(--danger); border-color: var(--danger); color: var(--bg); } .uno-calls { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .cards-left.said { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+/* Mesa de Uno: toda del color activo; brilla cuando te toca. */
+.uno-table { --felt: color-mix(in srgb, var(--c) 88%, #000); display: flex; flex-direction: column; align-items: center; gap: 12px; width: min(640px, 100%); padding: 14px; border-radius: 26px; background: var(--c); color: #fff; }
+.uno-table[data-c=amarillo] { color: #302504; }
+.uno-table .cards-table { padding: 8px 20px 16px; background: none; } .uno-table .stage3d { background: var(--felt); } .uno-table .discard { box-shadow: 0 0 0 4px #fff; } .uno-table .card { box-shadow: 0 3px 10px rgb(0 0 0 / .3); }
+.uno-turn { display: flex; align-items: center; gap: 10px; font-size: 1.3rem; overflow-wrap: anywhere; } .uno-table .avatar { box-shadow: 0 0 0 2px #fff; }
+.uno-table { position: relative; } .uno-table.mine { box-shadow: 0 0 0 4px var(--bg), 0 0 0 7px var(--c); }
+.uno-table.mine::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: 0 0 34px 12px var(--c), inset 0 0 26px 4px rgb(255 255 255 / .75); animation: uno-glow 1.1s ease-in-out infinite alternate; }
+@keyframes uno-glow { to { opacity: .25; } }
+.uno-table.over .uno-turn { font-size: 1.8rem; }
+.uno-score { display: grid; gap: 6px; width: min(340px, 100%); margin: 0; padding: 0; list-style: none; } .uno-score li { display: flex; align-items: center; gap: 10px; padding: 7px 12px 7px 8px; border-radius: 14px; background: rgb(0 0 0 / .2); } .uno-table[data-c=amarillo] .uno-score li { background: rgb(255 255 255 / .4); } .uno-score span:not(.avatar) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

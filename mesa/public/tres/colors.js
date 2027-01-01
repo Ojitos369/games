@@ -229,7 +229,7 @@ export function create(stage) {
   const stackSideMat = stage.material(0xe0e0e0, { roughness: 0.82 });
   const backBlankMat = new THREE.MeshStandardMaterial({ map: cardBackTexture(''), color: 0xd0d0d0, roughness: 0.78, metalness: 0 });
   const deckTopMat = new THREE.MeshStandardMaterial({ map: cardBackTexture(''), color: 0xd0d0d0, roughness: 0.78, metalness: 0 });
-  const ringMat = stage.material(PALETTE.rojo.bg, { roughness: 0.62, emissive: new THREE.Color(PALETTE.rojo.bg), emissiveIntensity: 0.06 });
+  const ringMat = stage.material(0xffffff, { roughness: 0.62 });
   const faceMats = new Map();
 
   function faceMaterial(card) {
@@ -289,7 +289,7 @@ export function create(stage) {
   deckCap.add(deckCapBody, deckCapTop);
   deckGroup.add(deckCap);
 
-  // Zona de descarte: aro del color activo + pila inferior + mapa de cartas activas
+  // Zona de descarte: aro blanco + pila inferior + mapa de cartas activas
   const discardGroup = new THREE.Group();
   discardGroup.position.set(DISCARD_X, TABLE_H, 0);
   root.add(discardGroup);
@@ -325,9 +325,7 @@ export function create(stage) {
 
   function applyTheme() {
     const surface = stage.css('--surface');
-    const felt = stage.css('--felt');
     const dark = surface.r * 0.299 + surface.g * 0.587 + surface.b * 0.114 < 0.35;
-    tableMat.color.copy(surface).lerp(felt, dark ? 0.22 : 0.14);
     slotMat.color.setHex(0x000000);
     slotMat.opacity = dark ? 0.26 : 0.09;
     cardEdgeMat.color.set(dark ? '#d2d6d0' : '#f1efe8');
@@ -390,10 +388,8 @@ export function create(stage) {
     deckCapTop.material.opacity = model.ready ? 1 : 0.78;
     deckCapTop.material.transparent = !model.ready;
 
-    // Color activo del descarte
-    const activeHex = (PALETTE[model.color] || PALETTE.rojo).bg;
-    ringMat.color.set(activeHex);
-    ringMat.emissive.set(activeHex);
+    // Toda la mesa lleva el color activo
+    tableMat.color.set((PALETTE[model.color] || PALETTE.rojo).bg);
     if (!first && prev.color !== model.color) {
       discardRing.scale.setScalar(1.07);
       stage.tween(discardRing, { scale: 1 }, { ms: 320 });

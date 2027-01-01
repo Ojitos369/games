@@ -30,7 +30,7 @@ function draw(s, amount = 1) {
 }
 function requirePlayer(s, players, id, type) {
   if (!playerOf(players, id)) throw new Error('Ese usuario no está en la sala.');
-  if (!s.free && s.winner) throw new Error('La partida ya terminó.');
+  if (s.winner && type !== 'undo') throw new Error('La partida ya terminó.');
   if (!s.free && players[s.turn]?.id !== id) throw new Error('No es tu turno.');
   if (!s.free && s.pending && type !== 'effect') throw new Error('Resuelve primero el efecto de la carta.');
 }
@@ -53,6 +53,10 @@ export function init(players, free = true) {
 export function action(s, id, a, players) {
   const before = Object.fromEntries(Object.entries(s.hands).map(([key, cards]) => [key, cards.length]));
   move(s, id, a, players);
+  if (s.free) { // gana quien se queda sin cartas, ya resuelto el efecto de la última; deshacer lo revierte
+    const empty = s.pending ? null : players.find(player => !s.out?.includes(player.id) && !s.hands[player.id].length);
+    s.winner = empty?.id ?? null; s.status = empty ? 'terminada' : 'jugando';
+  }
   s.uno = (s.uno || []).filter(key => s.hands[key].length <= before[key]);
   return s;
 }
@@ -60,7 +64,7 @@ function move(s, id, a, players) {
   if (!a || typeof a.type !== 'string') throw new Error('Acción inválida.');
   if (a.type === 'uno' || a.type === 'catch') { // valen fuera de turno
     const caller = playerOf(players, id); if (!caller) throw new Error('Ese usuario no está en la sala.');
-    if (!s.free && s.winner) throw new Error('La partida ya terminó.');
+    if (s.winner) throw new Error('La partida ya terminó.');
     if (a.type === 'uno') {
       if (![1, 2].includes(s.hands[id]?.length)) throw new Error('Di «¡Uno!» cuando te queden una o dos cartas.');
       if (!s.uno?.includes(id)) { s.uno = [...(s.uno || []), id]; s.message = `${caller.name} dijo ¡Uno!`; s.history.push(s.message); }
@@ -101,6 +105,7 @@ function move(s, id, a, players) {
     if (!s.free && !(card.kind === 'cambia' || card.color === s.color || (card.kind === 'number' && card.value === s.value))) { s.undo.pop(); throw new Error('Esa carta no coincide con el color o valor activo.'); }
     s.pending = null; s.turn = players.indexOf(player); hand.splice(hand.indexOf(card), 1); s.discard.push(card); s.message = `${player.name} jugó ${card.label}.`; s.history.push(s.message);
     if (card.kind === 'cambia') s.pending = { kind: 'color', cardId: card.id }; else if (card.kind === 'roba2') s.pending = { kind: 'roba2', cardId: card.id }; else if (card.kind === 'salta') s.pending = { kind: 'salta', cardId: card.id }; else { s.color = card.color; s.value = card.value; }
+    if (!hand.length && card.kind !== 'roba2') { s.pending = null; if (card.color) { s.color = card.color; s.value = card.value ?? null; } } // última carta: ya no hay color que elegir ni turno que saltar
     if (s.free) advance(s, players); else if (!hand.length && !s.pending) { s.winner = id; s.status = 'terminada'; } else if (!s.pending) advance(s, players);
     return s;
   }
