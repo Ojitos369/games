@@ -49,8 +49,8 @@ export function pawBoard({ el, tres, ...model }) {
   return board;
 }
 export const die = (value, tip, onclick, disabled) => h('button', { type: 'button', class: `die${value ? '' : ' idle'}`, 'data-k': 'die', tip, 'aria-label': value ? `${tip}. Salió ${value}` : tip, html: dieFace(value), 'aria-disabled': disabled ? 'true' : undefined, onclick: disabled ? undefined : onclick });
-/** plain: nombre de la opción sin figura (null), que va al principio. */
-export const animalPicker = (value, onpick, plain) => h('div', { class: 'animals', role: 'group', 'aria-label': 'Tu ficha' }, [...(plain ? [{ id: null, name: plain }] : []), ...ANIMALS, ...(emojiOf(value) ? [animalOf(value)] : [])].map((animal) => h('button', { type: 'button', tip: animal.name, 'data-k': animal.id || 'peon', 'aria-pressed': String((value ?? null) === animal.id), onclick: () => onpick(animal.id) }, animal.id ? animalIcon(animal.id) : h('i', { class: 'race-dot' }))),
+/** plain: nombre de la opción sin figura (null), que va al principio; blank: su dibujo. */
+export const animalPicker = (value, onpick, plain, blank = h('i', { class: 'race-dot' })) => h('div', { class: 'animals', role: 'group', 'aria-label': 'Tu ficha' }, [...(plain ? [{ id: null, name: plain }] : []), ...ANIMALS, ...(emojiOf(value) ? [animalOf(value)] : [])].map((animal) => h('button', { type: 'button', tip: animal.name, 'data-k': animal.id || 'peon', 'aria-pressed': String((value ?? null) === animal.id), onclick: () => onpick(animal.id) }, animal.id ? animalIcon(animal.id) : blank)),
   h('button', { type: 'button', tip: 'Elegir un emoji', 'data-k': 'emoji', class: 'more-emoji', onclick: () => emojiDialog((emoji) => onpick(emojiId(emoji))) }, '😀', h('i', { html: icon('plus') })));
 /** Dibujo de la figura centrado en (0,0), para un tablero plano. */
 export const figureArt = (id, size) => { const animal = animalOf(id); return animal.src ? s('image', { href: animal.src, x: -size / 2, y: -size / 2, width: size, height: size }) : s('text', { y: size * 0.04, class: 'figure-emoji', style: `font-size:${size * 0.78}px` }, animal.emoji); };

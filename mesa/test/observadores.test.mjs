@@ -143,3 +143,10 @@ test('uno: decirlo a tiempo protege; sin decirlo, cualquiera hace comer dos', as
     if (free) { act('a', { type: 'undo' }); assert.equal(s.hands.b.length, 1); }
   }
 });
+test('imagen de perfil: se elige en la sala o mirando, la ven todos y vuelve al reentrar', async () => {
+  const r = await room('ANA', 'BETO'); await r.ANA.act('avatar', { avatar: 'emoji:🦊' }); await r.ANA.act('start', { game: 'race', free: true }); const C = await r.join('CARLA'); await C.act('avatar', { avatar: 'casco' });
+  const s = await r.BETO.see(); assert.deepEqual(s.avatars, { [r.ANA.id]: 'emoji:🦊', [C.id]: 'casco' });
+  for (const avatar of ['toString', '<b>', '', 7, {}, undefined]) await assert.rejects(r.BETO.act('avatar', { avatar }), /modelo o un emoji/);
+  await C.act('avatar', { avatar: null }); assert.equal((await r.BETO.see()).avatars[C.id], undefined);
+  const code = s.room; assert.equal((await api('join', { room: code, name: 'BETO', take: true, avatar: 'perro' })).avatars[r.BETO.id], 'perro'); assert.equal((await api('join', { room: code, name: 'DANI', avatar: 'emoji:<b>' })).avatars[r.BETO.id], 'perro');
+});

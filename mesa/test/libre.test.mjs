@@ -65,3 +65,10 @@ test('memorama guiado: retirarse no gana, no traba la mesa siguiente ni deja bar
   const t = pairs.init(people(2), false); const other = t.cards.find((c) => c.value !== t.cards[0].value).index; pairs.action(t, 'u0', { type: 'flip', index: 0 }); pairs.action(t, 'u0', { type: 'flip', index: other }); pairs.action(t, 'u0', { type: 'continue' });
   assert.throws(() => pairs.action(t, 'u1', { type: 'setup', pairs: 4, theme: 'figuras', layout: 'cuadro' }), /Termina/); pairs.retire(t, 'u0'); pairs.action(t, 'u1', { type: 'setup', pairs: 4, theme: 'figuras', layout: 'cuadro' }); assert.equal(t.turn, 'u1');
 });
+test('no te enojes: más largo, más fichas; al acortar salen las menos avanzadas y se puede deshacer', () => {
+  const s = race.init(people(2)); const sizes = () => [...new Set(s.pieces.map((list) => list.length))];
+  for (const [side, count] of [[3, 4], [4, 4], [5, 5], [6, 6], [7, 7]]) { race.action(s, 'u0', { type: 'size', side }); assert.deepEqual(sizes(), [count]); assert.ok(race.view(s, 'u0').players.length === 4); }
+  race.action(s, 'u0', { type: 'move', player: 0, piece: 6, to: 10 }); race.action(s, 'u0', { type: 'pick', player: 0, piece: 6 }); assert.throws(() => race.action(s, 'u0', { type: 'move', player: 0, piece: 7, to: 1 }));
+  race.action(s, 'u1', { type: 'size', side: 4 }); assert.deepEqual(sizes(), [4]); assert.equal(s.pieces[0].filter((pos) => pos >= 0).length, 1); for (const pick of Object.values(race.view(s, 'u0').picks)) assert.ok(s.pieces[pick.player][pick.piece] !== undefined);
+  race.action(s, 'u0', { type: 'undo' }); assert.deepEqual(sizes(), [7]); assert.equal(s.pieces[0][6], 10); assert.deepEqual(race.init(people(2), true, s).pieces[0], Array(7).fill(-1));
+});

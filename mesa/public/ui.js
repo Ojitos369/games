@@ -1,6 +1,7 @@
 // Sistema de interfaz compartido: iconos, tooltips, avisos, diálogos y piezas comunes de los juegos.
 import { ANIMALS, emojiOf } from './fichas.js';
 const PATHS = {
+  drop: '<path d="M12 3s6.500 6.800 6.500 11.500a6.500 6.500 0 0 1-13 0C5.500 9.800 12 3 12 3z"/><path d="M9 15a3 3 0 0 0 3 3"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   minus: '<path d="M5 12h14"/>',
   figure: '<circle cx="12" cy="7" r="3.5"/><path d="M9.5 10.5h5L16 18H8zM6 21h12"/>',

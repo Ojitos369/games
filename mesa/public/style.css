@@ -130,7 +130,7 @@ input::placeholder { color: var(--muted); } input:focus { outline: 2.5px solid v
 /* Los valores de --k-* y su tinta --i-* los pone colores.js: cada quien puede cambiarlos. */
 [data-c=rojo] { --c: var(--k-rojo); --i: var(--i-rojo); } [data-c=amarillo] { --c: var(--k-amarillo); --i: var(--i-amarillo); } [data-c=verde] { --c: var(--k-verde); --i: var(--i-verde); } [data-c=azul] { --c: var(--k-azul); --i: var(--i-azul); } [data-c=rosa] { --c: var(--k-rosa); --i: var(--i-rosa); } [data-c=turquesa] { --c: var(--k-turquesa); --i: var(--i-turquesa); } [data-c=naranja] { --c: var(--k-naranja); --i: var(--i-naranja); } [data-c=morado] { --c: var(--k-morado); --i: var(--i-morado); }
 
-.card.wild { background:#20242b; color: #fff; } .card.back { background: #2a3a34; } .card.back b { position: static; font-size: 1.5rem; }
+.card.wild { background:#20242b; color: #fff; } .card.back { background: #2a3a34; color: #fff; } .card.back b { position: static; font-size: 1.5rem; }
 .discard { padding: 5px; border-radius: 21px; box-shadow: 0 0 0 4px var(--c, transparent); } .hand { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 720px; } .hand .card.dim { opacity: .35; }
 @media (hover: hover) { .hand .card:not(.dim):hover { transform: translateY(-6px); } } .swatches { display: flex; gap: 10px; align-items: center; } .swatch { width: 48px; height: 48px; border-radius: 50%; background: var(--c); display: grid; place-items: center; color: #fff; } .swatch svg { width: 24px; height: 24px; }
 

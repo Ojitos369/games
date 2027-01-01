@@ -40,7 +40,7 @@ export function render(el, g, ctx) {
     mine.editing || ctx.watch ? null : toolbar(iconButton('plus', `Robar una ficha. Quedan ${g.bagCount}`, () => ctx.send({ type: 'draw' }), { disabled: !g.bagCount, label: String(g.bagCount) }),
       iconButton('hand', 'Llevar a tu mano', () => { const tileIds = fromTable.map((item) => item.id); st.picked.clear(); ctx.send({ type: 'take', tileIds }); }, { disabled: !fromTable.length }),
       iconButton('close', 'Quitar selección', () => { st.picked.clear(); redraw(); }, { disabled: !picked.length }), iconButton('undo', 'Deshacer', () => ctx.send({ type: 'undo' }), { disabled: !g.canUndo }),
-      iconButton('palette', 'Cambiar colores', () => paletteDialog(ORDER.slice(0, 4), () => { if (el.isConnected) redraw(); }))),
+      iconButton('drop', 'Cambiar colores', () => paletteDialog(ORDER.slice(0, 4), () => { if (el.isConnected) redraw(); }))),
     ctx.watch ? null : mine.bar,
   );
 }

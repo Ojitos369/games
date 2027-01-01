@@ -1,4 +1,4 @@
-import { h, icon, iconButton, paintPlayers, segmented, avatar, toast, dialog, confirmAction, hideTip, settled, benched, ownAvatar, portraits } from './ui.js';
+import { h, icon, iconButton, paintPlayers, segmented, avatar, toast, dialog, confirmAction, hideTip, settled, benched, ownAvatar, portraits, initials } from './ui.js';
 import { animalPicker } from './pawboard.js';
 import { art } from './art.js';
 import { wants3d, set3d, close3d } from './tres.js';
@@ -166,7 +166,7 @@ const leaveButton = () => iconButton('leave', 'Salir', () => {
 
 /** Tu imagen: un modelo, un emoji o tus iniciales. Se recuerda en este dispositivo. */
 function openPortrait() {
-  const box = dialog('Tu imagen', animalPicker(portraits.get(roomState.id), (avatar) => { box.close(); if (avatar) localStorage.setItem('sobremesa-avatar', avatar); else localStorage.removeItem('sobremesa-avatar'); act({ type: 'avatar', avatar }); }, 'Tus iniciales'));
+  const box = dialog('Tu imagen', animalPicker(portraits.get(roomState.id), (avatar) => { box.close(); if (avatar) localStorage.setItem('sobremesa-avatar', avatar); else localStorage.removeItem('sobremesa-avatar'); act({ type: 'avatar', avatar }); }, 'Tus iniciales', h('b', {}, initials(playerName))));
 }
 const kick = (player) => confirmAction(`¿Sacar a ${player.name}?`, 'leave', 'Sacar', () => act({ type: 'kick', playerId: player.id }));
 /** Todas las personas de la sala, con la opción de sacarlas. */
