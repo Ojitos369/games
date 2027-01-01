@@ -12,8 +12,8 @@ const ZONES = {
   6: { shape: '<circle cx="550" cy="530" r="80"/>', slots: [[550, 530]], label: [550, 530] },
 };
 const NS = 'http://www.w3.org/2000/svg';
-const s = (tag, attrs = {}, ...children) => { const node = document.createElementNS(NS, tag); for (const [key, value] of Object.entries(attrs)) if (value !== undefined) node.setAttribute(key, value); node.append(...children.filter(Boolean)); return node; };
-const press = (node, run) => { node.addEventListener('click', (event) => { event.stopPropagation(); run(); }); node.addEventListener('keydown', (event) => { if (event.target === node && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); event.stopPropagation(); run(); } }); };
+export const s = (tag, attrs = {}, ...children) => { const node = document.createElementNS(NS, tag); for (const [key, value] of Object.entries(attrs)) if (value !== undefined) node.setAttribute(key, value); node.append(...children.filter(Boolean)); return node; };
+export const press = (node, run) => { node.addEventListener('click', (event) => { event.stopPropagation(); run(); }); node.addEventListener('keydown', (event) => { if (event.target === node && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); event.stopPropagation(); run(); } }); };
 
 function token([x, y], piece, selected) {
   const animal = animalOf(piece.animal);

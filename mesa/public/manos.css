@@ -1,0 +1,5 @@
+.own-hand { align-items: center; }
+.own-hand .run-start { margin-left: 10px; }
+.hand-group { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; padding: 5px; border-radius: 16px; background: color-mix(in srgb, var(--accent) 16%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 45%, transparent); }
+.hand-group .meld-add { align-self: center; }
+.own-hand .card[aria-pressed=true] { transform: translateY(-6px); box-shadow: 0 0 0 2px var(--bg), 0 0 0 5px var(--accent); }

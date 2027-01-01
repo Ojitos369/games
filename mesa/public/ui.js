@@ -35,6 +35,7 @@ const PATHS = {
   hand: '<path d="M7 12V6.500a1.5 1.5 0 0 1 3 0V11m0-6a1.5 1.5 0 0 1 3 0v6m0-5a1.5 1.5 0 0 1 3 0v6m0-3.500a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1c-2.5 0-4-1-5.5-3L4 14.500a1.5 1.5 0 0 1 2.3-1.900L7 13.5"/>',
   eat: '<path d="M7 3v7a2 2 0 0 0 2 2v9M5 3v5M9 3v5M11 3v7a2 2 0 0 1-2 2M17 3c-2 1-3 4-3 7s1 3 3 3v8z"/>',
   numbers: '<path d="M5 8l2-1.5V17M11 8.500a2 2 0 1 1 3.6 1.200L11 17h4M18 7h3l-2 3.500a2.7 2.7 0 1 1-1.5 5"/>',
+  order: '<path d="M8 5v14m-3-3 3 3 3-3M16 19V5m-3 3 3-3 3 3"/>',
   palette: '<circle cx="8" cy="9" r="4"/><circle cx="16" cy="9" r="4"/><circle cx="12" cy="16" r="4"/>',
   real: '<path d="M12 3v3M4 9l2 1.500M20 9l-2 1.5"/><rect x="6.5" y="10" width="11" height="11" rx="3"/><circle cx="12" cy="15.5" r="1.3" fill="currentColor" stroke="none"/>',
   nest: '<circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.3 2.5 2.5 4.8-5.3"/>',
@@ -100,7 +101,7 @@ export function mount(el, ...nodes) {
   const old = el.contains(document.activeElement) ? document.activeElement : null;
   const key = old?.dataset.k; const range = old && 'selectionStart' in old ? [old.selectionStart, old.selectionEnd] : null;
   hideTip();
-  el.replaceChildren(...nodes);
+  el.replaceChildren(...nodes.filter((node) => node !== null));
   if (!key) return;
   const next = [...el.querySelectorAll('[data-k]')].find((node) => node.dataset.k === key);
   next?.focus({ preventScroll: true });

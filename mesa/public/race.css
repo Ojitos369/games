@@ -1,0 +1,20 @@
+.race-board { display: block; width: min(600px, 100%); height: auto; max-height: 72vh; }
+.race-board [role=button] { cursor: pointer; outline: none; }
+.race-path { fill: none; stroke: var(--line); stroke-width: 16; stroke-linejoin: round; }
+.race-hit { fill: transparent !important; stroke: none !important; }
+.race-cell > circle { fill: var(--surface); stroke: color-mix(in srgb, var(--ink) 22%, var(--surface)); stroke-width: 4; }
+.race-cell.start > circle { fill: var(--p); stroke: var(--p); }
+.race-cell.lane > circle { fill: color-mix(in srgb, var(--p) 34%, var(--surface)); stroke: var(--p); }
+.race-arrow { fill: none; stroke: #fff; stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; }
+.race-home > circle:first-child { fill: color-mix(in srgb, var(--p) 20%, var(--bg)); stroke: var(--p); stroke-width: 6; }
+.race-home.open { cursor: pointer; }
+.race-home > .race-slot { fill: color-mix(in srgb, var(--p) 34%, var(--surface)); }
+.race-goal > circle { fill: var(--gb); stroke: var(--ga); stroke-width: 5; }
+.race-check { fill: none; stroke: var(--ga); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.race-board .target > circle:not(.race-hit) { stroke: #f2b632; stroke-width: 11; }
+.race-board [role=button]:focus-visible > circle:not(.race-hit), .race-piece:focus-visible .pawn > circle:first-child { stroke: var(--ink); stroke-width: 10; }
+.pawn > circle:first-child { fill: var(--p); stroke: #fff; stroke-width: 6; }
+.pawn > .pawn-top { fill: rgb(255 255 255 / .38); }
+.pawn.selected > circle:first-child { stroke: #f2b632; stroke-width: 13; }
+.race-more, .race-count { text-anchor: middle; dominant-baseline: central; font-weight: 800; fill: var(--ink); font-size: 30px; }
+.race-count { fill: #fff; font-size: 38px; }
