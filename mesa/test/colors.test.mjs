@@ -38,3 +38,8 @@ for (const free of [true, false]) test(`sin cartas gana y termina (${free ? 'lib
   }
 });
 test('si se va quien iba a comer, la cadena se cae y el turno sigue', () => { const a = card('mas2', 'rojo'); const s = game({ a: [a] }); put(s, 'a', a); retire(s, 'b', P); assert.deepEqual([s.chain, s.turn], [null, 2]); });
+test('deshacer o retirarse nunca deja la partida esperando a quien ya no juega', () => {
+  let s = game({}, { free: true }); s.pending = { kind: 'color', by: 'a', then: 'stay' }; go(s, 'a', { type: 'effect', color: 'azul' }); retire(s, 'a', P); go(s, 'b', { type: 'undo' }); assert.deepEqual([s.pending, s.turn], [null, 1]); go(s, 'b', { type: 'draw' });
+  const w = card('comodin4'); s = game({ a: [w, card('number', 'rojo', 1)] }, { free: true }); put(s, 'a', w); go(s, 'a', { type: 'effect', color: 'azul' }); go(s, 'b', { type: 'draw' }); retire(s, 'a', P); go(s, 'c', { type: 'undo' }); assert.equal(s.chain.dare, null); assert.throws(() => go(s, 'b', { type: 'challenge' })); go(s, 'b', { type: 'draw' });
+  const m = card('cambiomano'); s = game({ a: [m] }, { free: true }); put(s, 'a', m); retire(s, 'b', P); retire(s, 'c', P); go(s, 'a', { type: 'effect', color: 'azul' }); assert.deepEqual([s.pending, s.turn], [null, 0]);
+});

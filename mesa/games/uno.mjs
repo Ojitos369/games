@@ -26,7 +26,7 @@ function draw(s, amount = 1) {
   }
   return cards;
 }
-function remember(s) { const { undo, history, uno, out, ...rest } = s; undo.push(clone(rest)); if (undo.length > UNDO) undo.shift(); }
+function remember(s) { if (!s.free) return; const { undo, history, uno, out, ...rest } = s; undo.push(clone(rest)); if (undo.length > UNDO) undo.shift(); }
 
 function faces(game, side, config, total) {
   const { colors } = DECKS[game].sides[side]; const list = [];
@@ -92,7 +92,7 @@ function move(s, id, a, players) {
   if (!player || !s.hands[id] || !a || typeof a.type !== 'string') throw new Error('Acción inválida.');
   if (a.type === 'undo') {
     if (!s.free || !s.undo.length) throw new Error('No hay ningún movimiento para deshacer.');
-    Object.assign(s, s.undo.pop()); if (s.out?.includes(players[s.turn].id)) step(s, players); return say(s, `${player.name} deshizo el último movimiento.`);
+    Object.assign(s, s.undo.pop()); settle(s, players); return say(s, `${player.name} deshizo el último movimiento.`);
   }
   if (s.winner) throw new Error('La partida ya terminó.');
   if (a.type === 'uno') { // vale fuera de turno
@@ -168,11 +168,18 @@ function swap(s, player, targetId, players, auto = false) {
   s.pending = { kind: 'color', by: player.id, then: 'next' }; say(s, `${player.name} cambió su mano con ${target.name}.`);
 }
 
+/** Nada puede depender de quien ya no juega: ni el turno, ni una elección, ni un reto. */
+function settle(s, players) {
+  const gone = (id) => s.out?.includes(id);
+  if (gone(players[s.turn]?.id) || gone(s.pending?.by)) { s.pending = null; s.chain = null; step(s, players); }
+  if (gone(s.chain?.dare?.from)) s.chain.dare = null;
+  if (s.pending?.kind === 'swap' && playing(s, players).length < 2) s.pending.kind = 'color';
+}
 /** id deja de jugar y se queda mirando. */
 function retire(s, id, players) {
   s.out = [...(s.out || []), id]; if (s.winner) return;
   say(s, `${players.find((player) => player.id === id).name} pasó a mirar.`);
-  if (players[s.turn]?.id === id || s.pending?.by === id) { s.pending = null; s.chain = null; step(s, players); } else if (s.chain?.dare?.from === id) s.chain.dare = null;
+  settle(s, players);
   const left = playing(s, players); if (!s.free && left.length === 1) finish(s, left[0], players);
 }
 
