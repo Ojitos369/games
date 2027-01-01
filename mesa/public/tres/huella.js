@@ -54,6 +54,9 @@ export function create(stage) {
   const well = mesh(new THREE.CircleGeometry(1.05, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#0c1512' })); well.position.copy(at(550, 530, 0.12)); well.castShadow = false;
   const ground = mesh(new THREE.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.2 })); ground.castShadow = false;
 
+  // Fondo suave de los 15 huecos: así la base de cualquier dueño contrasta, también la verde.
+  const dish = stage.material('#fff', { roughness: 0.85 }); const spots = [1, 2, 3, 4, 5].flatMap((spot) => SLOTS[spot].map(([x, y]) => at(x, y, BASE + 0.01)));
+  const dishes = new THREE.InstancedMesh(new THREE.CircleGeometry(0.52, 36).rotateX(-Math.PI / 2), dish, spots.length); dishes.receiveShadow = true; spots.forEach((p, i) => dishes.setMatrixAt(i, new THREE.Matrix4().setPosition(p))); scene.add(dishes);
   const zones = {}; const disc = new THREE.CylinderGeometry(0.42, 0.44, 0.1, 36).translate(0, 0.05, 0);
   for (const spot of SPOTS) {
     const group = new THREE.Group(); scene.add(group); const slots = SLOTS[spot];
@@ -88,7 +91,7 @@ export function create(stage) {
   const remove = (item) => { item.object.remove(mark); stage.tween(item.object, { position: item.target.clone().setY(item.target.y + 1.6), scale: 0.01 }, { ms: 380, done: () => stage.free(item.object) }); };
 
   function update({ pieces, active, onZone, onPiece, selected }) {
-    board.color.copy(stage.css('--board')); plate.color.copy(stage.css('--surface')); badge.color.copy(plate.color); for (const [key, material] of owners) material.color.copy(stage.css(`--p${key}`));
+    board.color.copy(stage.css('--board')); plate.color.copy(stage.css('--surface')); badge.color.copy(plate.color); dish.color.copy(stage.css('--raised')).lerp(board.color, 0.4); for (const [key, material] of owners) material.color.copy(stage.css(`--p${key}`));
     const ink = `#${stage.css('--ink').getHexString()}`; const paper = `#${stage.css('--bg').getHexString()}`; const kept = new Set(); const places = new Map(); let fall = 0;
     for (const spot of SPOTS) {
       const zone = zones[spot]; const here = pieces.filter((piece) => piece.spot === spot); const on = active.includes(spot);
@@ -105,7 +108,7 @@ export function create(stage) {
       const extra = here.length - spot; zone.more.visible = extra > 0;
       if (extra > 0) { zone.more.material.map = canvasTexture(`mas|${extra}|${ink}|${paper}`, 128, 128, (ctx) => { ctx.fillStyle = ink; ctx.beginPath(); ctx.arc(64, 64, 62, 0, 7); ctx.fill(); ctx.fillStyle = paper; ctx.font = `800 ${extra > 9 ? 50 : 62}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(`+${extra}`, 62, 68); }); zone.more.material.needsUpdate = true; }
       here.slice(0, spot).forEach((piece, index) => {
-        const chosen = piece.id === selected; const target = at(...SLOTS[spot][index], BASE + (chosen ? 0.45 : 0)); const look = `${piece.owner}|${piece.animal}`; let item = tokens.get(piece.id);
+        const chosen = piece.id === selected; const target = at(...SLOTS[spot][index], BASE + 0.01 + (chosen ? 0.45 : 0)); const look = `${piece.owner}|${piece.animal}`; let item = tokens.get(piece.id);
         if (item && item.look !== look) { remove(item); item = null; }
         if (!item) {
           item = { object: makeToken(piece), look, spot, target }; tokens.set(piece.id, item); item.object.position.copy(target);
