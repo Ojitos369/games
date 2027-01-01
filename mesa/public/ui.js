@@ -81,7 +81,7 @@ export function segmented(label, options, value, onpick) {
 }
 export const toolbar = (...items) => h('div', { class: 'toolbar', role: 'toolbar', 'aria-label': 'Acciones' }, ...items);
 export const initials = (name) => String(name || '?').trim().split(/[\s_-]+/).filter(Boolean).slice(0, 2).map((part) => [...part][0]).join('').toUpperCase();
-export const avatar = (player, index) => h('span', { class: `avatar a${index % 8}`, style: `--p:var(--p${index % 8})`, 'aria-hidden': 'true' }, initials(player.name));
+export const avatar = (player, index) => h('span', { class: `avatar a${index % 12}`, style: `--p:var(--p${index % 12})`, 'aria-hidden': 'true' }, initials(player.name));
 /** Número con menos y más; onset recibe el valor ya acotado. */
 export function stepper(label, value, min, max, onset, by = 1) {
   const step = (delta) => h('button', { type: 'button', class: 'step', html: icon(delta > 0 ? 'plus' : 'minus'), 'aria-label': `${delta > 0 ? 'Más' : 'Menos'} ${label}`, 'data-k': `${label}${delta}`,

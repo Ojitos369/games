@@ -1,11 +1,11 @@
 const SIDE = 4; // casillas por lado de cada brazo
 const LANE = 3; // casillas del camino final de cada jugador
 const LIMIT = 30;
-const NAMES = ['Verde', 'Rojo', 'Azul', 'Naranja', 'Morado', 'Rosa', 'Celeste', 'Lima']; // mismo orden que --p0…--p7
-const SIZES = [4, 6, 8]; // colores del tablero; los que no tienen dueño también se pueden mover
+const NAMES = ['Verde', 'Rojo', 'Azul', 'Naranja', 'Morado', 'Rosa', 'Celeste', 'Lima', 'Amarillo', 'Café', 'Gris', 'Marino']; // mismo orden que --p0…--p11
+const MIN = 4; // colores del tablero: de MIN a MAX; los que no tienen dueño también se pueden mover
+const MAX = NAMES.length;
 
 // Posiciones relativas a cada jugador: -1 casa, 0 su salida, ring su camino final, max la meta.
-const armsFor = count => SIZES.find(size => size >= count);
 /** Reparte a las personas alrededor del tablero y completa con colores libres. */
 function seats(people, arms) {
   const used = people.map((_, index) => Math.floor((index * arms) / people.length));
@@ -35,8 +35,8 @@ function updateWinner(s) {
 }
 
 export function init(players, free, previous) {
-  if (!Array.isArray(players) || players.length < 1 || players.length > 8) {
-    throw new Error('La sala necesita entre 1 y 8 jugadores.');
+  if (!Array.isArray(players) || players.length < 1 || players.length > MAX) {
+    throw new Error('La sala necesita entre 1 y 12 jugadores.');
   }
   const fixed = players.map((player, index) => ({
     id: String(player.id),
@@ -45,8 +45,8 @@ export function init(players, free, previous) {
   if (new Set(fixed.map(player => player.id)).size !== fixed.length) {
     throw new Error('Los usuarios de la sala deben ser distintos.');
   }
-  const size = previous?.size ?? 4; // al reiniciar se conserva el tablero elegido
-  const arms = Math.max(size, armsFor(fixed.length)); const all = seats(fixed, arms);
+  const size = previous?.size ?? MIN; // al reiniciar se conserva el tablero elegido
+  const arms = Math.max(size, fixed.length); const all = seats(fixed, arms);
   const s = {
     title: 'Carrera al nido',
     subtitle: 'Juego libre, sin turnos. Elige cualquier ficha y su destino.',
@@ -81,7 +81,7 @@ export function action(s, id, a) {
     return;
   }
   if (a.type === 'size') {
-    if (!SIZES.includes(a.arms) || a.arms < s.players.filter(player => !player.vacant).length) throw new Error('Ese tamaño de tablero no es válido.');
+    if (!Number.isInteger(a.arms) || a.arms < MIN || a.arms > MAX || a.arms < s.players.filter(player => !player.vacant).length) throw new Error('Ese tamaño de tablero no es válido.');
     if (a.arms === s.arms) return;
     s.history.push({ arms: s.arms, size: s.size, players: s.players, pieces: copyPieces(s.pieces), die: s.die });
     if (s.history.length > LIMIT) s.history.shift();
