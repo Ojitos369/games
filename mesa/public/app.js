@@ -166,9 +166,9 @@ function renderLobby(state, host) {
       h('div', { class: 'invite' }, h('strong', { class: 'room-code', 'aria-label': `Sala ${state.room.toUpperCase()}` }, state.room.toUpperCase()), inviteButton()),
       h('ul', { class: 'seats', 'aria-label': 'Jugadores' }, state.players.map((player, index) => h('li', { class: player.id === state.id ? 'me' : '' }, avatar(player, index), h('span', {}, player.id === state.id ? 'Tú' : player.name)))),
       host ? [
-        h('div', { class: 'picker', role: 'radiogroup', 'aria-label': 'Juego' }, games.map((item) => h('button', { type: 'button', role: 'radio', 'data-k': `g-${item.id}`, 'data-g': item.id, 'aria-checked': String(item.id === selected), class: 'pick',
+        h('div', { class: 'picker', role: 'radiogroup', 'aria-label': 'Juego' }, games.map((item) => h('button', { type: 'button', role: 'radio', 'data-k': `g-${item.id}`, 'data-g': item.id, 'aria-checked': String(item.id === selected), class: `pick${count < item.min || count > item.max ? ' unfit' : ''}`, 'data-tip': count < item.min || count > item.max ? `Para ${range(item)}` : undefined,
           onclick: () => { selected = item.id; renderRoom(); root.querySelector(`[data-k="g-${item.id}"]`)?.focus({ preventScroll: true }); } },
-        h('span', { class: 'game-art', html: art(item.id) }), h('span', { class: 'game-title' }, item.title), h('span', { class: 'game-size', html: icon('users') }, range(item))))),
+        h('span', { class: 'game-art', html: art(item.id) }), h('span', { class: 'game-title' }, item.title)))),
         h('div', { class: 'launch' }, game.onlyFree ? null : segmented('Modo', [
           { value: true, icon: 'free', label: 'Libre', tip: 'Sin turnos ni reglas: el grupo decide' },
           { value: false, icon: 'guided', label: 'Guiado', tip: 'El juego lleva turnos y reglas' },
