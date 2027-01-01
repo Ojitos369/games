@@ -1,4 +1,4 @@
-import { h, icon, iconButton, segmented, avatar, toast, dialog, confirmAction, hideTip } from './ui.js';
+import { h, icon, iconButton, segmented, avatar, toast, dialog, confirmAction, hideTip, settled } from './ui.js';
 import { art } from './art.js';
 import { wants3d, set3d } from './tres.js';
 
@@ -88,7 +88,7 @@ function snapshot(state) {
   if (!token || state.rev < lastRev) return;
   announceRoll(state);
   if (roomState?.game && roomState.game === state.game && roomState.deal === state.deal && roomState.free === state.free && root.querySelector('#game-mount')) {
-    if (state.rev > lastRev) { roomState = state; lastRev = state.rev; loadGame(); }
+    if (state.rev > lastRev) { roomState = state; lastRev = state.rev; settled('game', loadGame); }
     return;
   }
   const changed = state.rev !== lastRev || !root.querySelector('.room');
