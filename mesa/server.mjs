@@ -1,183 +1,152 @@
-import { createServer } from 'node:http';
-import { readFile, stat } from 'node:fs/promises';
-import { resolve, join, extname, normalize, sep } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
-import { randomBytes } from 'node:crypto';
+import http from 'node:http';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
 
-const ROOT = resolve(fileURLToPath(new URL('.', import.meta.url)));
-const PUBLIC = join(ROOT, 'public');
-const PORT = Number(process.env.PORT || 8080);
-const MAX_BODY = 5 * 1024 * 1024;
-const MAX_PLAYERS = 8;
-const IDLE_MS = 3 * 60 * 1000;
-const games = new Set(['pigs', 'faces', 'colors', 'tiles', 'trio', 'pairs']);
-const loaded = new Map();
-const rooms = new Map();
-const rates = new Map();
-
-const json = (res, code, body) => {
-  res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
-  res.end(JSON.stringify(body));
-};
-const error = (res, code, message) => json(res, code, { error: message });
-const token = () => randomBytes(24).toString('base64url');
-const safeRoom = (value) => String(value || '').trim().toLowerCase();
-const safeName = (value) => String(value || '').trim().replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 40);
-const safeId = (value) => typeof value === 'string' && /^[a-zA-Z0-9_-]{10,80}$/.test(value);
-
-function allowRequest(req) {
-  const key = req.socket.remoteAddress || 'unknown';
-  const now = Date.now();
-  const entry = rates.get(key) || { at: now, count: 0 };
-  if (now - entry.at > 60_000) { entry.at = now; entry.count = 0; }
-  entry.count += 1;
-  rates.set(key, entry);
-  return entry.count <= 120;
-}
-
-async function body(req) {
-  const length = Number(req.headers['content-length'] || 0);
-  if (length > MAX_BODY) throw new Error('El cuerpo supera 5 MB');
-  const chunks = [];
-  let total = 0;
-  for await (const chunk of req) {
-    total += chunk.length;
-    if (total > MAX_BODY) throw new Error('El cuerpo supera 5 MB');
-    chunks.push(chunk);
+const root = fileURLToPath(new URL('./public/', import.meta.url));
+export const games = Object.fromEntries(await Promise.all(
+  ['pigs','faces','colors','tiles','trio','pairs'].map(async id =>
+    [id, await import(`./games/${id}.mjs`)])
+));
+const rooms = new Map(), sessions = new Map(), rates = new Map();
+const ACTIVE = 90_000, EXPIRE = 600_000, LIMIT = 5 * 1024 * 1024;
+const fail = message => { throw new Error(message); };
+const publicPlayers = r => r.members.map(({id,name}) => ({id,name}));
+function refresh(r, now = Date.now()) {
+  const old = r.members.length;
+  r.members = r.members.filter(p => {
+    if (now - p.seen <= EXPIRE) return true;
+    sessions.delete(p.token);
+    return false;
+  });
+  if (old !== r.members.length) { r.game = null; r.g = null; r.rev++; }
+  const host = r.members.find(p => p.id === r.host);
+  const active = r.members.find(p => now - p.seen <= ACTIVE);
+  if (!host || (now - host.seen > ACTIVE && active)) {
+    r.host = (active || r.members[0])?.id ?? null;
+    r.rev++;
   }
-  if (!total) return {};
-  try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); }
-  catch { throw new Error('JSON inválido'); }
+  if (!r.members.length) rooms.delete(r.room);
 }
-
-async function gameModule(id) {
-  if (!games.has(id)) throw new Error('Juego no disponible');
-  if (!loaded.has(id)) loaded.set(id, import(pathToFileURL(join(ROOT, 'games', `${id}.mjs`)).href));
-  return loaded.get(id);
+function state(r, p) {
+  return {id:p.id, room:r.room, host:r.host, players:publicPlayers(r),
+    game:r.game, g:r.game ? games[r.game].view(r.g,p.id) : null, rev:r.rev};
 }
-
-function findPlayer(tokenValue) {
-  if (!safeId(tokenValue)) throw new Error('Token inválido');
-  for (const room of rooms.values()) {
-    const player = room.players.find((p) => p.token === tokenValue);
-    if (player) return { room, player };
+function authenticate(token) {
+  const s = typeof token === 'string' && sessions.get(token);
+  if (!s) fail('Sesión inválida. Vuelve a entrar.');
+  refresh(s.r);
+  if (!sessions.has(token)) fail('La sesión caducó.');
+  s.p.seen = Date.now();
+  return s;
+}
+export function api(route, body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) fail('Solicitud inválida.');
+  if (route === '/api/join') {
+    if (body.token) {
+      const {r} = authenticate(body.token);
+      if (body.room && String(body.room).trim().toLowerCase() !== r.room) fail('La sesión pertenece a otra sala.');
+      return {token:body.token};
+    }
+    const room = typeof body.room === 'string' && body.room.trim().toLowerCase();
+    const name = typeof body.name === 'string' && body.name.trim();
+    if (!room || !/^[a-z0-9-]{1,32}$/.test(room)) fail('La sala admite letras, números y guiones.');
+    if (!name || name.length > 32 || /[\x00-\x1f\x7f]/.test(name)) fail('Escribe un nombre de hasta 32 caracteres.');
+    let r = rooms.get(room);
+    if (r) refresh(r);
+    r = rooms.get(room);
+    if (!r) {
+      if (rooms.size >= 100) fail('No hay espacio para más salas.');
+      r = {room,host:null,members:[],game:null,g:null,rev:0};
+      rooms.set(room,r);
+    }
+    if (r.game) fail('La partida ya comenzó.');
+    if (r.members.length >= 8) fail('La sala está llena.');
+    if (r.members.some(p => p.name.toLowerCase() === name.toLowerCase())) fail('Ese nombre ya está en la sala.');
+    const token = randomBytes(32).toString('hex');
+    const p = {id:randomUUID(),name,token,seen:Date.now()};
+    r.members.push(p); r.host ??= p.id; r.rev++;
+    sessions.set(token,{r,p});
+    return {token};
   }
-  throw new Error('Sesión no encontrada');
-}
-
-function cleanRoom(room) {
-  const now = Date.now();
-  for (const player of room.players) if (now - player.seen > IDLE_MS) player.active = false;
-  const active = room.players.filter((p) => p.active);
-  if (!active.length) { rooms.delete(room.name); return; }
-  if (!active.some((p) => p.id === room.host)) room.host = active[0].id;
-}
-
-function publicPlayers(room) { return room.players.filter((p) => p.active).map(({ id, name }) => ({ id, name })); }
-
-async function snapshot(room, playerId) {
-  cleanRoom(room);
-  const players = publicPlayers(room);
-  const g = room.game && room.state ? (await gameModule(room.game)).view(room.state, playerId) : null;
-  return { id: playerId, room: room.name, host: room.host, players, game: room.game, g, rev: room.rev };
-}
-
-function checkRoom(value) {
-  const room = safeRoom(value);
-  if (!/^[a-z0-9_-]{1,32}$/.test(room)) throw new Error('Sala inválida');
-  return room;
-}
-
-async function join(input) {
-  const roomName = checkRoom(input.room);
-  const name = safeName(input.name);
-  if (!name) throw new Error('Escribe un nombre');
-  if (input.token) {
-    const found = findPlayer(input.token);
-    if (found.room.name !== roomName) throw new Error('El token pertenece a otra sala');
-    found.player.name = name;
-    found.player.active = true;
-    found.player.seen = Date.now();
-    return { room: found.room, player: found.player };
-  }
-  let room = rooms.get(roomName);
-  if (!room) { room = { name: roomName, players: [], host: null, game: null, state: null, rev: 0 }; rooms.set(roomName, room); }
-  cleanRoom(room);
-  if (room.players.filter((p) => p.active).length >= MAX_PLAYERS) throw new Error('La sala está llena');
-  const player = { id: `p_${randomBytes(12).toString('base64url')}`, token: token(), name, active: true, seen: Date.now() };
-  room.players.push(player);
-  if (!room.host) room.host = player.id;
-  room.rev += 1;
-  return { room, player };
-}
-
-async function action(input) {
-  const found = findPlayer(input.token);
-  const { room, player } = found;
-  cleanRoom(room);
-  player.active = true; player.seen = Date.now();
-  const a = input.a && typeof input.a === 'object' ? input.a : {};
+  if (!['/api/state','/api/action'].includes(route)) fail('Ruta desconocida.');
+  const {r,p} = authenticate(body.token);
+  if (route === '/api/state') return state(r,p);
+  const a = body.a;
+  if (!a || typeof a !== 'object' || Array.isArray(a) || typeof a.type !== 'string') fail('Acción inválida.');
   if (a.type === 'leave') {
-    room.players = room.players.filter((p) => p.id !== player.id);
-    if (room.host === player.id) room.host = room.players.find((p) => p.active)?.id || null;
-    room.rev += 1;
-    if (!room.players.length) { rooms.delete(room.name); return { id: player.id, room: room.name, host: null, players: [], game: null, g: null, rev: room.rev }; }
-    return snapshot(room, room.players.find((p) => p.active)?.id || player.id);
+    sessions.delete(p.token);
+    r.members = r.members.filter(x => x !== p);
+    r.game = null; r.g = null; r.rev++;
+    refresh(r);
+    return {id:p.id,room:r.room,host:r.host,players:publicPlayers(r),game:null,g:null,rev:r.rev};
   }
-  if (a.type === 'start') {
-    if (room.host !== player.id) throw new Error('Solo la persona anfitriona puede iniciar');
-    if (a.game === 'lobby') { room.game = null; room.state = null; }
+  if (['start','lobby','restart'].includes(a.type)) {
+    if (r.host !== p.id) fail('Solo quien crea o dirige la sala puede cambiar la partida.');
+    if (a.type === 'lobby') { r.game = null; r.g = null; }
     else {
-      if (!games.has(a.game)) throw new Error('Juego no disponible');
-      const mod = await gameModule(a.game);
-      room.game = a.game; room.state = mod.init(publicPlayers(room));
+      const game = a.type === 'restart' ? r.game : a.game;
+      if (!Object.hasOwn(games,game)) fail('Juego inválido.');
+      const g = games[game].init(publicPlayers(r));
+      r.game = game; r.g = g;
     }
-    room.rev += 1;
-  } else if (a.type === 'restart') {
-    if (room.host !== player.id) throw new Error('Solo la persona anfitriona puede reiniciar');
-    if (!room.game) throw new Error('La sala está en el lobby');
-    room.state = (await gameModule(room.game)).init(publicPlayers(room)); room.rev += 1;
-  } else if (room.game && room.state) {
-    const mod = await gameModule(room.game);
-    mod.action(room.state, player.id, a, publicPlayers(room)); room.rev += 1;
-  } else throw new Error('La sala está en el lobby');
-  return snapshot(room, player.id);
+  } else {
+    if (!r.game) fail('Primero inicia un juego.');
+    const draft = structuredClone(r.g);
+    games[r.game].action(draft,p.id,a,publicPlayers(r));
+    r.g = draft;
+  }
+  r.rev++;
+  return state(r,p);
 }
 
-async function serveStatic(req, res) {
-  let pathname;
-  try { pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname); } catch { return error(res, 400, 'Ruta inválida'); }
-  if (pathname === '/') pathname = '/index.html';
-  const file = normalize(join(PUBLIC, pathname));
-  if (!file.startsWith(PUBLIC + sep) && file !== PUBLIC) return error(res, 403, 'Ruta no permitida');
-  try {
-    const info = await stat(file);
-    if (!info.isFile()) throw new Error('not file');
-    const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8' };
-    res.writeHead(200, { 'content-type': types[extname(file)] || 'application/octet-stream' });
-    res.end(await readFile(file));
-  } catch { error(res, 404, 'No encontrado'); }
+const mime = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8',
+  '.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png'};
+export function createServer() {
+  return http.createServer(async (req,res) => {
+    const reply = (status,data,type='application/json; charset=utf-8') => {
+      res.writeHead(status, {'Content-Type':type,'X-Content-Type-Options':'nosniff',
+        'Cache-Control':'no-store','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"});
+      res.end(typeof data === 'string' || Buffer.isBuffer(data) ? data : JSON.stringify(data));
+    };
+    try {
+      const url = new URL(req.url,'http://localhost');
+      const ip = req.socket.remoteAddress;
+      if (url.pathname.startsWith('/api/')) {
+        if (req.method !== 'POST') return reply(405,{error:'Usa POST.'});
+        const now = Date.now();
+        let rate = rates.get(ip);
+        if (!rate || now-rate.start >= 60_000) { rate={start:now,n:0}; rates.set(ip,rate); }
+        if (++rate.n > 600) return reply(429,{error:'Demasiadas solicitudes.'});
+        if (Number(req.headers['content-length']) > LIMIT) return reply(413,{error:'Solicitud demasiado grande.'});
+        const chunks=[]; let size=0;
+        for await (const chunk of req) {
+          size+=chunk.length;
+          if (size > LIMIT) { reply(413,{error:'Solicitud demasiado grande.'}); return; }
+          chunks.push(chunk);
+        }
+        let body;
+        try { body=JSON.parse(Buffer.concat(chunks).toString('utf8')); }
+        catch { return reply(400,{error:'JSON inválido.'}); }
+        return reply(200,api(url.pathname,body));
+      }
+      if (!['GET','HEAD'].includes(req.method)) return reply(405,{error:'Método inválido.'});
+      const name = decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname);
+      const file = path.resolve(root, '.'+name);
+      if (!file.startsWith(path.resolve(root)+path.sep) || !mime[path.extname(file)]) return reply(404,{error:'No encontrado.'});
+      let data;
+      try { data=await readFile(file); } catch { return reply(404,{error:'No encontrado.'}); }
+      return reply(200,req.method === 'HEAD' ? '' : data,mime[path.extname(file)]);
+    } catch (e) { if (!res.headersSent) reply(400,{error:e instanceof Error ? e.message : 'Solicitud inválida.'}); }
+  });
 }
-
-const server = createServer(async (req, res) => {
-  try {
-    if (!allowRequest(req)) return error(res, 429, 'Demasiadas solicitudes');
-    if (req.method === 'GET') return serveStatic(req, res);
-    if (req.method !== 'POST') return error(res, 405, 'Método no permitido');
-    const input = await body(req);
-    if (req.url === '/api/join') {
-      const result = await join(input);
-      return json(res, 200, { ...(await snapshot(result.room, result.player.id)), token: result.player.token });
-    }
-    if (req.url === '/api/state') {
-      const found = findPlayer(input.token); found.player.seen = Date.now(); found.player.active = true;
-      return json(res, 200, await snapshot(found.room, found.player.id));
-    }
-    if (req.url === '/api/action') return json(res, 200, await action(input));
-    return error(res, 404, 'Ruta no encontrada');
-  } catch (err) { return error(res, 400, err instanceof Error ? err.message : 'Solicitud inválida'); }
-});
-
-server.listen(PORT, () => console.log(`Mesa en http://localhost:${PORT}`));
-process.on('SIGTERM', () => server.close(() => process.exit(0)));
-process.on('SIGINT', () => server.close(() => process.exit(0)));
+const sweep = setInterval(() => {
+  const now=Date.now();
+  for (const r of rooms.values()) refresh(r,now);
+  for (const [ip,v] of rates) if (now-v.start >= 60_000) rates.delete(ip);
+},30_000);
+sweep.unref();
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  createServer().listen(Number(process.env.PORT || 8080),'0.0.0.0');
+}
