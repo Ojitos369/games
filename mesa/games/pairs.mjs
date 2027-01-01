@@ -9,7 +9,7 @@ const shuffle = (list) => { for (let i = list.length - 1; i > 0; i--) { const j 
 function setup(s, pairs, theme, layout, deck) {
   const mazo = theme === 'mazo';
   const catalog = !mazo ? null : deck ? { name: cleanText(deck.name, 40), cards: checkDeck(deck.cards) } : s.catalog;
-  if (deck && !catalog.name) throw Error('El catálogo necesita nombre.');
+  if (catalog && !catalog.name) throw Error('El catálogo necesita nombre.');
   const values = mazo ? null : THEMES.find((item) => item.id === theme)?.values;
   const count = mazo ? catalog?.cards.length : values?.length;
   if (!count || !LAYOUTS.some((item) => item.id === layout) || !Number.isInteger(pairs) || pairs < PAIRS[0] || pairs > Math.min(PAIRS[1], count)) throw Error('Ese tablero no es válido.');
