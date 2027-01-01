@@ -13,12 +13,17 @@ const MAX_PLAYERS = 8;
 const IDLE_MS = 3 * 60 * 1000;
 const MAX_ROOMS = 1000;
 const MAX_SOCKETS = 2000;
+const MAX_STATE = 5 * 1024 * 1024;
+const MAX_STATES = 64 * 1024 * 1024;
+const MAX_BODIES = 32 * 1024 * 1024;
 const games = new Set(['pigs', 'faces', 'colors', 'tiles', 'trio', 'pairs']);
 const loaded = new Map();
 const rooms = new Map();
 const sessions = new Map();
 const rates = new Map();
 const sockets = new Set();
+let stateBytes = 0;
+let bodyBytes = 0;
 const wsServer = new WebSocketServer({ noServer: true, maxPayload: MAX_BODY, perMessageDeflate: false });
 const headers = {
   'content-security-policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' ws: wss:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
@@ -50,16 +55,19 @@ async function body(req) {
   if (Number(req.headers['content-length'] || 0) > MAX_BODY) fail('El cuerpo supera 5 MB');
   const chunks = [];
   let size = 0;
-  for await (const chunk of req) {
-    size += chunk.length;
-    if (size > MAX_BODY) fail('El cuerpo supera 5 MB');
-    chunks.push(chunk);
-  }
   try {
-    const value = size ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {};
+    for await (const chunk of req) {
+      if (size + chunk.length > MAX_BODY || bodyBytes + chunk.length > MAX_BODIES) fail('Límite de cuerpo alcanzado');
+      size += chunk.length;
+      bodyBytes += chunk.length;
+      chunks.push(chunk);
+    }
+    let value;
+    try { value = size ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}; }
+    catch { fail('JSON inválido'); }
     if (!validObject(value)) fail('JSON inválido');
     return value;
-  } catch { fail('JSON inválido'); }
+  } finally { bodyBytes -= size; }
 }
 
 async function gameModule(id) {
@@ -90,10 +98,18 @@ function findPlayer(value) {
   return found;
 }
 function resetLobby(room) {
+  setState(room, null);
   room.game = null;
-  room.state = null;
   room.roster = null;
   room.free = true;
+}
+function setState(room, state) {
+  const bytes = state === null ? 0 : Buffer.byteLength(JSON.stringify(state));
+  const total = stateBytes - (room.bytes || 0) + bytes;
+  if (bytes > MAX_STATE || total > MAX_STATES) fail('Memoria de partidas agotada');
+  stateBytes = total;
+  room.bytes = bytes;
+  room.state = state;
 }
 function removePlayer(room, player) {
   sessions.delete(player.token);
@@ -114,6 +130,11 @@ function cleanRoom(room) {
     if (!player.sockets.size && now - player.seen > IDLE_MS) removePlayer(room, player);
   }
   if (!room.players.length && rooms.get(room.name) === room) rooms.delete(room.name);
+}
+async function cleanAndNotify(room) {
+  const rev = room.rev;
+  cleanRoom(room);
+  if (room.rev !== rev && rooms.get(room.name) === room) await broadcast(room);
 }
 function playersOf(room) {
   return (room.roster || room.players).map(({ id, name }) => ({ id, name }));
@@ -140,7 +161,7 @@ async function joinRoom(input) {
   if (!/^[a-z0-9_-]{1,32}$/.test(roomName)) fail('Sala inválida');
   if (!name) fail('Escribe un nombre');
   let room = rooms.get(roomName);
-  if (room) { cleanRoom(room); room = rooms.get(roomName); }
+  if (room) { await cleanAndNotify(room); room = rooms.get(roomName); }
   if (input.token) {
     const found = findPlayer(input.token);
     if (found.room !== room) fail('El token pertenece a otra sala');
@@ -165,7 +186,7 @@ async function joinRoom(input) {
 
 async function perform(input) {
   const { room, player } = findPlayer(input.token);
-  cleanRoom(room);
+  await cleanAndNotify(room);
   if (!sessions.has(player.token)) fail('Sesión no encontrada');
   player.seen = Date.now();
   const a = input.a ?? input;
@@ -192,20 +213,19 @@ async function perform(input) {
       const mod = await gameModule(game);
       const roster = playersOf(room);
       const state = mod.init(roster, free);
+      setState(room, state);
       room.game = game;
       room.free = free;
       room.roster = roster;
-      room.state = state;
     }
   } else {
     if (!room.game) fail('La sala está en el lobby');
     const mod = await gameModule(room.game);
     const state = structuredClone(room.state);
     mod.action(state, player.id, a, playersOf(room));
-    for (const key of ['history', 'log']) {
-      if (Array.isArray(state[key]) && state[key].length > 100) state[key] = state[key].slice(-100);
-    }
-    room.state = state;
+    if (Array.isArray(state.history)) state.history = state.history.slice(-100);
+    if (Array.isArray(state.log)) state.log = state.log.slice(0, 100);
+    setState(room, state);
   }
   room.rev++;
   await broadcast(room);
@@ -239,7 +259,7 @@ const server = createServer(async (req, res) => {
       if (req.url === '/api/join') return joinRoom(input);
       if (req.url === '/api/action') return perform(input);
       const { room, player } = findPlayer(input.token);
-      cleanRoom(room);
+      await cleanAndNotify(room);
       if (!sessions.has(player.token)) fail('Sesión no encontrada');
       player.seen = Date.now();
       return snapshot(room, player.id);
@@ -290,7 +310,7 @@ server.on('upgrade', (req, socket, head) => {
         if (!validObject(input)) fail('JSON inválido');
         if (!ws.player) {
           const { room, player } = findPlayer(input.token);
-          cleanRoom(room);
+          await cleanAndNotify(room);
           if (!sessions.has(player.token)) fail('Sesión no encontrada');
           ws.player = player;
           player.sockets.add(ws);
