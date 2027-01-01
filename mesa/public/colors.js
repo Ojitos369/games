@@ -7,7 +7,7 @@ const FRUIT = {
   morado: draw('<circle cx="7" cy="10" r="3.5"/><circle cx="17" cy="10" r="3.5"/><circle cx="12" cy="10" r="3.5"/><circle cx="9.5" cy="15" r="3.5"/><circle cx="14.5" cy="15" r="3.5"/><circle cx="12" cy="19.5" r="3"/><path d="M12 7c0-3 1.5-5 4.5-5 0 3-1.5 5-4.5 5z" opacity=".55"/>'),
 };
 const COLORS = ['rojo', 'naranja', 'verde', 'morado'];
-const face = (card) => (card.kind === 'number' ? FRUIT[card.color] : card.kind === 'salta' ? icon('skip') : card.kind === 'roba2' ? icon('draw3') : icon('games'));
+const face = (card) => (card.kind === 'number' ? FRUIT[card.color] : card.kind === 'salta' ? icon('skip') : card.kind === 'roba2' ? icon('draw3') : icon('palette'));
 const corner = (card) => (card.kind === 'number' ? String(card.value) : card.kind === 'roba2' ? '+2' : '');
 const describe = (card) => (card.kind === 'number' ? card.label : `${card.label}${card.color ? ` ${card.color}` : ''}`);
 const cardProps = (card) => ({ class: `card${card.color ? '' : ' wild'}`, 'data-c': card.color, html: face(card), 'aria-label': describe(card) });

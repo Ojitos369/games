@@ -4,10 +4,10 @@ export const ANIMALS = [{ id: 'gato', name: 'Gato', src: './huella/gato.png' }, 
 const animalOf = (id) => ANIMALS.find((animal) => animal.id === id) || ANIMALS[2];
 const PAD = 'M456 388Q550 322 644 388L716 458Q750 492 738 540L712 640Q704 672 674 686L588 716Q550 728 512 716L426 686Q396 672 388 640L362 540Q350 492 384 458Z';
 const ZONES = {
-  1: { shape: '<circle cx="235" cy="420" r="102"/>', slots: [[235, 420]], label: [235, 352] },
+  1: { shape: '<circle cx="235" cy="420" r="102"/>', slots: [[235, 420]], label: [235, 350] },
   2: { shape: '<circle cx="865" cy="420" r="102"/>', slots: [[888, 380], [841, 462]], label: [802, 380] },
   3: { shape: '<circle cx="424" cy="255" r="118"/>', slots: [[424, 198], [373, 284], [474, 284]], label: [350, 205] },
-  4: { shape: '<circle cx="677" cy="255" r="118"/>', slots: [[628, 207], [725, 207], [628, 304], [725, 304]], label: [677, 166] },
+  4: { shape: '<circle cx="677" cy="255" r="118"/>', slots: [[628, 207], [725, 207], [628, 304], [725, 304]], label: [677, 257] },
   5: { shape: `<path d="${PAD}"/>`, slots: [[415, 516], [451, 617], [550, 661], [649, 617], [685, 516]], label: [550, 400] },
   6: { shape: '<circle cx="550" cy="530" r="80"/>', slots: [[550, 530]], label: [550, 530] },
 };
@@ -17,7 +17,7 @@ const press = (node, run) => { node.addEventListener('click', (event) => { event
 
 function token([x, y], piece, selected) {
   const animal = animalOf(piece.animal);
-  const body = animal.src ? s('image', { href: animal.src, x: x - 33, y: y - 33, width: 66, height: 66 }) : s('text', { x, y: y + 2, class: 'paw-emoji' }, animal.emoji);
+  const body = animal.src ? s('image', { href: animal.src, x: x - 44, y: y - 44, width: 88, height: 88 }) : s('text', { x, y: y + 2, class: 'paw-emoji' }, animal.emoji);
   return s('g', { class: `paw-token${selected ? ' selected' : ''}`, style: `--p:var(--p${piece.owner % 8})` }, s('circle', { cx: x, cy: y, r: 42 }), body);
 }
 /** pieces: [{id, spot, owner (índice), animal, mine}] · active: zonas que responden · onPiece opcional. */
@@ -32,7 +32,7 @@ export function pawBoard({ pieces, active, onZone, onPiece, selected, players })
     if (spot === 6) group.append(s('text', { x: 550, y: 532, class: 'paw-exit' }, here.length ? String(here.length) : '6'));
     else {
       zone.slots.forEach(([cx, cy]) => group.append(s('circle', { cx, cy, r: 41, class: 'paw-slot' })));
-      if (spot !== 1) group.append(s('text', { x: zone.label[0], y: zone.label[1], class: 'paw-number' }, String(spot)));
+      group.append(s('text', { x: zone.label[0], y: zone.label[1], class: `paw-number n${spot}` }, String(spot)));
       here.slice(0, spot).forEach((piece, index) => {
         const node = token(zone.slots[index], piece, piece.id === selected);
         node.append(s('title', {}, `${players[piece.owner]?.name || ''} · ${animalOf(piece.animal).name}`));

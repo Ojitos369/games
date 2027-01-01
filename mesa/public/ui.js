@@ -128,7 +128,7 @@ export function confirmAction(title, name, label, run) {
 export const showHistory = (lines) => dialog('Movimientos', h('ol', { class: 'history' }, lines.length ? lines.map((line) => h('li', {}, line)) : h('li', {}, 'Nada todavía')));
 
 // Tooltips: hover con ratón, foco con teclado y presión larga en pantalla táctil.
-let tip; let showTimer; let hideTimer; let longPress = false;
+let tip; let showTimer; let hideTimer; let longPress = false; let clicked = null;
 export function hideTip() { clearTimeout(showTimer); clearTimeout(hideTimer); tip?.classList.remove('show'); }
 function showTip(target) {
   if (!target.isConnected) return;
@@ -144,13 +144,15 @@ function showTip(target) {
 const tipOf = (event) => event.target.closest?.('[data-tip]');
 document.addEventListener('pointerover', (event) => {
   const target = tipOf(event); if (event.pointerType !== 'mouse' || !target || target.contains(event.relatedTarget)) return;
-  hideTip(); showTimer = setTimeout(() => showTip(target), 300);
+  hideTip(); if (clicked === target.dataset.tip) return; // recién pulsado: no repetir tras redibujar
+  clicked = null; showTimer = setTimeout(() => showTip(target), 300);
 });
 document.addEventListener('pointerout', (event) => { const target = tipOf(event); if (event.pointerType === 'mouse' && target && !target.contains(event.relatedTarget)) hideTip(); });
 document.addEventListener('focusin', (event) => { const target = tipOf(event); if (target?.matches(':focus-visible')) showTip(target); });
 document.addEventListener('focusout', hideTip);
+document.addEventListener('pointermove', (event) => { if (clicked && event.pointerType === 'mouse' && tipOf(event)?.dataset.tip !== clicked) clicked = null; });
 document.addEventListener('pointerdown', (event) => {
-  hideTip(); longPress = false; const target = tipOf(event);
+  hideTip(); longPress = false; const target = tipOf(event); clicked = event.pointerType === 'mouse' ? target?.dataset.tip ?? null : null;
   if (!target || event.pointerType === 'mouse') return;
   showTimer = setTimeout(() => { longPress = true; showTip(target); navigator.vibrate?.(8); }, 450);
 });
