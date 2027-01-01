@@ -1,56 +1,196 @@
-const STYLE_ID = 'race-game-style';
-const ink = '#252239';
+const NS = 'http://www.w3.org/2000/svg';
+const STYLE = 'race-game-style';
+let ui = { actor: null, playerId: null, piece: 0, steps: 1 };
 
-function addStyle() {
-  if (document.getElementById(STYLE_ID)) return;
-  const style = document.createElement('style');
-  style.id = STYLE_ID;
-  style.textContent = `
-    .race-game{--ink:#252239;--cream:#fffaf0;--violet:#7146ed;--soft:#f2eadb;color:var(--ink);font:500 15px/1.35 ui-rounded,"Trebuchet MS",system-ui,sans-serif;max-width:980px;margin:auto;padding:12px;background:var(--cream)}
-    .race-game *{box-sizing:border-box}.race-head,.race-card,.race-board,.race-help{border:2px solid var(--ink);border-radius:22px;background:#fffdf8;box-shadow:4px 4px 0 var(--ink)}
-    .race-head{padding:18px;display:flex;gap:14px;justify-content:space-between;align-items:flex-start;margin-bottom:16px}.race-kicker{color:var(--violet);font-weight:900;text-transform:uppercase;letter-spacing:.08em;font-size:12px}.race-title{margin:2px 0;font-size:clamp(24px,7vw,40px);line-height:1}.race-sub{margin:8px 0 0;color:#625b73}.race-room{background:#f0e9ff;border:2px solid var(--violet);border-radius:14px;padding:10px;text-align:center;min-width:100px}.race-room small{display:block;font-size:11px}.race-layout{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:16px}.race-board{padding:10px;overflow:hidden;background:#f8f0df}.race-svg{display:block;width:100%;height:auto}.race-cells rect{fill:#fffdf8;stroke:var(--ink);stroke-width:2}.race-cells text{font-size:12px;font-weight:800;fill:var(--ink);text-anchor:middle;dominant-baseline:central}.race-arrow{fill:none;stroke:var(--violet);stroke-width:4;stroke-linecap:round;stroke-dasharray:7 6}.race-side{display:grid;gap:12px;align-content:start}.race-card{padding:14px}.race-card h2{font-size:17px;margin:0 0 10px}.race-player{display:flex;align-items:center;gap:8px;margin:8px 0}.race-dot{width:16px;height:16px;border:2px solid var(--ink);border-radius:50%;flex:none}.race-player strong{font-size:14px}.race-you{margin-left:auto;background:#f0e9ff;border-radius:8px;padding:2px 6px;font-size:11px}.race-die{font-size:34px;font-weight:900;color:var(--violet);text-align:center;min-height:44px}.race-actions{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.race-actions button,.race-piece{font:inherit;border:2px solid var(--ink);border-radius:12px;background:#fff;min-height:42px;cursor:pointer;color:var(--ink);font-weight:800}.race-actions button:hover,.race-piece:hover{transform:translateY(-1px);background:#f0e9ff}.race-actions .primary{grid-column:1/-1;background:var(--violet);color:#fff;border-color:var(--ink)}.race-actions button:disabled{opacity:.45;cursor:not-allowed}.race-piece{display:flex;align-items:center;gap:7px;width:100%;padding:8px;text-align:left;margin:6px 0}.race-piece[aria-pressed=true]{outline:3px solid var(--violet);background:#f0e9ff}.race-piece em{font-style:normal;margin-left:auto;color:#625b73;font-size:12px}.race-status{margin:0;font-size:14px}.race-help{margin-top:16px;padding:14px;background:#fff3c9;font-size:13px}.race-home{fill:#fff3c9;stroke:var(--ink);stroke-width:2}.race-start{fill:#dff4ec;stroke:var(--ink);stroke-width:2}.race-goal{fill:#7146ed;stroke:var(--ink);stroke-width:2}.race-svg text.goal-text{fill:#fff;font-size:13px;font-weight:900;text-anchor:middle}.race-token{stroke:var(--ink);stroke-width:2}
-    @media(max-width:680px){.race-game{padding:8px}.race-head{padding:14px;box-shadow:3px 3px 0 var(--ink)}.race-head{align-items:center}.race-room{min-width:78px}.race-layout{display:flex;flex-direction:column}.race-board{order:0;padding:6px}.race-side{order:1}.race-card{box-shadow:3px 3px 0 var(--ink)}.race-actions{grid-template-columns:repeat(2,1fr)}.race-actions .primary{grid-column:1/-1}}
+function element(tag, text, cls) {
+  const node = document.createElement(tag);
+  if (text != null) node.textContent = text;
+  if (cls) node.className = cls;
+  return node;
+}
+
+function svg(tag, attrs = {}, text) {
+  const node = document.createElementNS(NS, tag);
+  for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, String(value));
+  if (text != null) node.textContent = text;
+  return node;
+}
+
+function color(player) {
+  return /^#[0-9a-f]{6}$/i.test(player?.color) ? player.color : '#7146ed';
+}
+
+function style() {
+  if (document.getElementById(STYLE)) return;
+  const node = element('style');
+  node.id = STYLE;
+  node.textContent = `
+    .race-game{--ink:#252239;--cream:#fffaf0;--violet:#7146ed;color:var(--ink);background:var(--cream);font:500 15px/1.4 system-ui,sans-serif;border-radius:20px;padding:12px;max-width:900px;margin:auto}
+    .race-game *{box-sizing:border-box}
+    .race-game .race-panel{background:#fffdf8;border:2px solid var(--ink);border-radius:18px;box-shadow:3px 3px 0 var(--ink);padding:14px;min-width:0}
+    .race-game h1,.race-game h2,.race-game p{margin:0}
+    .race-game h1{font-size:clamp(25px,6vw,40px);line-height:1.08}
+    .race-game h2{font-size:18px;margin-bottom:9px}
+    .race-game .race-kicker{font-size:11px;font-weight:800;letter-spacing:.1em;color:var(--violet);text-transform:uppercase}
+    .race-game .race-header{display:grid;gap:5px;margin-bottom:14px}
+    .race-game .race-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px, .7fr);gap:14px;align-items:start}
+    .race-game .race-controls{display:grid;gap:12px;min-width:0}
+    .race-game .race-board{width:100%;display:block;height:auto}
+    .race-game .race-cell{cursor:pointer}
+    .race-game .race-cell:focus>rect,.race-game .race-cell:hover>rect{stroke:var(--violet);stroke-width:3}
+    .race-game .race-token{cursor:pointer}
+    .race-game .race-token:focus circle{stroke:var(--violet);stroke-width:3}
+    .race-game .race-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+    .race-game button,.race-game select,.race-game input{font:inherit;color:var(--ink);border:2px solid var(--ink);border-radius:10px;background:#fff;min-height:42px;padding:7px 10px;min-width:0}
+    .race-game button{cursor:pointer;font-weight:700}
+    .race-game button:hover:not(:disabled){background:#eee7ff}
+    .race-game button:focus-visible,.race-game select:focus-visible,.race-game input:focus-visible{outline:3px solid var(--violet);outline-offset:2px}
+    .race-game button[aria-pressed=true]{background:#eee7ff;box-shadow:inset 0 0 0 2px var(--violet)}
+    .race-game button:disabled{opacity:.5;cursor:default}
+    .race-game button.race-primary{background:var(--violet);color:white}
+    .race-game label{display:grid;gap:4px;font-weight:700;margin-bottom:8px}
+    .race-game .race-note{font-size:13px;color:#554e65}
+    .race-game .race-status{margin-top:10px;overflow-wrap:anywhere}
+    .race-game .race-dot{display:inline-block;width:13px;height:13px;border:2px solid var(--ink);border-radius:50%;margin-right:5px}
+    @media(max-width:640px){.race-game{padding:7px}.race-game .race-layout{display:flex;flex-direction:column}.race-game .race-layout>*{width:100%}.race-game .race-panel{padding:10px}.race-game .race-controls{order:-1}}
   `;
-  document.head.appendChild(style);
+  document.head.append(node);
 }
 
-function el(tag, text, cls) { const node = document.createElement(tag); if (text != null) node.textContent = text; if (cls) node.className = cls; return node; }
-function esc(value) { return String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char])); }
+function board(g, selection, select, move) {
+  const root = svg('svg', { viewBox: '0 0 340 580', class: 'race-board', 'aria-label': 'Tablero de casa, casillas y nido' });
+  const ink = '#252239';
+  function cell(x, y, w, h, label, destination, fill) {
+    const group = svg('g', { class: 'race-cell', tabindex: 0, role: 'button', 'aria-label': `Mover a ${label}` });
+    group.append(svg('rect', { x, y, width: w, height: h, rx: 9, fill, stroke: ink, 'stroke-width': 2 }));
+    group.append(svg('text', { x: x + w / 2, y: y + 15, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 800, fill: ink }, label));
+    group.addEventListener('click', () => move(destination));
+    group.addEventListener('keydown', event => {
+      if (event.target === group && (event.key === 'Enter' || event.key === ' ')) {
+        event.preventDefault();
+        move(destination);
+      }
+    });
+    root.append(group);
+    const occupants = [];
+    g.pieces.forEach((pieces, player) => pieces.forEach((pos, piece) => {
+      if (pos === destination) occupants.push({ player, piece });
+    }));
+    const spacing = Math.min(10, (w - 12) / 8);
+    occupants.forEach(({ player, piece }, index) => {
+      const cx = x + (w - spacing * 7) / 2 + (index % 8) * spacing;
+      const cy = y + 24 + Math.floor(index / 8) * 9;
+      const chosen = selection.player === player && selection.piece === piece;
+      const token = svg('g', { class: 'race-token', tabindex: 0, role: 'button', 'aria-label': `${g.players[player].name}, ficha ${piece + 1}` });
+      token.append(svg('circle', { cx, cy, r: 3.8, fill: color(g.players[player]), stroke: chosen ? '#7146ed' : ink, 'stroke-width': chosen ? 3 : 1.2 }));
+      token.append(svg('title', {}, `${g.players[player].name} · ficha ${piece + 1}`));
+      token.addEventListener('click', event => { event.stopPropagation(); select(player, piece); });
+      token.addEventListener('keydown', event => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          event.stopPropagation();
+          select(player, piece);
+        }
+      });
+      group.append(token);
+    });
+  }
+  cell(4, 4, 162, 62, 'Casa', -1, '#fff0bb');
+  cell(174, 4, 162, 62, 'Nido', g.max, '#e6dcff');
+  for (let pos = 0; pos < g.max; pos++) {
+    const row = Math.floor(pos / 4);
+    const col = row % 2 ? 3 - pos % 4 : pos % 4;
+    cell(4 + col * 84, 74 + row * 62, 80, 58, String(pos), pos, row % 2 ? '#f3eaff' : '#fffdf8');
+  }
+  return root;
+}
 
-function boardSvg(g) {
-  const points = Array.from({ length: 33 }, (_, i) => {
-    const angle = -Math.PI / 2 + i * (Math.PI * 2 / 32);
-    return { x: 200 + Math.cos(angle) * 138, y: 170 + Math.sin(angle) * 112 };
+export function render(el, g, ctx) {
+  style();
+  const own = g.players.findIndex(player => player.id === ctx.id);
+  if (ui.actor !== ctx.id) ui = { actor: ctx.id, playerId: ctx.id, piece: 0, steps: 1 };
+  let player = g.players.findIndex(item => item.id === ui.playerId);
+  if (player < 0) player = Math.max(0, own);
+  const selection = { player, piece: ui.piece };
+  const select = (player, piece) => {
+    ui.playerId = g.players[player].id;
+    ui.piece = piece;
+    render(el, g, ctx);
+  };
+  const move = to => {
+    if (g.pieces[selection.player][selection.piece] !== to) {
+      ctx.send({ type: 'move', player: selection.player, piece: selection.piece, to });
+    }
+  };
+  const root = element('section', null, 'race-game');
+  const header = element('header', null, 'race-header');
+  header.append(element('div', 'Juego libre · sin turnos', 'race-kicker'), element('h1', g.title),
+    element('p', 'Selecciona una ficha y toca su destino en el tablero.', 'race-note'));
+  const layout = element('div', null, 'race-layout');
+  const boardPanel = element('section', null, 'race-panel');
+  boardPanel.append(element('h2', 'Tablero'), board(g, selection, select, move),
+    element('p', 'Toca un punto para elegir su ficha. Toca el fondo de una casilla para moverla.', 'race-note'));
+  const controls = element('div', null, 'race-controls');
+  const choose = element('section', null, 'race-panel');
+  choose.append(element('h2', 'Elegir ficha'));
+  const label = element('label', 'Jugador');
+  const players = element('select');
+  g.players.forEach((player, index) => {
+    const option = element('option', player.name + (index === own ? ' (tú)' : ''));
+    option.value = String(index);
+    players.append(option);
   });
-  const cells = points.map((point, i) => `<g class="race-cells"><rect x="${point.x - 15}" y="${point.y - 15}" width="30" height="30" rx="9"/><text x="${point.x}" y="${point.y}">${i}</text></g>`).join('');
-  const lines = [[0,8],[16,24]].map(([from,to]) => `<path class="race-arrow" d="M ${points[from].x} ${points[from].y} Q 200 170 ${points[to].x} ${points[to].y}"/>`).join('');
-  const tokens = g.pieces.map((group, player) => group.map((pos, piece) => pos >= 0 && pos < g.max ? `<circle class="race-token" cx="${points[pos].x + (piece % 2 ? 7 : -7)}" cy="${points[pos].y + (piece > 1 ? 7 : -7)}" r="7" fill="${g.players[player].color}"/>` : '').join('')).join('');
-  return `<svg class="race-svg" viewBox="0 0 400 340" role="img" aria-label="Circuito ilustrado de Carrera al nido"><path d="M 200 58 C 290 58 350 110 350 170 C 350 230 290 282 200 282 C 110 282 50 230 50 170 C 50 110 110 58 200 58Z" fill="#efe4cf" stroke="${ink}" stroke-width="3"/><ellipse class="race-home" cx="200" cy="170" rx="35" ry="28"/><text x="200" y="175" text-anchor="middle" font-size="13" font-weight="900" fill="${ink}">SALIDAS</text><path class="race-goal" d="M 178 151 L 222 151 L 222 189 L 178 189Z"/><text class="goal-text" x="200" y="175">NIDO</text>${lines}${cells}${tokens}<path class="race-start" d="M 74 136 L 105 136 L 105 166 L 74 166Z"/><text x="89" y="155" text-anchor="middle" font-size="11" font-weight="900" fill="${ink}">INICIO</text></svg>`;
-}
-
-export function render(elRoot, g, ctx) {
-  addStyle();
-  const selectedKey = `${ctx.id}:race-piece`;
-  const selected = Number(elRoot.dataset[selectedKey] || 0);
-  const meIndex = g.players.findIndex(player => player.id === ctx.id);
-  const me = g.players[meIndex];
-  elRoot.replaceChildren();
-  const root = el('section', null, 'race-game');
-  const head = el('header', null, 'race-head');
-  const heading = el('div'); heading.append(el('div', 'JUEGO LIBRE · SIN TURNOS', 'race-kicker'), el('h1', g.title, 'race-title'), el('p', g.subtitle, 'race-sub'));
-  const room = el('div', null, 'race-room'); room.append(el('small', 'SALA'), el('strong', 'Carrera')); head.append(heading, room);
-  root.append(head);
-  const layout = el('div', null, 'race-layout');
-  const board = el('div', null, 'race-board'); board.innerHTML = boardSvg(g); layout.append(board);
-  const side = el('aside', null, 'race-side');
-  const people = el('section', null, 'race-card'); people.append(el('h2', 'En la sala'));
-  g.players.forEach((player, index) => { const row = el('div', null, 'race-player'); const dot = el('span', null, 'race-dot'); dot.style.background = player.color; row.append(dot, el('strong', player.name)); if (index === meIndex) row.append(el('span', 'tú', 'race-you')); people.append(row); });
-  const pieces = el('section', null, 'race-card'); pieces.append(el('h2', `Tus fichas · ${me?.name || ''}`));
-  for (let piece = 0; piece < 4; piece += 1) { const pos = g.pieces[meIndex]?.[piece] ?? -1; const button = el('button', null, 'race-piece'); button.type = 'button'; button.setAttribute('aria-pressed', String(piece === selected)); const dot = el('span', null, 'race-dot'); dot.style.background = me?.color || '#7146ed'; button.append(dot, el('span', `Ficha ${piece + 1}`), el('em', pos < 0 ? 'casa' : pos === g.max ? 'nido' : `casilla ${pos}`)); button.addEventListener('click', () => { elRoot.dataset[selectedKey] = piece; render(elRoot, g, ctx); }); pieces.append(button); }
-  const controls = el('section', null, 'race-card'); controls.append(el('h2', 'Decide el movimiento')); const die = el('div', g.die ? `🎲 ${g.die}` : '🎲 —', 'race-die'); controls.append(die);
-  const buttons = el('div', null, 'race-actions'); const roll = el('button', 'Tirar dado 1–8', 'primary'); roll.type = 'button'; roll.addEventListener('click', () => ctx.send({ type: 'roll' })); buttons.append(roll);
-  [[1,'Avanzar'],[-1,'Retroceder']].forEach(([direction,label]) => { const button = el('button', `${label} 1`, ''); button.type='button'; button.addEventListener('click', () => ctx.send({ type:'move', piece:selected, steps:direction })); buttons.append(button); });
-  const toHome = el('button', 'Regresar a casa'); toHome.type='button'; toHome.addEventListener('click', () => ctx.send({ type:'move', piece:selected, to:'home' })); buttons.append(toHome);
-  const undo = el('button', 'Deshacer'); undo.type='button'; undo.disabled = !g.canUndo; undo.addEventListener('click', () => ctx.send({ type:'undo' })); buttons.append(undo); controls.append(buttons, el('p', g.lastAction, 'race-status'));
-  side.append(people, pieces, controls); layout.append(side); root.append(layout); root.append(el('p', 'Atajos violetas: el circuito permite saltar entre caminos. Puedes tocar cualquier ficha, elegir a dónde va y apilar fichas en una misma casilla.', 'race-help')); elRoot.append(root);
+  players.value = String(selection.player);
+  players.addEventListener('change', () => select(Number(players.value), 0));
+  label.append(players);
+  const pieces = element('div', null, 'race-grid');
+  g.pieces[selection.player].forEach((pos, piece) => {
+    const button = element('button', `Ficha ${piece + 1} · ${pos < 0 ? 'casa' : pos === g.max ? 'nido' : pos}`);
+    button.type = 'button';
+    button.setAttribute('aria-pressed', String(piece === selection.piece));
+    button.addEventListener('click', () => select(selection.player, piece));
+    pieces.append(button);
+  });
+  choose.append(label, pieces);
+  const actions = element('section', null, 'race-panel');
+  actions.append(element('h2', 'Movimiento'));
+  const stepsLabel = element('label', 'Número de casillas');
+  const steps = element('input');
+  steps.type = 'number';
+  steps.min = '1';
+  steps.max = String(g.max);
+  steps.value = String(ui.steps);
+  steps.addEventListener('input', () => { ui.steps = steps.value; });
+  stepsLabel.append(steps);
+  const buttons = element('div', null, 'race-grid');
+  function button(text, handler, cls) {
+    const node = element('button', text, cls);
+    node.type = 'button';
+    node.addEventListener('click', handler);
+    buttons.append(node);
+    return node;
+  }
+  for (const [direction, text] of [[1, 'Avanzar'], [-1, 'Retroceder']]) {
+    button(text, () => {
+      const n = Number(steps.value);
+      if (Number.isInteger(n) && n >= 1 && n <= g.max) {
+        const current = g.pieces[selection.player][selection.piece];
+        const target = Math.max(-1, Math.min(g.max, current + direction * n));
+        move(target);
+      } else steps.reportValidity();
+    });
+  }
+  button('Casa', () => move(-1));
+  button('Nido', () => move(g.max));
+  button(g.die ? `Dado: ${g.die} · tirar` : 'Tirar dado (1–6)', () => ctx.send({ type: 'roll' }));
+  const undo = button('Deshacer', () => ctx.send({ type: 'undo' }));
+  undo.disabled = !g.canUndo;
+  actions.append(stepsLabel, buttons);
+  const status = element('p', g.lastAction, 'race-note race-status');
+  status.setAttribute('aria-live', 'polite');
+  actions.append(status);
+  controls.append(choose, actions);
+  layout.append(boardPanel, controls);
+  root.append(header, layout);
+  el.replaceChildren(root);
 }
