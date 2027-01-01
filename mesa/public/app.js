@@ -59,7 +59,7 @@ function openAccess() {
   modal.querySelectorAll('[data-mode]').forEach((button) => button.addEventListener('click', () => { mode = button.dataset.mode; sync(); }));
   modal.querySelector('[data-close]').addEventListener('click', () => modal.remove()); modal.addEventListener('click', (event) => { if (event.target === modal) modal.remove(); }); sync();
   form.name.focus();
-  form.addEventListener('submit', async (event) => { event.preventDefault(); const data = new FormData(form); const error = modal.querySelector('.form-error'); const roomName = mode === 'create' ? `${Math.random().toString(36).slice(2, 6)}-${Math.floor(10 + Math.random() * 90)}`.toUpperCase() : String(data.get('room')).trim().toUpperCase(); error.textContent = ''; const button = form.querySelector('button[type=submit]'); button.disabled = true; try { const joined = await api('join', { room: roomName, name: String(data.get('name')).trim(), token: mode === 'join' ? token : undefined }); token = joined.token; sessionStorage.setItem('sobremesa-token', token); history.replaceState({}, '', `?sala=${encodeURIComponent(roomName)}&juego=${selected}`); modal.remove(); beginRoom(); } catch (reason) { error.textContent = reason.message; button.disabled = false; } });
+  form.addEventListener('submit', async (event) => { event.preventDefault(); const data = new FormData(form); const error = modal.querySelector('.form-error'); const playerName = String(data.get('name')).trim(); const roomName = mode === 'create' ? `${Math.random().toString(36).slice(2, 6)}-${Math.floor(10 + Math.random() * 90)}`.toUpperCase() : String(data.get('room')).trim().toUpperCase(); error.textContent = ''; const button = form.querySelector('button[type=submit]'); button.disabled = true; try { const joined = await api('join', { room: roomName, name: playerName, token: mode === 'join' ? token : undefined }); token = joined.token; sessionStorage.setItem('sobremesa-token', token); sessionStorage.setItem('sobremesa-name', playerName); history.replaceState({}, '', `?sala=${encodeURIComponent(roomName)}&juego=${selected}`); modal.remove(); beginRoom(); } catch (reason) { error.textContent = reason.message; button.disabled = false; } });
 }
 
 function beginRoom() { lastRev = -1; if (polling) clearInterval(polling); poll(); polling = setInterval(poll, 1000); }
@@ -71,7 +71,7 @@ function renderRoom(state) {
   bindRoom(state);
   if (state.game) loadGame(state.game, state.g);
 }
-function getMyId(state) { return state.players?.find((player) => player.name === sessionStorage.getItem('sobremesa-name'))?.id || ''; }
+function getMyId(state) { return state.id || state.players?.find((player) => player.name === sessionStorage.getItem('sobremesa-name'))?.id || ''; }
 function bindRoom(state) {
   root.querySelectorAll('[data-copy]').forEach((button) => button.addEventListener('click', async () => { await navigator.clipboard?.writeText(location.href); button.textContent = '¡copiado!'; setTimeout(() => { button.textContent = 'copiar invitación'; }, 1500); }));
   root.querySelector('[data-leave]').addEventListener('click', async () => { try { await api('action', { token, a: { type: 'leave' } }); } finally { sessionStorage.clear(); token = null; clearInterval(polling); history.replaceState({}, '', './'); catalog(); } });
