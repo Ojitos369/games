@@ -48,7 +48,7 @@ function allowRequest(ip) {
     entry = { at: now, count: 0 };
     rates.set(ip, entry);
   }
-  return ++entry.count <= 240;
+  return ++entry.count <= 1200;
 }
 
 async function body(req) {
@@ -299,7 +299,7 @@ server.on('upgrade', (req, socket, head) => {
     let chain = Promise.resolve();
     let messages = 0;
     ws.on('message', (data, binary) => {
-      if (binary || !allowRequest(ws.ip) || messages >= 8) {
+      if (binary || (data.length>16384 && (!ws.player || sessions.get(ws.player.token)?.room.game!=='faces')) || !allowRequest(ws.ip) || messages >= 8) {
         ws.close(1008, 'Límite de solicitudes');
         return;
       }
