@@ -23,7 +23,7 @@ export function render(el, g, ctx) {
   const real = st.real && g.canRoll;
   mount(el,
     playersBar(g.players, { me: ctx.id, turn: playing ? g.current : null, winner: g.winner, meta: (player) => String(player.handCount) }),
-    pawBoard({ pieces, players: g.players, active: real ? [1, 2, 3, 4, 5, 6] : g.canPlace ? [g.pending] : [], onZone: (value) => { st.real = false; ctx.send({ type: 'place', value, corral: value }); } }),
+    pawBoard({ el, tres: ctx.tres, pieces, players: g.players, active: real ? [1, 2, 3, 4, 5, 6] : g.canPlace ? [g.pending] : [], onZone: (value) => { st.real = false; ctx.send({ type: 'place', value, corral: value }); } }),
     playing ? h('div', { class: 'paw-controls' }, die(g.pending ?? g.lastDie, 'Tirar dado', () => ctx.send({ type: 'roll' }), !g.canRoll),
       toolbar(iconButton('real', 'Usé un dado real: toca su número', () => { st.real = !st.real; redraw(); }, { disabled: !g.canRoll, pressed: real }), iconButton('skip', 'Pasar', () => ctx.send({ type: 'pass' }), { disabled: !g.canPass }))) : '',
     status(winner ? (winner.id === ctx.id ? 'Ganaste' : `Ganó ${winner.name}`) : real ? 'Toca el número que salió' : mine && g.canPlace ? `Coloca en el ${g.pending}` : mine && g.maxRolls ? `Tirada ${Math.min(g.rolls + 1, g.maxRolls)} de ${g.maxRolls}` : g.message),

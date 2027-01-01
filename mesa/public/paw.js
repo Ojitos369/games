@@ -26,7 +26,7 @@ export function render(el, g, ctx) {
   };
   mount(el,
     playersBar(g.players, { me: ctx.id, meta: (player) => String(inHand(player.id)) }),
-    pawBoard({ pieces, players: g.players, selected: chosen?.id, active: chosen || hand ? [1, 2, 3, 4, 5, 6] : [], onZone: (spot) => (chosen ? drop(spot) : ctx.send({ type: 'place', spot })), onPiece: (piece) => pick(piece.id === chosen?.id ? null : piece.id) }),
+    pawBoard({ el, tres: ctx.tres, pieces, players: g.players, selected: chosen?.id, active: chosen || hand ? [1, 2, 3, 4, 5, 6] : [], onZone: (spot) => (chosen ? drop(spot) : ctx.send({ type: 'place', spot })), onPiece: (piece) => pick(piece.id === chosen?.id ? null : piece.id) }),
     h('div', { class: 'paw-controls' },
       die(g.die?.value, 'Tirar dado', () => ctx.send({ type: 'roll' })),
       toolbar(iconButton('hand', 'Devolver la ficha elegida a tu mano', () => drop('hand'), { disabled: !chosen }),
