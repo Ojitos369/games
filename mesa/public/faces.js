@@ -1,4 +1,5 @@
 import { h, icon, iconButton, mount, playersBar, segmented, showHistory, status, toast, toolbar } from './ui.js';
+import { board3d } from './tres.js';
 const local = new WeakMap(); const MAX_CARDS = 24;
 const JPEG = /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/;
 const picture = (card) => h('span', { class: 'face-picture' }, JPEG.test(card.image) ? h('img', { src: card.image, alt: '' }) : card.image);
@@ -69,7 +70,14 @@ function playing(st) {
       secret ? h('div', { class: 'face secret', role: 'img', 'aria-label': `Tu personaje: ${secret.name}`, 'data-tip': `Tu personaje: ${secret.name}` }, picture(secret)) : null),
     asked ? h('div', { class: 'question' }, h('p', {}, h('b', {}, `${nameOf(asked.by)}: `), asked.text),
       h('div', { class: 'answers' }, ['Sí', 'No', 'Tal vez'].map((answer) => h('button', { type: 'button', class: 'btn', 'data-k': answer, onclick: () => ctx.send({ type: 'answer', questionId: asked.id, answer }) }, answer)))) : '',
-    h('div', { class: 'faces' }, g.deck.map((card) => { const out = tool !== 'mine' && g.discarded.includes(card.id);
+    ctx.tres ? board3d(el, 'faces', {
+      cards: g.deck.map((card) => ({
+        id: card.id, name: card.name, image: card.image,
+        out: tool !== 'mine' && g.discarded.includes(card.id),
+        chosen: guess?.id === card.id || (tool === 'mine' && g.secret === card.id),
+      })),
+      active, tool, tap,
+    }, 'Tablero') : h('div', { class: 'faces' }, g.deck.map((card) => { const out = tool !== 'mine' && g.discarded.includes(card.id);
       return h('button', { type: 'button', 'data-k': card.id, class: `face${out ? ' out' : ''}${guess?.id === card.id ? ' chosen' : ''}`, disabled: !active, 'aria-pressed': String(tool === 'guess' ? guess?.id === card.id : out), onclick: () => tap(card) }, picture(card), h('span', { class: 'face-name' }, card.name)); })),
     guess ? h('button', { type: 'button', class: 'btn primary', 'data-k': 'guess', html: icon('target'), onclick: () => { setTool('discard'); ctx.send({ type: 'guess', cardId: guess.id, rivalId: rival }); } }, h('span', {}, `${nameOf(rival)} es ${guess.name}`)) : '',
     canAsk && g.free && rivals.length > 1 ? segmented('Rival', rivals.map((player) => ({ value: player.id, label: player.name, html: ' ', tip: `Preguntar a ${player.name}` })), rival, (value) => { st.rival = value; draw(st); }) : '',
