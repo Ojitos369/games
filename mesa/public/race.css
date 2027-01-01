@@ -1,0 +1,48 @@
+/* No te enojes: circuito, carriles y casas. Usa los colores --p0…--p7 y los tonos del tema. */
+.run { --gold: #f2b632; container-type: inline-size; display: grid; gap: 8px; width: min(100%, 540px, max(330px, calc((100dvh - 190px) * .6))); }
+@media (max-width: 480px) { .game > .run { width: calc(100% + 20px); max-width: none; } }
+.run button { min-width: 0; min-height: 0; }
+
+/* Casas */
+.run-houses { display: flex; justify-content: space-around; gap: 6px; }
+.run-house { flex: 1 1 0; min-width: 0; max-width: 250px; display: flex; flex-direction: column; overflow: hidden; border-radius: 20px 20px 12px 12px; background: color-mix(in srgb, var(--p) 20%, var(--surface)); box-shadow: inset 0 0 0 2px var(--p); }
+.low .run-house { flex-direction: column-reverse; border-radius: 12px 12px 20px 20px; }
+.run-roof { padding: 3px 8px; background: var(--p); color: #fff; font-size: .78rem; font-weight: 650; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.run-beds { display: grid; grid-template-columns: repeat(auto-fit, minmax(34px, 1fr)); padding: 4px; }
+.run-beds > * { display: grid; place-items: center; height: clamp(38px, 10cqw, 50px); border-radius: 12px; }
+.run-beds > span::before { content: ""; width: 20px; height: 20px; border-radius: 50%; border: 2px dashed color-mix(in srgb, var(--p) 55%, transparent); }
+.run-beds .run-pawn { width: auto; height: 82%; font-size: 1rem; }
+
+/* Tablero */
+.run-board { position: relative; display: grid; grid-template: repeat(12, minmax(0, 1fr)) / repeat(9, minmax(0, 1fr)); gap: 2px; aspect-ratio: 9 / 12; }
+.run-land { grid-area: 2 / 2 / 12 / 9; margin: 3px; overflow: hidden; border-radius: 16px; background: color-mix(in srgb, var(--gc) 32%, var(--bg)); }
+.run-land svg { display: block; width: 100%; height: 100%; }
+.run-waves { fill: none; stroke: var(--ga); stroke-width: 1; opacity: .2; }
+.run-sprouts { fill: #5f9a6c; stroke: #5f9a6c; stroke-width: .9; stroke-linejoin: round; stroke-linecap: round; }
+.run-cell { position: relative; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 1px; border-radius: 10px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line), inset 0 -3px 0 var(--line); }
+.run-cell small { font-size: max(11px, 3.4cqw); font-weight: 620; line-height: 1; color: var(--muted); font-variant-numeric: tabular-nums; }
+.run-cell.start { background: var(--p); box-shadow: inset 0 -3px 0 rgb(0 0 0 / .2); } .run-cell.start small { color: #fff; }
+.run-cell.entry { background: color-mix(in srgb, var(--p) 20%, var(--surface)); box-shadow: inset 0 0 0 2px var(--p); }
+.run-cell.start, .run-cell.entry { flex-direction: column; flex-wrap: nowrap; align-items: center; } .run-cell.entry small { color: var(--ink); }
+.run-arrow { color: var(--p); transform: rotate(var(--deg)); } .start .run-arrow { color: #fff; } .run-arrow .ico { width: max(16px, 4.6cqw); height: max(16px, 4.6cqw); stroke-width: 2.6; }
+.run-cell.lane { background: color-mix(in srgb, var(--p) 42%, var(--surface)); box-shadow: inset 0 0 0 1.5px var(--p); } .run-cell.lane small { color: var(--ink); }
+.run-cell.mine { box-shadow: inset 0 0 0 3px var(--p); }
+/* Con fichas encima, el número y la flecha ceden el lugar. */
+.run-cell.has { flex-flow: row wrap; align-items: center; } .run-cell.has small, .run-cell.has .run-arrow { display: none; }
+.run-more { min-width: 42%; font-size: max(10px, 3cqw); line-height: 1; text-align: center; } .start .run-more { color: #fff; }
+
+/* Nido: una meta por jugador, pegada a su carril */
+.run-nest { grid-area: 6 / 2 / 8 / 9; display: grid; grid-auto-rows: minmax(0, 1fr); gap: 3px; margin: 2px 3px; padding: 3px; border-radius: 16px; background: var(--ga); }
+.run-nest > div { display: flex; gap: 3px; } .run-nest > div:empty { display: none; }
+.run-goal { flex: 1 1 0; display: flex; align-items: center; justify-content: center; gap: 1px; border-radius: 12px; background: color-mix(in srgb, var(--p) 22%, var(--surface)); }
+.run-goal > * { flex: 0 1 22%; max-width: 30px; aspect-ratio: 1; border-radius: 50%; } .run-goal > span { border: 2px solid var(--p); opacity: .6; }
+
+/* Fichas */
+.run-pawn { display: grid; place-items: center; width: 80%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 34% 26%, rgb(255 255 255 / .38), transparent 46%) var(--p); color: #fff; font-style: normal; font-size: max(13px, 4.6cqw); font-weight: 750; line-height: 1; box-shadow: 0 0 0 1.5px #fff, 0 2px 4px rgb(0 0 0 / .35); }
+.run-cell.many .run-pawn { width: 42%; } .run-cell.many .run-pawn, .run-goal .run-pawn { font-size: max(9px, 2.5cqw); }
+.run-pawn.selected { z-index: 1; box-shadow: 0 0 0 2px var(--ink), 0 0 0 5px var(--gold); }
+.run-cell.target, .run-goal.target { box-shadow: inset 0 0 0 4px var(--gold), 0 0 0 1.5px var(--ink); z-index: 1; animation: run-target .8s infinite alternate ease-in-out; }
+@keyframes run-target { to { transform: scale(1.07); } }
+.run button:focus-visible { outline: 3px solid var(--ink); outline-offset: 1px; z-index: 2; }
+@media (hover: hover) { .run-cell:hover, .run-goal:hover { filter: brightness(1.06); } }
+@media (prefers-reduced-motion: reduce) { .run-cell.target, .run-goal.target { animation: none; } }

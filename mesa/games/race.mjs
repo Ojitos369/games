@@ -1,6 +1,17 @@
-const MAX = 32;
+// Avance de cada ficha: -1 casa, 0..37 circuito desde su propia salida, 38..41 carril final, 42 meta.
+const TRACK = 38;
+const LANE = 4;
+const MAX = TRACK + LANE;
+// Columnas de los carriles según cuántos jugadores hay en ese lado del tablero (9 columnas × 12 filas).
+const COLUMNS = [[], [5], [3, 7], [2, 5, 8], [2, 4, 6, 8]];
 const LIMIT = 30;
 const COLORS = ['#ef6f61', '#46a6a0', '#f0b84d', '#7146ed', '#d36fa9', '#6b91d6', '#86aa54', '#bd8053'];
+
+// Casilla física de salida por jugador; la anterior es su entrada al carril. Arriba primero y luego abajo, en sentido horario.
+const startsFor = count => {
+  const top = Math.ceil(count / 2);
+  return [...COLUMNS[top], ...COLUMNS[count - top].map(column => column + 19)];
+};
 
 const copyPieces = pieces => pieces.map(group => [...group]);
 
@@ -83,7 +94,9 @@ export function action(s, id, a) {
   s.pieces[owner][a.piece] = to;
   s.die = null;
   updateWinner(s);
-  const label = to < 0 ? 'volvió a casa' : to === MAX ? 'llegó al nido' : `fue a la casilla ${to}`;
+  const label = to < 0 ? 'volvió a casa' : to === MAX ? 'llegó a la meta'
+    : to >= TRACK ? `entró a su carril, lugar ${to - TRACK + 1}`
+      : `fue a la casilla ${(startsFor(s.players.length)[owner] + to) % TRACK + 1}`;
   s.lastAction = `${s.players[owner].name} · ficha ${a.piece + 1} ${label}.`;
 }
 
@@ -93,6 +106,9 @@ export function view(s, id) {
     title: s.title,
     subtitle: s.subtitle,
     max: s.max,
+    track: TRACK,
+    lane: LANE,
+    starts: startsFor(s.players.length),
     me: id,
     players: s.players.map(player => ({ ...player })),
     pieces: copyPieces(s.pieces),
