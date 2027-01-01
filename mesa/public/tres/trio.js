@@ -1,18 +1,25 @@
-// Vista 3D de Gato (tres en raya): tablero 3x3 minimalista con X y O con volumen, caída animada y línea ganadora.
+// Gato con marcas en relieve y línea ganadora.
+import { ORDER, MARK_NAMES } from '../marcas.js';
 import { THREE, slab } from './escena.js';
 
 const STEP = 2.24;
 const CELL_SIZE = 1.96;
 const CELL_H = 0.12;
-const BASE_SIZE = 7.54;
 const BASE_H = 0.42;
 const MARK_H = 0.36;
 const TOP_Y = BASE_H;
 
-const cellPos = (index) => ({
-  x: ((index % 3) - 1) * STEP,
-  z: (Math.floor(index / 3) - 1) * STEP,
-});
+// Contornos en el plano XZ, con extremos redondos.
+function outline(points) {
+  const group = new THREE.Group();
+  for (let i = 1; i < points.length; i++) {
+    const [x, z] = points[i - 1]; const [u, v] = points[i];
+    const geo = new THREE.CapsuleGeometry(0.15, Math.hypot(u - x, v - z), 5, 12);
+    geo.rotateZ(Math.PI / 2).rotateY(Math.atan2(z - v, u - x)).translate((x + u) / 2, 0.15, (z + v) / 2);
+    group.add(new THREE.Mesh(geo, null));
+  }
+  return group;
+}
 
 /** Geometría unificada de X con puntas redondeadas, esquinas interiores suaves y bisel real. */
 function makeXGeometry() {
@@ -57,13 +64,24 @@ function makeOGeometry() {
   return new THREE.TorusGeometry(0.55, tube, 22, 48).rotateX(Math.PI / 2).translate(0, tube, 0);
 }
 
-/** Barra redondeada de unidad 1 a lo largo del eje X para unir las tres casillas ganadoras. */
+/** Barra redondeada de unidad 1 a lo largo del eje X para unir las casillas ganadoras. */
 function makeWinBarGeometry() {
   const geo = new THREE.CapsuleGeometry(0.11, 1, 10, 20);
   return geo.rotateZ(Math.PI / 2);
 }
 
 export function create(stage) {
+  let board;
+  return {
+    update(model) { board ??= build(stage, model.size); board.update(model); },
+    dispose() { board?.dispose(); },
+  };
+}
+
+function build(stage, size) {
+  const BASE_SIZE = STEP * size + 0.82;
+  const mid = (size - 1) / 2;
+  const cellPos = (i) => ({ x: (i % size - mid) * STEP, z: (Math.floor(i / size) - mid) * STEP });
   const root = new THREE.Group();
   stage.scene.add(root);
 
@@ -71,16 +89,26 @@ export function create(stage) {
   const baseGeo = slab(BASE_SIZE, BASE_H, BASE_SIZE, 0.52);
   const cellGeo = slab(CELL_SIZE, CELL_H, CELL_SIZE, 0.24);
   const winRimGeo = slab(CELL_SIZE + 0.08, 0.045, CELL_SIZE + 0.08, 0.27);
-  const xGeo = makeXGeometry();
-  const oGeo = makeOGeometry();
+  const shapes = {
+    X: new THREE.Mesh(makeXGeometry(), null), O: new THREE.Mesh(makeOGeometry(), null),
+    T: outline([[0, -0.64], [0.62, 0.52], [-0.62, 0.52], [0, -0.64]]),
+    S: outline([[-0.52, -0.52], [0.52, -0.52], [0.52, 0.52], [-0.52, 0.52], [-0.52, -0.52]]),
+    D: outline([[0, -0.68], [0.59, 0], [0, 0.68], [-0.59, 0], [0, -0.68]]),
+    H: outline([[0, -0.64], [0.56, -0.32], [0.56, 0.32], [0, 0.64], [-0.56, 0.32], [-0.56, -0.32], [0, -0.64]]),
+    P: new THREE.Mesh(makeXGeometry().rotateY(-Math.PI / 4), null),
+    V: outline([[-0.6, -0.45], [0, 0.54], [0.6, -0.45]]),
+  };
   const winBarGeo = makeWinBarGeometry();
 
   // Materiales compartidos (actualizados con el tema en cada update)
   const baseMat = stage.material(0xcad4cf, { roughness: 0.72 });
   const cellMat = stage.material(0xf6f8f7, { roughness: 0.62 });
   const winCellMat = stage.material(0xdcefe7, { roughness: 0.55 });
-  const xMat = stage.material(0x0b7a5b, { roughness: 0.48, metalness: 0.02 });
-  const oMat = stage.material(0xc2482e, { roughness: 0.48, metalness: 0.02 });
+  const colors = ORDER.map(() => stage.material(0xffffff, { roughness: 0.48, metalness: 0.02 }));
+  ORDER.forEach((key, i) => shapes[key].traverse((part) => {
+    part.userData.shared = true;
+    if (part.isMesh) { part.material = colors[i]; part.castShadow = part.receiveShadow = true; }
+  }));
   const winBarMat = stage.material(0xf0b429, { roughness: 0.34, metalness: 0.14 });
   const winRimMat = stage.material(0x0b6e52, { roughness: 0.45 });
 
@@ -91,10 +119,10 @@ export function create(stage) {
   baseMesh.castShadow = true;
   root.add(baseMesh);
 
-  // 9 casillas persistentes (id -> grupo)
+  // Casillas persistentes (id -> grupo)
   const cells = new Map();
   const marks = new Map();
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < size * size; i++) {
     const { x, z } = cellPos(i);
     const group = new THREE.Group();
     group.position.set(x, TOP_Y, z);
@@ -118,7 +146,7 @@ export function create(stage) {
     cells.set(i, group);
   }
 
-  // Barra ganadora (se muestra y anima cuando hay 3 en línea)
+  // Barra ganadora (se muestra y anima cuando hay línea)
   const winBar = new THREE.Mesh(winBarGeo, winBarMat);
   winBar.userData.shared = true;
   winBar.castShadow = true;
@@ -147,8 +175,6 @@ export function create(stage) {
     const line = stage.css('--line');
     const soft = stage.css('--soft');
     const accent = stage.css('--accent');
-    const p0 = stage.css('--p0');
-    const p1 = stage.css('--p1');
     const hsl = {};
     bg.getHSL(hsl);
     const dark = hsl.l < 0.5;
@@ -163,8 +189,7 @@ export function create(stage) {
       winCellMat.color.copy(soft).lerp(accent, 0.1);
     }
 
-    vividColor(xMat.color, p0, dark);
-    vividColor(oMat.color, p1, dark);
+    colors.forEach((mat, i) => vividColor(mat.color, stage.css(`--p${i}`), dark));
     winRimMat.color.copy(accent);
     winRimMat.emissive.copy(accent).multiplyScalar(dark ? 0.25 : 0.1);
     winBarMat.color.copy(goldTint);
@@ -172,11 +197,8 @@ export function create(stage) {
   }
 
   function createMark(value) {
-    const mesh = new THREE.Mesh(value === 'X' ? xGeo : oGeo, value === 'X' ? xMat : oMat);
-    mesh.userData.shared = true;
+    const mesh = shapes[value].clone();
     mesh.userData.value = value;
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
     return mesh;
   }
 
@@ -186,9 +208,9 @@ export function create(stage) {
     stage.frame({ width: BASE_SIZE + 0.7, depth: BASE_SIZE + 0.7, height: 1.35, tilt: 56, aspect: 1 });
 
     const winSet = new Set(model.line || []);
-    const hasWin = winSet.size === 3;
+    const hasWin = winSet.size >= 3;
 
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < size * size; i++) {
       const cell = cells.get(i);
       const value = model.board[i];
       const isWin = winSet.has(i);
@@ -205,7 +227,7 @@ export function create(stage) {
         stage.tween(cell, { position: new THREE.Vector3(cell.position.x, targetY, cell.position.z) }, { ms: 300 });
       }
 
-      // Gestión incremental de marca X / O
+      // Gestión incremental de marca
       const existing = marks.get(i);
       if (!value) {
         if (existing) {
@@ -247,7 +269,7 @@ export function create(stage) {
       const disabled = !model.free && (Boolean(value) || !model.mine);
       stage.button(cell, {
         key: `c${i}`,
-        label: `Casilla ${i + 1}${value ? `: ${value}` : ''}`,
+        label: `Casilla ${i + 1}${value ? `: ${MARK_NAMES[value]}` : ''}`,
         disabled,
         run: () => model.pick(i),
       });
@@ -257,7 +279,7 @@ export function create(stage) {
     const lineKey = hasWin ? model.line.join(',') : '';
     if (hasWin) {
       const a = cellPos(model.line[0]);
-      const c = cellPos(model.line[2]);
+      const c = cellPos(model.line.at(-1));
       const mx = (a.x + c.x) / 2;
       const mz = (a.z + c.z) / 2;
       const dx = c.x - a.x;
@@ -290,8 +312,9 @@ export function create(stage) {
   function dispose() {
     if (disposed) return;
     disposed = true;
-    for (const geo of [baseGeo, cellGeo, winRimGeo, xGeo, oGeo, winBar.geometry]) geo?.dispose?.();
-    for (const mat of [baseMat, cellMat, winCellMat, xMat, oMat, winBarMat, winRimMat]) mat?.dispose?.();
+    for (const shape of Object.values(shapes)) shape.traverse((part) => part.geometry?.dispose());
+    for (const geo of [baseGeo, cellGeo, winRimGeo, winBar.geometry]) geo?.dispose?.();
+    for (const mat of [baseMat, cellMat, winCellMat, ...colors, winBarMat, winRimMat]) mat?.dispose?.();
     cells.clear();
     marks.clear();
   }
