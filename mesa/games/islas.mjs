@@ -1,3 +1,7 @@
+function nonNegativeInteger(value, label) {
+  if (!Number.isInteger(value) || value < 0 || value > 9999) throw Error('Cantidad inválida de ' + label);
+  return value;
+}
 const RESOURCE_NAMES = ['grano', 'madera', 'metal', 'especia'];
 const ISLANDS = [
   ['Nácar', 'grano', 1, '🌾'], ['Bruma', 'madera', 2, '🌲'], ['Coral', 'metal', 3, '⛏️'],
@@ -16,7 +20,7 @@ const actor = (s, id) => { const p = s.players.find(x => x.id === String(id)); i
 const ownerIndex = (s, island) => s.islands[island]?.owner == null ? -1 : s.players.findIndex(p => p.id === s.islands[island].owner);
 const canPay = (p, cost) => p.coins >= (cost.coins || 0) && Object.entries(cost).filter(([k]) => k !== 'coins').every(([k, n]) => (p.resources[k] || 0) >= n);
 const pay = (p, cost) => { p.coins -= cost.coins || 0; for (const [k, n] of Object.entries(cost)) if (k !== 'coins') p.resources[k] -= n; };
-const snapshot = (s) => JSON.parse(JSON.stringify({ islands: s.islands, routes: s.routes, players: s.players, bank: s.bank, dice: s.dice, lastAction: s.lastAction, winner: s.winner }));
+const snapshot = (s) => JSON.parse(JSON.stringify({ islands: s.islands, routes: s.routes, players: s.players, bank: s.bank, dice: s.dice, lastAction: s.lastAction, winner: s.winner, target: s.target, round: s.round }));
 const restore = (s, x) => Object.assign(s, x);
 
 export function init(players, free, previous) {
@@ -35,13 +39,14 @@ export function init(players, free, previous) {
 export function action(s, id, a, players) {
   const p = actor(s, id); if (!a || typeof a.type !== 'string') throw new Error('La acción no es válida.');
   if (a.type === 'roll') {
-    const d = Math.floor(Math.random() * 6) + 1; s.dice = d; s.round += 1;
+    s.history.push(snapshot(s)); p.coins += 1; const d = Math.floor(Math.random() * 6) + 1; s.dice = d; s.round += 1;
     const gains = [];
     for (const island of s.islands) if (island.owner && island.number === d) { const receiver = actor(s, island.owner); const amount = island.level + 1; receiver.resources[island.resource] += amount; gains.push(`${receiver.name} +${amount} ${island.resource}`); }
     s.lastAction = `${p.name} lanzó ${d}${gains.length ? ` · ${gains.join(', ')}` : ' · no hubo producción'}`; return;
   }
   if (a.type === 'undo') { const previous = s.history.pop(); if (!previous) throw new Error('No hay acciones para deshacer.'); restore(s, previous); s.lastAction = `${p.name} deshizo la última acción.`; return; }
   if (a.type === 'configure') {
+    s.history.push(snapshot(s));
     if (a.target !== undefined) {
       if (!Number.isInteger(a.target) || a.target < 5 || a.target > 30) throw new Error('La meta debe estar entre 5 y 30 puntos.');
       s.target = a.target;
@@ -53,7 +58,7 @@ export function action(s, id, a, players) {
       if (!a.resources || typeof a.resources !== 'object') throw new Error('Los recursos no son válidos.');
       for (const resource of RESOURCE_NAMES) if (a.resources[resource] !== undefined) edited.resources[resource] = nonNegativeInteger(a.resources[resource], resource);
     }
-    s.lastAction = `${p.name} ajustó la partida libremente.`; if (edited.points >= s.target) s.winner = edited.id; return;
+    s.lastAction = `${p.name} ajustó la partida libremente.`; s.winner = s.players.find(x => x.points >= s.target)?.id ?? null; return;
   }
   if (a.type === 'transfer') {
     const to = actor(s, a.to); const resource = a.resource; const amount = a.amount;
@@ -66,12 +71,12 @@ export function action(s, id, a, players) {
   }
   if (a.type === 'build') {
     const kind = a.kind; if (kind === 'island') {
-      const i = a.island; const island = s.islands[i]; if (!island) throw new Error('Isla inexistente.'); if (island.owner && island.owner !== p.id) throw new Error('Esa isla ya tiene dueño.');
+      const i = a.island; const island = s.islands[i]; if (!Number.isInteger(i) || !island) throw new Error('Isla inexistente.'); if (island.owner && island.owner !== p.id) throw new Error('Esa isla ya tiene dueño.');
       const cost = island.owner === p.id ? { coins: 4, metal: 1 } : COSTS.island; if (!canPay(p, cost)) throw new Error('No tienes recursos suficientes.'); s.history.push(snapshot(s)); pay(p, cost); island.owner = p.id; island.level += 1; p.points += island.owner === p.id && island.level > 1 ? 1 : 2; p.ships += island.level === 1 ? 1 : 0; s.lastAction = `${p.name} mejoró ${island.name}.`;
     } else if (kind === 'route') {
-      const route = s.routes[a.route]; if (!route) throw new Error('Ruta inexistente.'); if (route.owner && route.owner !== p.id) throw new Error('Esa ruta ya tiene dueño.'); if (ownerIndex(s, route.a) !== s.players.indexOf(p) && ownerIndex(s, route.b) !== s.players.indexOf(p)) throw new Error('Construye una ruta junto a una isla propia.'); if (!canPay(p, COSTS.route)) throw new Error('No tienes recursos suficientes.'); s.history.push(snapshot(s)); pay(p, COSTS.route); route.owner = p.id; route.level += 1; p.points += 1; s.lastAction = `${p.name} abrió una ruta marítima.`;
+      const route = s.routes[a.route]; if (!Number.isInteger(a.route) || !route) throw new Error('Ruta inexistente.'); if (route.owner) throw new Error('Esa ruta ya tiene dueño.'); if (ownerIndex(s, route.a) !== s.players.indexOf(p) && ownerIndex(s, route.b) !== s.players.indexOf(p)) throw new Error('Construye una ruta junto a una isla propia.'); if (!canPay(p, COSTS.route)) throw new Error('No tienes recursos suficientes.'); s.history.push(snapshot(s)); pay(p, COSTS.route); route.owner = p.id; route.level += 1; p.points += 1; s.lastAction = `${p.name} abrió una ruta marítima.`;
     } else if (kind === 'ship') { if (!canPay(p, COSTS.ship)) throw new Error('No tienes recursos suficientes.'); s.history.push(snapshot(s)); pay(p, COSTS.ship); p.ships += 1; p.points += 1; s.lastAction = `${p.name} botó un barco.`; } else throw new Error('Construcción desconocida.');
-    if (p.points >= s.target) s.winner = p.id; return;
+    if (!s.winner && p.points >= s.target) s.winner = p.id; return;
   }
   throw new Error('Tipo de acción desconocido.');
 }

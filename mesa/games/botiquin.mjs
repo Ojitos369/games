@@ -53,7 +53,7 @@ export function action(s, id, a = {}, players) {
       else if (c.type === 'remedy') { const pet = petOf(s, id, a.petId); if (!pet.ailment) throw Error('Esa mascota no tiene dolencia.'); pet.ailment = null; log(s, `${me.name} usó ${c.name} para cuidar a su mascota.`); }
       else if (c.type === 'protection') { const pet = petOf(s, id, a.petId); pet.protected = true; log(s, `${me.name} protegió a ${pet.name}.`); }
     } catch (error) { s.hands[id].push(c); throw error; }
-    s.discard.push(c); checkWinner(s, id); return s;
+    s.discard.push(c); for (const p of s.players) { checkWinner(s, p.id); if (s.winner) break; } return s;
   }
   throw Error('Acción desconocida.');
 }

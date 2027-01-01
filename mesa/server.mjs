@@ -24,7 +24,7 @@ const games = new Set(['pigs', 'faces', 'colors', 'flip', 'tiles', 'trio', 'pair
 // «Por turnos»: reglas libres, pero estas acciones solo las hace quien tiene el turno. Lo demás (tablero, colores, responder) es de todos.
 const TURN_ACTIONS = {
   domino: ['play','recover','draw','pass','undo','flip'],
-  barrios: ['roll','move','pay','buy','sell','build','undo','reset'],
+  barrios: ['roll','move','pay','buy','sell','build','undo'],
   islas: ['roll','trade','transfer','configure','build','undo','adjust'],
   botiquin: ['adopt','play','discard','draw','undo'],
   pigs: ['roll', 'place', 'move', 'eat_spot', 'undo'], faces: ['ask', 'guess'], colors: ['play', 'draw', 'pass', 'reshuffle'], flip: ['play', 'draw', 'pass', 'reshuffle'],
@@ -163,7 +163,7 @@ async function cleanRoom(room) {
   for (const player of [...room.players]) {
     if (!player.sockets.size && now - player.seen > IDLE_MS) { await withdraw(room, player); removePlayer(room, player); }
   }
-  if (!room.players.length && rooms.get(room.name) === room) rooms.delete(room.name);
+  if (!room.players.length && rooms.get(room.name) === room) { setState(room, null); rooms.delete(room.name); }
 }
 async function cleanAndNotify(room) {
   const rev = room.rev;
@@ -281,7 +281,7 @@ async function perform(input) {
     for (const ws of player.sockets) send(ws, result);
     await withdraw(room, player);
     removePlayer(room, player);
-    if (!room.players.length) rooms.delete(room.name);
+    if (!room.players.length) { setState(room, null); rooms.delete(room.name); }
     else await broadcast(room);
     return result;
   }

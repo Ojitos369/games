@@ -20,3 +20,5 @@
 .domino-hand { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; padding: 10px 0; }
 .domino-hand .domino-tile { width: 96px; height: 54px; }
 @media (max-width: 480px) { .domino-board { min-height: 100px; } .domino-tile { width: 76px; height: 42px; font-size: 17px; } .domino-hand { gap: 7px; } }
+.domino-ends { width:100%; gap:1em; justify-content:space-around; }
+.domino-board { width:100%; }

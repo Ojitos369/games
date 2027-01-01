@@ -58,8 +58,8 @@ export function action(s, id, a, players) {
   if (a.type === 'roll') {
     const dice = [1 + Math.floor(Math.random() * 6), 1 + Math.floor(Math.random() * 6)]; s.dice = { values: dice, by: id }; s.pending = { by: id, steps: dice[0] + dice[1] }; s.message = `${player(s, id).name} sacó ${dice[0]} + ${dice[1]}. Elige cuántas casillas avanzar.`;
   } else if (a.type === 'move') {
-    if (!s.pending || s.pending.by !== id) fail('Primero tira tus dados.');
-    const steps = Number(a.steps); if (!Number.isInteger(steps) || steps < 1 || steps > s.pending.steps) fail('Movimiento no válido.');
+
+    const steps = Number(a.steps); if (!Number.isInteger(steps) || steps < 1 || steps > BOARD.length) fail('Movimiento no válido.');
     const p = player(s, id); const old = p.position; p.position = (p.position + steps) % BOARD.length;
     if (p.position <= old) { p.cash += 200; s.bank -= 200; }
     s.pending = null; landing(s, p); if (!s.message.includes('pagó')) s.message = `${p.name} llegó a ${BOARD[p.position][0]}.`;
@@ -70,16 +70,13 @@ export function action(s, id, a, players) {
     const p = player(s, id); const prop = property(s, a.propertyId); if (prop.owner !== id) fail('Solo puedes construir en tus barrios.'); if (prop.buildings >= 4) fail('Ese barrio ya tiene cuatro edificios.'); if (p.cash < prop.buildCost) fail('No tienes suficiente dinero.');
     p.cash -= prop.buildCost; s.bank += prop.buildCost; prop.buildings += 1; s.message = `${p.name} construyó en ${prop.name}.`;
   } else if (a.type === 'sell') {
-    const p = player(s, id); const prop = property(s, a.propertyId); if (prop.owner !== id) fail('Solo puedes vender tus barrios.'); const buyer = a.buyerId == null ? 'bank' : String(a.buyerId); if (buyer !== 'bank' && buyer === id) fail('No puedes venderte a ti mismo.');
-    const amount = a.amount == null ? Math.round(prop.price * 0.6 + prop.buildings * prop.buildCost * 0.5) : Number(a.amount); if (!Number.isInteger(amount) || amount < 1 || amount > 100000) fail('Precio no válido.');
-    if (buyer === 'bank') { p.cash += amount; s.bank -= amount; } else { const b = player(s, buyer); if (b.cash < amount) fail('La persona compradora no tiene suficiente dinero.'); b.cash -= amount; p.cash += amount; }
-    prop.owner = buyer === 'bank' ? null : buyer; prop.buildings = 0; s.message = `${p.name} vendió ${prop.name} por ${amount}.`;
+    const p = player(s, id); const prop = property(s, a.propertyId); if (prop.owner !== id) fail('Solo puedes vender tus barrios.'); if (a.buyerId != null && a.buyerId !== 'bank') fail('Solo puedes vender al banco.');
+    const amount = Math.round(prop.price * 0.6 + prop.buildings * prop.buildCost * 0.5);
+    p.cash += amount; s.bank -= amount; prop.owner = null; prop.buildings = 0; s.message = `${p.name} vendió ${prop.name} por ${amount}.`;
   } else if (a.type === 'pay') {
     const to = a.to === 'bank' ? 'bank' : String(a.to || ''); if (to !== 'bank') player(s, to); pay(s, id, to, Number(a.amount), String(a.reason || '').slice(0, 80));
-  } else if (a.type === 'reset') {
-    Object.assign(s, init(s.players, s.free)); s.message = 'La ciudad se reinició.';
   } else fail('Acción desconocida.');
-  if (a.type !== 'undo' && a.type !== 'reset') { s.history.push(before); if (s.history.length > 24) s.history.shift(); }
+  if (a.type !== 'undo') { s.history.push(before); if (s.history.length > 24) s.history.shift(); }
   return s;
 }
 

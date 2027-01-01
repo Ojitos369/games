@@ -8,3 +8,9 @@
 .islas-hand, .islas-build { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; padding:.65rem .8rem; border-radius:12px; background:color-mix(in srgb, var(--islas-panel) 85%, transparent); margin:.5rem 0; } .islas-hand b, .islas-build b { margin-right:.4rem; } .islas-resource { padding:.25rem .5rem; border-radius:8px; background:rgba(255,255,255,.08); } .islas-build { font-size:.9rem; opacity:.9; }
 .islas-help p { max-width:38rem; } .islas-form { display:grid; gap:.55rem; } .islas-form label { display:grid; gap:.2rem; } .islas-form select, .islas-form input { padding:.5rem; font:inherit; }
 @media (max-width:500px) { .islas-map { min-height:330px; } .islas-island { width:82px; min-height:70px; font-size:.72rem; } .islas-island small { font-size:.55rem; } .islas-icon { font-size:1.05rem; } .islas-head { font-size:.9rem; } .islas-route { font-size:.55rem; padding:.22rem .28rem; } }
+.islas-map { min-height:440px; }
+.islas-route { width:30px; height:30px; padding:0; background:var(--islas-panel); font-size:.8rem; }
+.islas-number { background:var(--ga);color:white; }
+.islas-island { padding:4px; overflow-wrap:anywhere; width:clamp(68px,21vw,105px); }
+.islas-island small { max-width:100%; }
+[data-g=islas] .toolbar { flex-wrap:wrap;justify-content:center; }
