@@ -4,3 +4,4 @@
 .stage3d-keys button { position: absolute; left: 50%; bottom: 8px; width: 1px; height: 1px; overflow: hidden; opacity: 0; }
 .stage3d-keys button:focus-visible { width: auto; height: auto; padding: 8px 14px; border-radius: 12px; transform: translateX(-50%); opacity: 1; background: var(--ink); color: var(--bg); font-weight: 650; }
 .stage3d-keys button:focus-visible::after { content: attr(aria-label); }
+@media (max-width: 420px) { .topbar:has(.bar-title) .brand-mark { display: none; } }

@@ -9,7 +9,7 @@ export function board3d(el, view, model, label = 'Tablero') {
   if (current?.el !== el || current.view !== view) {
     current?.close();
     const box = h('div', { class: `stage3d stage-${view}`, role: 'group', 'aria-label': label });
-    const mine = { el, view, box, model, live: null, closed: false, close() { mine.closed = true; mine.live?.scene.dispose?.(); mine.stage?.dispose(); } };
+    const mine = { el, view, box, model, live: null, closed: false, close() { mine.closed = true; mine.live?.dispose?.(); mine.stage?.dispose(); } };
     current = mine;
     Promise.all([import('./tres/escena.js'), import(`./tres/${view}.js`)]).then(([{ createStage }, module]) => {
       if (mine.closed) return;
