@@ -11,7 +11,7 @@ export const ZONES = {
   3: { shape: '<circle cx="677" cy="255" r="118"/>', slots: [[677, 198], [627, 284], [728, 284]], label: [751, 205] },
   4: { shape: '<circle cx="865" cy="420" r="102"/>', slots: [[822, 377], [908, 377], [822, 463], [908, 463]], label: [865, 421] },
   5: { shape: `<path d="${PAD}"/>`, slots: [[415, 516], [451, 617], [550, 661], [649, 617], [685, 516]], label: [550, 400] },
-  6: { shape: '<circle cx="550" cy="530" r="80"/>', slots: [[550, 530]], label: [550, 530] },
+  6: { shape: '<circle class="paw-collar" cx="550" cy="530" r="86"/><circle cx="550" cy="530" r="62"/>', slots: [[550, 530]] }, // hueco sin número, separado del 5 por un aro del marco
 };
 const NS = 'http://www.w3.org/2000/svg';
 export const s = (tag, attrs = {}, ...children) => { const node = document.createElementNS(NS, tag); for (const [key, value] of Object.entries(attrs)) if (value !== undefined) node.setAttribute(key, value); node.append(...children.filter(Boolean)); return node; };
@@ -22,19 +22,18 @@ function token([x, y], piece, selected, key) {
   const body = animal.src ? s('image', { href: animal.src, x: x - 44, y: y - 44, width: 88, height: 88 }) : s('text', { x, y: y + 2, class: 'paw-emoji' }, animal.emoji);
   return s('g', { class: `paw-token${selected ? ' selected' : ''}`, 'data-m': piece.id ?? key, style: `--p:var(--p${piece.owner % 8})` }, s('circle', { cx: x, cy: y, r: 42 }), body);
 }
-/** pieces: [{id, spot, owner (índice), animal, mine}] · active: zonas que responden · onPiece opcional · tres: vista 3D dentro de el. */
+/** pieces: [{id, spot, owner (índice), animal, mine}] · active: zonas que responden · highlight: resaltarlas todas · onPiece opcional · tres: vista 3D dentro de el. */
 export function pawBoard({ el, tres, ...model }) {
   if (tres) return board3d(el, 'huella', model, 'Tablero');
-  const { pieces, active, onZone, onPiece, selected, players } = model;
+  const { pieces, active, onZone, onPiece, selected, players, highlight } = model;
   const board = s('svg', { viewBox: '118 118 864 622', class: 'paw-board', role: 'group', 'aria-label': 'Tablero' });
   board.append(s('path', { class: 'paw-frame', d: FRAME }));
   for (const [key, zone] of Object.entries(ZONES)) {
     const spot = Number(key); const here = pieces.filter((piece) => piece.spot === spot); const on = active.includes(spot);
-    const group = s('g', { class: `paw-zone z${spot}${on ? ' on' : ''}${on && active.length === 1 ? ' only' : ''}`, role: 'button', tabindex: on ? 0 : -1, 'data-k': `z${spot}`, 'aria-disabled': on ? undefined : 'true', 'aria-label': `${spot === 6 ? 'Salida' : `Corral ${spot}`}: ${here.length}${spot === 6 ? '' : ` de ${spot}`}` });
+    const group = s('g', { class: `paw-zone z${spot}${on ? ' on' : ''}${on && (highlight || active.length === 1) ? ' only' : ''}`, role: 'button', tabindex: on ? 0 : -1, 'data-k': `z${spot}`, 'aria-disabled': on ? undefined : 'true', 'aria-label': `${spot === 6 ? 'Salida' : `Corral ${spot}`}: ${here.length}${spot === 6 ? '' : ` de ${spot}`}` });
     const shape = document.createElementNS(NS, 'g'); shape.innerHTML = zone.shape; group.append(shape);
     if (on) press(group, () => onZone(spot));
-    if (spot === 6) group.append(s('text', { x: 550, y: 532, class: 'paw-exit' }, here.length ? String(here.length) : '6'));
-    else {
+    if (spot !== 6) {
       zone.slots.forEach(([cx, cy]) => group.append(s('circle', { cx, cy, r: 41, class: 'paw-slot' })));
       group.append(s('text', { x: zone.label[0], y: zone.label[1], class: `paw-number n${spot}` }, String(spot)));
       here.slice(0, spot).forEach((piece, index) => {

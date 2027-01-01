@@ -132,8 +132,8 @@ input::placeholder { color: var(--muted); } input:focus { outline: 2.5px solid v
 /* Cerditos */
 .paw-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px; }
 .paw-board { display: block; width: min(620px, 100%); height: auto; overflow: visible; } .paw-board text { text-anchor: middle; dominant-baseline: central; font-weight: 700; fill: var(--muted); font-size: 34px; }
-.paw-frame { fill: var(--board); } .paw-zone { fill: var(--surface); outline: none; } .paw-zone.on { cursor: pointer; } .paw-slot { fill: var(--raised); } .z6 { fill: #0c1512; } .paw-board .paw-exit { fill: #fff; font-size: 52px; }
-.paw-zone.on > g:first-child { stroke: var(--p3); stroke-width: 0; } .paw-zone.on:hover > g:first-child { fill: var(--soft); } .z6.on:hover > g:first-child { fill: #24362f; } .paw-zone:focus-visible > g:first-child { stroke: var(--ink); stroke-width: 9; }
+.paw-frame { fill: var(--board); } .paw-zone { fill: var(--surface); outline: none; } .paw-zone.on { cursor: pointer; } .paw-slot { fill: var(--raised); } .z6 { fill: #0c1512; } .z6 .paw-collar { fill: var(--board); stroke: none; }
+.paw-zone.on > g:first-child { stroke: var(--p3); stroke-width: 0; } .paw-zone.on:hover > g:first-child { fill: var(--soft); } .z6.on:hover > g:first-child { fill: #1b2a24; } .paw-zone:focus-visible > g:first-child { stroke: var(--ink); stroke-width: 9; }
 .paw-zone.only > g:first-child { stroke: #f2b632; stroke-width: 12; }
 .paw-token circle { fill: color-mix(in srgb, var(--p) 34%, #fff); stroke: var(--p); stroke-width: 7; } .paw-token[role=button] { cursor: pointer; outline: none; } .paw-token.selected circle, .paw-token:focus-visible circle { stroke: #f2b632; stroke-width: 13; } .paw-board .paw-emoji { font-size: 54px; } .paw-board .n4 { font-size: 24px; }
 .paw-more circle { fill: var(--ink); } .paw-board .paw-more text { fill: var(--bg); font-size: 26px; }

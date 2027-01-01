@@ -47,10 +47,11 @@ export function create(stage) {
   const board = stage.material('#fff', { roughness: 0.7 }); const plate = stage.material('#fff', { roughness: 0.8 }); const badge = stage.material('#fff', { roughness: 0.7 });
   const gold = new THREE.MeshBasicMaterial({ color: GOLD }); const hidden = new THREE.MeshBasicMaterial();
 
-  const frame = outline(`<path d="${FRAME}"/>`, 260); const pit = ring(550, 530, 80, 64);
+  const frame = outline(`<path d="${FRAME}"/>`, 260); const pit = ring(550, 530, 62, 64); const collar = ring(550, 530, 86, 64); // aro del marco que separa el hueco 6 del corral 5
   const edges = Object.fromEntries(SPOTS.map((spot) => [spot, spot === 6 ? pit : outline(ZONES[spot].shape, spot === 5 ? 140 : 80)]));
   mesh(extrude(shapeOf(frame, [pit]), 0, BASE, 0.04), board);
   mesh(extrude(shapeOf(frame, [1, 2, 3, 4, 5].map((spot) => edges[spot])), BASE - 0.05, RIM, 0.06), board);
+  mesh(extrude(shapeOf(collar, [pit]), BASE - 0.05, RIM, 0.05), board);
   const well = mesh(new THREE.CircleGeometry(1.05, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#0c1512' })); well.position.copy(at(550, 530, 0.12)); well.castShadow = false;
   const ground = mesh(new THREE.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.2 })); ground.castShadow = false;
 
@@ -60,18 +61,18 @@ export function create(stage) {
   const zones = {}; const disc = new THREE.CylinderGeometry(0.42, 0.44, 0.1, 36).translate(0, 0.05, 0);
   for (const spot of SPOTS) {
     const group = new THREE.Group(); scene.add(group); const slots = SLOTS[spot];
-    if (spot !== 6) mesh(extrude(shapeOf(edges[spot], [...slots.map(([x, y]) => ring(x, y, spot === 4 ? 36 : 41)), ...(spot === 5 ? [pit] : [])]), BASE - 0.02, PLATE, 0.03), plate, group);
-    const touch = new THREE.Mesh(new THREE.ShapeGeometry(shapeOf(edges[spot], spot === 5 ? [pit] : [])).rotateX(-Math.PI / 2), hidden); touch.position.y = PLATE; touch.visible = false; group.add(touch);
+    if (spot !== 6) mesh(extrude(shapeOf(edges[spot], [...slots.map(([x, y]) => ring(x, y, spot === 4 ? 36 : 41)), ...(spot === 5 ? [collar] : [])]), BASE - 0.02, PLATE, 0.03), plate, group);
+    const touch = new THREE.Mesh(new THREE.ShapeGeometry(shapeOf(spot === 6 ? collar : edges[spot], spot === 5 ? [collar] : [])).rotateX(-Math.PI / 2), hidden); touch.position.y = PLATE; touch.visible = false; group.add(touch);
     const curve = new THREE.CatmullRomCurve3(edges[spot].map((p) => new THREE.Vector3(p.x, 0, -p.y)), true);
-    const halo = new THREE.Mesh(new THREE.TubeGeometry(curve, edges[spot].length, 0.07, 8, true), gold); halo.position.y = spot === 6 ? PLATE : RIM; halo.visible = false; scene.add(halo);
+    const halo = new THREE.Mesh(new THREE.TubeGeometry(curve, edges[spot].length, 0.07, 8, true), gold); halo.position.y = RIM; halo.visible = false; scene.add(halo);
     if (BADGES[spot]) { const chip = mesh(disc, badge, group); chip.position.copy(at(...BADGES[spot], RIM - 0.02)); }
     const more = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false })); more.scale.setScalar(0.72); more.position.copy(at(slots.at(-1)[0] + 30, slots.at(-1)[1], 2)); more.renderOrder = 5; more.visible = false; if (spot !== 6) group.add(more);
     zones[spot] = { group, halo, more, number: null, text: '' };
   }
   const number = (spot, text, color) => {
     const zone = zones[spot]; const stamp = `${text}|${color}`; if (zone.text === stamp) return;
-    if (zone.number) stage.free(zone.number); zone.text = stamp; zone.number = label(text, spot === 6 ? 1.5 : 0.98, color);
-    zone.number.position.copy(spot === 6 ? at(550, 524, 0.14) : at(...BADGES[spot], RIM + 0.09)); zone.group.add(zone.number);
+    if (zone.number) stage.free(zone.number); zone.text = stamp; zone.number = label(text, 0.98, color);
+    zone.number.position.copy(at(...BADGES[spot], RIM + 0.09)); zone.group.add(zone.number);
   };
 
   // Una base por dueño y una figura por animal: todo compartido entre fichas.
@@ -90,15 +91,15 @@ export function create(stage) {
   const tokens = new Map(); let seen = new Map(); // id -> ficha visible · id -> último lugar
   const remove = (item) => { item.object.remove(mark); stage.tween(item.object, { position: item.target.clone().setY(item.target.y + 1.6), scale: 0.01 }, { ms: 380, done: () => stage.free(item.object) }); };
 
-  function update({ pieces, active, onZone, onPiece, selected }) {
+  function update({ pieces, active, onZone, onPiece, selected, highlight }) {
     board.color.copy(stage.css('--board')); plate.color.copy(stage.css('--surface')); badge.color.copy(plate.color); dish.color.copy(stage.css('--raised')).lerp(board.color, 0.4); for (const [key, material] of owners) material.color.copy(stage.css(`--p${key}`));
     const ink = `#${stage.css('--ink').getHexString()}`; const paper = `#${stage.css('--bg').getHexString()}`; const kept = new Set(); const places = new Map(); let fall = 0;
     for (const spot of SPOTS) {
       const zone = zones[spot]; const here = pieces.filter((piece) => piece.spot === spot); const on = active.includes(spot);
       for (const piece of here) places.set(piece.id, spot);
-      zone.halo.visible = on && active.length === 1; number(spot, spot === 6 ? String(here.length || 6) : String(spot), spot === 6 ? '#ffffff' : ink);
+      zone.halo.visible = on && (highlight || active.length === 1); if (spot !== 6) number(spot, String(spot), ink);
       stage.button(zone.group, { key: `z${spot}`, label: `${spot === 6 ? 'Salida' : `Corral ${spot}`}: ${here.length}${spot === 6 ? '' : ` de ${spot}`}`, disabled: !on, run: () => onZone(spot) });
-      if (spot === 6) { // Lo que sale cae por el hueco y solo queda la cuenta.
+      if (spot === 6) { // Lo que sale cae por el hueco y desaparece.
         if (!first) for (const piece of here.filter(({ id }) => seen.get(id) !== 6).slice(0, 12)) {
           const old = tokens.get(piece.id); tokens.delete(piece.id); const object = old?.object || makeToken(piece); object.remove(mark); if (!old) object.position.copy(at(550, 530, 5)); zone.group.add(object);
           stage.tween(object, { position: at(550, 530, 1.1) }, { ms: 520, arc: old ? 1.4 : 0, delay: fall++ * 60, done: () => stage.tween(object, { position: at(550, 530, -1.8), scale: 0.7 }, { ms: 420, done: () => stage.free(object) }) });
