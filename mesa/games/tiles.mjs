@@ -4,7 +4,7 @@ const COLORS = [
   { name: 'menta', hex: '#54b982' },
   { name: 'uva', hex: '#8d64d8' }
 ];
-const HAND_SIZE = 12;
+const HAND_SIZE = 14;
 const MAX_HISTORY = 20;
 const SAFE_ID = /^(?=.{1,64}$)[A-Za-z0-9][A-Za-z0-9_.:-]*$/;
 
@@ -154,9 +154,9 @@ function draw(state, id, a) {
 
 export function init(players) {
   validatePlayers(players);
-  const tiles = [];
-  for (let copy = 0; copy < 2; copy++) for (const color of COLORS) for (let number = 1; number <= 13; number++) tiles.push({ id: `ficha-${String(tiles.length + 1).padStart(3, '0')}`, number, color: color.name, hex: color.hex });
-  for (let index = 0; index < 2; index++) tiles.push({ id: `comodin-${index + 1}`, number: null, color: 'comodín', hex: '#f0b33e', joker: true });
+  const tiles = []; const copies = players.length > 4 ? 4 : 2; // un juego de 106 alcanza para 4 personas; con más se usan dos
+  for (let copy = 0; copy < copies; copy++) for (const color of COLORS) for (let number = 1; number <= 13; number++) tiles.push({ id: `ficha-${String(tiles.length + 1).padStart(3, '0')}`, number, color: color.name, hex: color.hex });
+  for (let index = 0; index < copies; index++) tiles.push({ id: `comodin-${index + 1}`, number: null, color: 'comodín', hex: '#f0b33e', joker: true });
   const state = { title: 'Fichas libres', tiles, bag: shuffle(tiles.map((tile) => tile.id)), hands: Object.fromEntries(players.map(({ id }) => [id, []])), groups: [], nextGroup: 1, history: [] };
   players.forEach(({ id }) => state.hands[id].push(...state.bag.splice(0, Math.min(HAND_SIZE, state.bag.length))));
   assertIntegrity(state);
