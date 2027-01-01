@@ -1,7 +1,7 @@
 // Figuras de las fichas: la comparten Cerditos y No te enojes. Base en y=0, cerca de 1 de alto.
 import { THREE, loadModel } from './escena.js';
 // Los modelos del usuario (gato, perro) miran a +X; turn los gira hacia el jugador. Las demás ya miran a +Z y traen su color por vértice.
-export const FIGURES = { gato: { color: '#f0923c', size: 1.2, turn: -1.5 }, perro: { color: '#96593a', size: 0.8, turn: -0.85 }, cerdito: { size: 1, turn: 0 }, casco: { size: 1, turn: 0.5 }, compu: { size: 1, turn: 0.35 }, nubi: { size: 1.05, turn: 0.2 } };
+export const FIGURES = { gato: { color: '#f0923c', size: 1.2, turn: -1.5 }, perro: { color: '#96593a', size: 0.8, turn: -0.85 }, cerdito: { size: 1, turn: 0 }, casco: { size: 1, turn: 0.5 }, compu: { size: 1, turn: 0.35 } };
 const ball = (r, ...cut) => new THREE.SphereGeometry(r, 24, 16, ...cut); const box = (x, y, z) => new THREE.BoxGeometry(x, y, z); const tube = (top, bottom, height, sides = 20) => new THREE.CylinderGeometry(top, bottom, height, sides);
 const FRONT = Math.PI / 2; // en una esfera, el ángulo que mira a +Z
 /** Une primitivas en una sola malla con color por vértice. add(geometría, color, lugar, escala, [giroX, giroZ, giroY]). */
@@ -44,18 +44,6 @@ const SHAPES = {
     add(box(0.14, 0.34, 0.06), gray, [0, 0.2, -0.23]); add(box(0.46, 0.05, 0.28), gray, [0, 0.025, -0.2]);
     add(box(0.78, 0.05, 0.28), light, [-0.08, 0.035, 0.26]); for (let row = 0; row < 3; row++) for (let key = 0; key < 9; key++) add(box(0.062, 0.03, 0.06), '#6b7680', [-0.4 + key * 0.08, 0.07, 0.18 + row * 0.08]);
     add(ball(0.075), light, [0.44, 0.04, 0.26], [0.85, 0.7, 1.25]);
-  },
-  nubi(add) { // criatura propia: redonda, con copete y cola de nube y orejas caídas
-    const body = '#8f9df0'; const mint = '#8fe3c4'; const cloud = '#f6f7ff'; const dark = '#1f2340';
-    add(ball(0.31), body, [0, 0.3, 0], [1.05, 0.95, 1]); add(ball(0.22), mint, [0, 0.28, 0.15], [1, 0.95, 0.85]); add(ball(0.32), body, [0, 0.66, 0.06], [1.12, 0.92, 1]);
-    for (const [x, y, z, r] of [[0, 0.96, 0.08, 0.13], [-0.13, 0.92, 0.04, 0.1], [0.13, 0.92, 0.04, 0.1], [0, 0.92, -0.07, 0.11]]) add(ball(r), cloud, [x, y, z]);
-    for (const [x, y, z, r] of [[0, 0.34, -0.37, 0.15], [-0.11, 0.27, -0.33, 0.1], [0.11, 0.27, -0.33, 0.1], [0, 0.46, -0.38, 0.1]]) add(ball(r), cloud, [x, y, z]);
-    for (const side of [-1, 1]) {
-      add(ball(0.24), body, [side * 0.42, 0.6, 0.02], [0.42, 1, 0.55], [0, side * 0.42]); add(ball(0.095), mint, [side * 0.51, 0.41, 0.03], [1, 1, 0.9]);
-      add(ball(0.06), dark, [side * 0.14, 0.68, 0.345], [0.85, 1.15, 0.5]); add(ball(0.02), cloud, [side * 0.14 + 0.02, 0.71, 0.375]); add(ball(0.045), '#f59ab5', [side * 0.23, 0.58, 0.315], [1.1, 0.7, 0.4]);
-      add(ball(0.11), body, [side * 0.16, 0.08, 0.13], [1, 0.7, 1.35]); add(ball(0.075), mint, [side * 0.24, 0.33, 0.2]);
-    }
-    add(ball(0.028), dark, [0, 0.61, 0.38], [1.3, 0.8, 0.7]);
   },
 };
 const ready = new Map();
