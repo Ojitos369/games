@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 180" role="img" aria-labelledby="title desc">
+  <title id="title">Nido de Carrera al nido</title>
+  <desc id="desc">Ilustración original de un nido con fichas coloridas.</desc>
+  <path d="M31 109c29 35 145 42 179 0" fill="none" stroke="#252239" stroke-width="9" stroke-linecap="round"/>
+  <path d="M42 104c32 25 118 31 156 0" fill="#d98b45" stroke="#252239" stroke-width="6"/>
+  <ellipse cx="120" cy="102" rx="77" ry="28" fill="#ffcc55" stroke="#252239" stroke-width="6"/>
+  <circle cx="82" cy="89" r="16" fill="#7146ed" stroke="#252239" stroke-width="5"/>
+  <circle cx="121" cy="83" r="16" fill="#ff8eb2" stroke="#252239" stroke-width="5"/>
+  <circle cx="157" cy="95" r="16" fill="#75cfff" stroke="#252239" stroke-width="5"/>
+  <path d="M51 67c8-20 23-31 41-34M190 66c-8-20-23-31-41-34" fill="none" stroke="#252239" stroke-width="6" stroke-linecap="round"/>
+  <path d="M83 35l8-14M166 35l-8-14" stroke="#7146ed" stroke-width="7" stroke-linecap="round"/>
+</svg>
