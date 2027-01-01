@@ -55,3 +55,19 @@ test('escenarios: el texto se lee sobre todas sus superficies', () => {
   const contrast = (a, b) => { const [x, y] = [light(a), light(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
   for (const { id, colors } of SCENES.slice(1)) { const [bg, surface, raised, , ink, muted, accent, on, soft] = colors.split(' '); for (const [a, b] of [[ink, bg], [ink, surface], [ink, raised], [ink, soft], [muted, bg], [muted, surface], [on, accent]]) assert.ok(contrast(a, b) >= 4.5, `${id}: ${a} sobre ${b} = ${contrast(a, b).toFixed(2)}`); assert.ok(contrast(accent, bg) >= 3, `${id} acento`); }
 });
+test('gato guiado: reabrir el tablero no deja el turno en quien se retiró', () => {
+  const s = trio.init(people(3), false); trio.action(s, 'u0', { type: 'setup', size: 3, need: 3 }); for (const [id, index] of [['u0', 0], ['u1', 3], ['u2', 6], ['u0', 1], ['u1', 4], ['u2', 8], ['u0', 2]]) trio.action(s, id, { type: 'place', index });
+  trio.retire(s, 'u0'); trio.action(s, 'u1', { type: 'setup', size: 4, need: 3 }); ['u1', 'u2', 'u1'].forEach((id, index) => trio.action(s, id, { type: 'place', index }));
+  const two = trio.init(people(2), false); trio.retire(two, 'u0'); trio.action(two, 'u1', { type: 'setup', size: 4, need: 3 }); trio.action(two, 'u1', { type: 'place', index: 0 });
+});
+test('cerditos libre: deshacer una jugada respeta el tablero elegido después', () => {
+  const list = people(2); const s = paw.init(list); paw.action(s, 'u0', { type: 'place', spot: 2 }, list); paw.action(s, 'u1', { type: 'board', board: 'flor' }, list); paw.action(s, 'u0', { type: 'undo' }, list); assert.equal(s.board, 'flor'); assert.ok(s.pieces.every((p) => p.spot !== 2));
+});
+test('memorama guiado: retirarse no gana, no traba la mesa siguiente ni deja barajar a media partida', () => {
+  const flip = (s, id, value) => { for (const card of s.cards.filter((c) => c.value === value)) pairs.action(s, id, { type: 'flip', index: card.index }); };
+  const s = pairs.init(people(3), false); pairs.action(s, 'u0', { type: 'setup', pairs: 4, theme: 'figuras', layout: 'cuadro' }); const values = [...new Set(s.cards.map((c) => c.value))];
+  flip(s, 'u0', values[0]); flip(s, 'u0', values[1]); pairs.retire(s, 'u0'); flip(s, 'u1', values[2]); flip(s, 'u1', values[3]); assert.deepEqual(s.winner, ['u1']);
+  pairs.retire(s, 'u1'); pairs.action(s, 'u2', { type: 'setup', pairs: 4, theme: 'figuras', layout: 'cuadro' }); assert.equal(s.turn, 'u2');
+  const t = pairs.init(people(2), false); const other = t.cards.find((c) => c.value !== t.cards[0].value).index; pairs.action(t, 'u0', { type: 'flip', index: 0 }); pairs.action(t, 'u0', { type: 'flip', index: other }); pairs.action(t, 'u0', { type: 'continue' });
+  assert.throws(() => pairs.action(t, 'u1', { type: 'setup', pairs: 4, theme: 'figuras', layout: 'cuadro' }), /Termina/); pairs.retire(t, 'u0'); pairs.action(t, 'u1', { type: 'setup', pairs: 4, theme: 'figuras', layout: 'cuadro' }); assert.equal(t.turn, 'u1');
+});
