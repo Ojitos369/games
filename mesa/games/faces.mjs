@@ -1,129 +1,54 @@
-const MAX_CARDS = 24;
-const MAX_IMAGE = 80_000;
-const DEFAULT_CARDS = [
-  ['Lola', '🌼'], ['Bruno', '🧢'], ['Mina', '🦊'], ['Teo', '🎈'],
-  ['Nora', '🌙'], ['Paco', '🍀'], ['Vera', '⭐'], ['Simón', '🎒'],
-];
+import { randomInt } from 'node:crypto';
 
-const clean = (value, fallback = '') => String(value ?? fallback).trim().slice(0, 80);
-const playerOf = (players, id) => players.find((player) => player.id === id);
-const ensurePlayer = (players, id) => {
-  if (!id || !playerOf(players, id)) throw new Error('No estás en esta sala.');
-};
-const publicCard = (card) => ({ id: card.id, name: card.name, image: card.image });
-const makeDefaultDeck = () => DEFAULT_CARDS.map(([name, image], index) => ({
-  id: `original-${index + 1}`, name, image, original: true,
-}));
-const validImage = (image) => typeof image === 'string' && image.startsWith('data:image/jpeg') && image.length <= MAX_IMAGE;
-
-export function init(players) {
-  const first = players[0]?.id ?? null;
-  return {
-    phase: 'config',
-    host: first,
-    deck: makeDefaultDeck(),
-    secret: {},
-    discarded: {},
-    turn: first,
-    round: 1,
-    question: null,
-    log: [],
-    winner: null,
-  };
+export const traits = ['Lleva sombrero','Usa gafas','Tiene bufanda','Lleva mochila','Tiene cabello rizado','Lleva una estrella'];
+const names = ['Alba','Brisa','Ciro','Duna','Eco','Flora','Gael','Hiedra','Iris','Juno','Lino','Nube'];
+const deck = () => names.map((name,i) => ({id:'p'+i,name,mask:[1,3,6,9,12,17,21,26,33,38,45,54][i],image:null}));
+function begin(s,players) {
+  s.target = s.deck[randomInt(s.deck.length)].id;
+  s.keeper = players.length > 1 ? players[0].id : null;
+  s.turn = players.length > 1 ? 1 : 0;
+  s.asked = []; s.winner = null; s.finished = false;
 }
-
-export function action(s, id, a = {}, players) {
-  ensurePlayer(players, id);
-  const type = clean(a.type);
-  const me = playerOf(players, id);
-  if (type === 'deck') {
-    if (id !== s.host || s.phase !== 'config') throw new Error('Solo quien creó la sala puede preparar el mazo.');
-    if (!Array.isArray(a.cards) || a.cards.length < 2 || a.cards.length > MAX_CARDS) throw new Error(`El mazo debe tener entre 2 y ${MAX_CARDS} personajes.`);
-    const seen = new Set();
-    s.deck = a.cards.map((card, index) => {
-      const name = clean(card?.name, `Personaje ${index + 1}`) || `Personaje ${index + 1}`;
-      const image = clean(card?.image);
-      if (!validImage(image)) throw new Error('Cada foto debe ser JPEG comprimido de 128 px o usar un avatar original.');
-      const cardId = `custom-${index + 1}-${name.toLowerCase().replace(/[^a-z0-9áéíóúñ]+/gi, '-').slice(0, 24)}`;
-      if (seen.has(cardId)) throw new Error('Los nombres del mazo deben ser distintos.');
-      seen.add(cardId);
-      return { id: cardId, name, image, original: false };
+export function init(players) {
+  const s={deck:deck(),round:1};
+  begin(s,players); return s;
+}
+export function action(s,id,a,players) {
+  if (a.type === 'deck') {
+    if (s.asked.length || s.finished) throw new Error('Prepara los personajes antes de jugar.');
+    if (!Array.isArray(a.cards) || a.cards.length < 2 || a.cards.length > 24) throw new Error('Usa entre 2 y 24 personajes.');
+    const cards=a.cards.map((c,i) => {
+      if (!c || typeof c.name !== 'string' || !c.name.trim() || c.name.length > 32 || !Number.isInteger(c.mask) || c.mask < 0 || c.mask > 63) throw new Error('Personaje inválido.');
+      const image=c.image || null;
+      if (image && (typeof image !== 'string' || image.length > 180000 || !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(image) || !Buffer.from(image.split(',')[1],'base64').subarray(0,3).equals(Buffer.from([255,216,255])))) throw new Error('Usa una foto JPEG comprimida.');
+      return {id:'p'+i,name:c.name.trim(),mask:c.mask,image};
     });
-    s.log = [{ by: me.name, text: `Mazo preparado con ${s.deck.length} personajes.` }];
-    return;
+    if (new Set(cards.map(c=>c.name.toLowerCase())).size !== cards.length) throw new Error('Los nombres deben ser distintos.');
+    s.deck=cards; begin(s,players); return;
   }
-  if (type === 'start') {
-    if (id !== s.host) throw new Error('Solo quien creó la sala puede iniciar la partida.');
-    if (s.deck.length < 2) throw new Error('Carga al menos dos personajes.');
-    s.phase = 'playing';
-    s.winner = null;
-    s.round = 1;
-    s.turn = players[0]?.id ?? id;
-    s.question = null;
-    s.discarded = {};
-    s.secret = Object.fromEntries(players.map((player) => [player.id, s.deck[Math.floor(Math.random() * s.deck.length)].id]));
-    s.log = [{ by: 'Mesa', text: 'La partida comenzó. Cada jugador tiene un personaje secreto.' }];
-    return;
-  }
-  if (s.phase !== 'playing') throw new Error('Primero prepara e inicia la partida.');
-  if (type === 'discard') {
-    const cardId = clean(a.cardId);
-    if (!s.deck.some((card) => card.id === cardId)) throw new Error('Ese personaje no existe en el mazo.');
-    const list = new Set(s.discarded[id] ?? []);
-    list.has(cardId) ? list.delete(cardId) : list.add(cardId);
-    s.discarded[id] = [...list];
-    return;
-  }
-  if (type === 'ask') {
-    if (s.turn !== id) throw new Error('Espera tu turno para preguntar.');
-    const text = clean(a.text);
-    if (text.length < 3) throw new Error('Escribe una pregunta breve.');
-    s.question = { by: id, byName: me.name, text, answer: null };
-    s.log.unshift({ by: me.name, text: `Pregunta: ${text}` });
-    return;
-  }
-  if (type === 'answer') {
-    if (!s.question) throw new Error('No hay una pregunta pendiente.');
-    if (s.question.by === id) throw new Error('Otro jugador debe responder tu pregunta.');
-    const answer = clean(a.answer);
-    if (!['sí', 'si', 'no', 'tal vez'].includes(answer.toLowerCase())) throw new Error('Responde Sí, No o Tal vez.');
-    s.question.answer = answer;
-    s.log.unshift({ by: me.name, text: `${answer} a: ${s.question.text}` });
-    return;
-  }
-  if (type === 'guess') {
-    if (s.turn !== id) throw new Error('Solo puedes adivinar en tu turno.');
-    const cardId = clean(a.cardId);
-    const card = s.deck.find((item) => item.id === cardId);
-    if (!card) throw new Error('Elige un personaje válido.');
-    if (s.secret[id] === cardId) {
-      s.phase = 'won';
-      s.winner = { id, name: me.name, card: publicCard(card) };
-      s.log.unshift({ by: 'Mesa', text: `${me.name} encontró al personaje secreto.` });
-    } else {
-      s.log.unshift({ by: 'Mesa', text: `${me.name} falló su intento y queda fuera de esta ronda.` });
-      s.discarded[id] = s.deck.map((item) => item.id);
-      s.turn = players[(players.findIndex((player) => player.id === id) + 1) % players.length]?.id ?? id;
-      s.question = null;
+  if (a.type === 'next' && s.finished) {
+    s.round++; begin(s,players);
+    if (players.length > 1) {
+      const keeper=(s.round-1)%players.length;
+      s.keeper=players[keeper].id; s.turn=(keeper+1)%players.length;
     }
     return;
   }
-  if (type === 'next') {
-    if (s.phase !== 'won') throw new Error('La ronda aún no termina.');
-    if (id !== s.host) throw new Error('Solo quien creó la sala puede comenzar otra ronda.');
-    s.phase = 'playing'; s.round += 1; s.winner = null; s.question = null; s.discarded = {};
-    s.secret = Object.fromEntries(players.map((player) => [player.id, s.deck[Math.floor(Math.random() * s.deck.length)].id]));
-    s.turn = players[0]?.id ?? id; s.log.unshift({ by: 'Mesa', text: `Ronda ${s.round}.` });
-    return;
+  if (s.finished || players[s.turn]?.id !== id) throw new Error('Espera tu turno.');
+  const target=s.deck.find(c=>c.id===s.target);
+  if (a.type === 'ask') {
+    if (!Number.isInteger(a.trait) || a.trait < 0 || a.trait >= traits.length || s.asked.some(q=>q.trait===a.trait)) throw new Error('Elige una pista nueva.');
+    s.asked.push({trait:a.trait,yes:!!(target.mask & (1<<a.trait)),by:id});
+  } else if (a.type === 'guess') {
+    if (!s.deck.some(c=>c.id===a.cardId)) throw new Error('Personaje inválido.');
+    if (a.cardId === s.target) { s.winner=id; s.finished=true; }
+    else s.asked.push({wrong:a.cardId,by:id});
+  } else throw new Error('Acción inválida.');
+  if (!s.finished && players.length > 1) {
+    do { s.turn=(s.turn+1)%players.length; } while (players[s.turn].id===s.keeper);
   }
-  throw new Error('Acción desconocida.');
 }
-
-export function view(s, id) {
-  const ownSecret = s.secret[id];
-  return {
-    phase: s.phase, host: s.host, round: s.round, turn: s.turn, winner: s.winner,
-    deck: s.deck.map(publicCard), secret: ownSecret ? s.deck.find((card) => card.id === ownSecret)?.id ?? null : null,
-    discarded: s.discarded[id] ?? [], question: s.question, log: s.log.slice(0, 12),
-  };
+export function view(s,id) {
+  return {deck:s.deck,traits,round:s.round,keeper:s.keeper,turn:s.turn,asked:s.asked,
+    finished:s.finished,winner:s.winner,target:s.finished || id===s.keeper ? s.target : null};
 }

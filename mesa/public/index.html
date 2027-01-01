@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mesa · Juegos de sala</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fffaf0;color:#252239;font:16px system-ui,sans-serif}button,input,select{font:inherit}button{border:2px solid #252239;background:#7146ed;color:white;font-weight:750;border-radius:13px;padding:.65rem 1rem;box-shadow:0 3px 0 #252239;cursor:pointer}button:active:not(:disabled){transform:translateY(2px);box-shadow:0 1px 0 #252239}button:disabled{opacity:.45;cursor:not-allowed}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #7146ed;outline-offset:3px}input,select{border:2px solid #252239;border-radius:12px;background:white;color:#252239;padding:.65rem;max-width:100%}h1,h2,h3,p{margin:0}p{line-height:1.5}#shell{max-width:1080px;margin:auto;padding:clamp(12px,3vw,32px)}.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:20px}.brand{font-weight:950;font-size:1.35rem;letter-spacing:-.05em}.brand b{color:#7146ed}.panel,.game-card{border:2px solid #252239;border-radius:20px;background:white;padding:clamp(14px,2.5vw,24px);box-shadow:4px 4px 0 #252239}.stack{display:grid;gap:14px}.actions,.score-row{display:flex;flex-wrap:wrap;gap:9px;align-items:center}.secondary{background:white;color:#252239}.game-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}.game-card{display:grid;gap:10px;align-content:start}.game-card .art{font-size:2rem;background:#eee8ff;border-radius:13px;padding:12px}.eyebrow{font-weight:850;letter-spacing:.12em;font-size:.74rem;color:#7146ed}.game-head{margin-bottom:16px;display:grid;gap:5px}.game-head h1{font-size:clamp(1.8rem,5vw,3rem);line-height:1.1}.mesa-game{display:grid;gap:14px}.notice{background:#eee8ff;border:2px solid #252239;border-radius:13px;padding:10px 14px;font-weight:700}.chip{background:#fff1bf;border:1px solid #252239;border-radius:99px;padding:5px 10px;font-size:.9rem;font-weight:700}.error{color:#9a203b;font-weight:700;min-height:1.5em}.muted{color:#625b75;font-size:.9rem}label{display:grid;gap:5px;font-weight:650} [hidden]{display:none!important}
+</style>
+<script type="module" src="/app.js"></script>
+</head>
+<body><main id="shell">
+<header class="top"><div class="brand">◈ <b>Mesa</b> de juegos</div><div id="room-tools" class="actions"></div></header>
+<p id="error" class="error" role="status" aria-live="polite"></p>
+<section id="entry" class="panel stack">
+<div class="eyebrow">JUGAR EN GRUPO</div><h1>Entra a una sala</h1>
+<p>Elige un nombre para identificarte y comparte el nombre de la sala.</p>
+<form id="join" class="stack">
+<label>Tu nombre<input name="name" maxlength="32" required autocomplete="nickname"></label>
+<label>Sala<input name="room" maxlength="32" pattern="[A-Za-z0-9-]+" required placeholder="Ej. reunion-1" autocomplete="off"></label>
+<button>Entrar a la sala</button>
+</form></section>
+<section id="lobby" class="stack" hidden></section>
+<section id="game" hidden></section>
+</main></body></html>

@@ -1,30 +1,91 @@
-const STYLE = `
-.faces-game{--cream:#fffaf0;--ink:#252239;--violet:#7146ed;--soft:#eee8ff;background:var(--cream);color:var(--ink);font:15px system-ui,sans-serif;min-height:100%;padding:20px;box-sizing:border-box}.faces-game *{box-sizing:border-box}.faces-game h1,.faces-game h2,.faces-game p{margin:0}.faces-head{display:flex;justify-content:space-between;gap:14px;align-items:start;margin-bottom:18px}.faces-title{font-size:clamp(25px,5vw,42px);line-height:1}.faces-kicker{color:var(--violet);font-weight:800;letter-spacing:.08em;text-transform:uppercase;font-size:12px;margin-bottom:7px}.faces-grid{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:16px;max-width:1050px;margin:auto}.faces-card{border:2px solid var(--ink);border-radius:18px;background:#fff;box-shadow:4px 4px 0 var(--ink);padding:16px}.faces-toolbar{display:flex;flex-wrap:wrap;gap:9px;align-items:center;margin-bottom:14px}.faces-deck{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:10px}.faces-person{border:2px solid var(--ink);border-radius:14px;background:#fffaf0;overflow:hidden;position:relative;padding:0;cursor:pointer;color:var(--ink);text-align:left}.faces-person img{display:block;width:100%;aspect-ratio:1;object-fit:cover;background:var(--soft)}.faces-person b{display:block;padding:7px;font-size:13px}.faces-person.is-out{opacity:.28;filter:grayscale(1)}.faces-person.is-secret{outline:4px solid var(--violet)}.faces-person small{position:absolute;top:6px;right:6px;background:var(--violet);color:#fff;border-radius:20px;padding:3px 6px}.faces-btn{border:2px solid var(--ink);border-radius:11px;padding:9px 13px;background:var(--violet);color:#fff;font-weight:800;cursor:pointer}.faces-btn.alt{background:#fff;color:var(--ink)}.faces-btn:disabled{opacity:.45;cursor:not-allowed}.faces-input{border:2px solid var(--ink);border-radius:10px;padding:10px;min-width:0;width:100%;color:var(--ink);background:#fff}.faces-row{display:flex;gap:8px;align-items:center}.faces-row>*{flex:1}.faces-note{padding:10px 12px;border-radius:11px;background:var(--soft);margin-bottom:12px}.faces-log{list-style:none;padding:0;margin:10px 0;display:grid;gap:7px}.faces-log li{border-bottom:1px dashed #c8c1df;padding-bottom:7px;font-size:13px}.faces-muted{color:#625d78;font-size:13px}.faces-error{color:#9d2d43;font-weight:700;margin:8px 0}.faces-file{display:none}@media(max-width:720px){.faces-grid{grid-template-columns:1fr}.faces-head{display:block}.faces-head .faces-btn{margin-top:12px}.faces-game{padding:13px}.faces-card{box-shadow:3px 3px 0 var(--ink)}}`;
-
-const esc = (value) => String(value ?? '').replace(/[&<>'"]/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[char]));
-const avatar = (card) => card.image?.startsWith('data:image/') ? card.image : `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect width="128" height="128" rx="24" fill="#eee8ff"/><text x="64" y="78" text-anchor="middle" font-size="64">${card.image || '🙂'}</text></svg>`)}`;
-const send = (ctx, action) => { try { ctx.send(action); } catch (error) { /* transport handles errors */ } };
-
-export function render(el, g, ctx) {
-  if (!document.getElementById('faces-style')) { const style = document.createElement('style'); style.id = 'faces-style'; style.textContent = STYLE; document.head.append(style); }
-  const players = ctx.players ?? [];
-  const me = players.find((player) => player.id === ctx.id);
-  const isHost = g.host === ctx.id;
-  const config = g.phase === 'config';
-  const playing = g.phase === 'playing';
-  const mine = g.turn === ctx.id;
-  const byId = new Map(g.deck.map((card) => [card.id, card]));
-  const cards = g.deck.map((card) => `<button class="faces-person ${g.discarded.includes(card.id) ? 'is-out' : ''} ${g.secret === card.id ? 'is-secret' : ''}" data-card="${esc(card.id)}" title="${g.discarded.includes(card.id) ? 'Recuperar personaje' : 'Descartar personaje'}"><img src="${avatar(card)}" alt="${esc(card.name)}"><b>${esc(card.name)}</b>${g.secret === card.id ? '<small>secreto</small>' : ''}</button>`).join('');
-  const secret = byId.get(g.secret);
-  el.innerHTML = `<div class="faces-game"><div class="faces-head"><div><div class="faces-kicker">Sala de juego · ${esc(players.length)} jugador${players.length === 1 ? '' : 'es'}</div><h1 class="faces-title">¿Quién se esconde?</h1><p class="faces-muted">Ronda ${esc(g.round)} · ${esc(me?.name || 'jugador')}</p></div><div>${config && isHost ? '<button class="faces-btn" data-action="start">Empezar partida</button>' : ''}${g.phase === 'won' && isHost ? '<button class="faces-btn" data-action="next">Nueva ronda</button>' : ''}</div></div><div class="faces-grid"><main class="faces-card"><div class="faces-toolbar"><strong>${config ? 'Prepara tu mazo' : playing ? (mine ? 'Tu turno: pregunta o adivina' : 'Turno de otro jugador') : g.phase === 'won' ? `Ganó ${esc(g.winner?.name)}` : 'Partida terminada'}</strong><span class="faces-muted">${g.question ? 'Pregunta en curso' : ''}</span></div>${secret ? `<div class="faces-note">Tu personaje secreto: <b>${esc(secret.name)}</b>. No lo compartas.</div>` : ''}<div class="faces-deck">${cards}</div></main><aside class="faces-card">${config && isHost ? '<p class="faces-muted">Mazo original listo. Puedes cargar fotos propias (se comprimen a 128 px JPEG) y editar sus nombres.</p><label class="faces-btn" style="display:inline-block;margin:12px 0">Cargar fotos<input class="faces-file" type="file" accept="image/*" multiple></label><div class="faces-row"><input class="faces-input" data-name placeholder="Nombre de la foto"><button class="faces-btn alt" data-action="rename">Editar</button></div>' : ''}${playing ? `<div class="faces-note">${g.question ? `<b>${esc(g.question.byName)} pregunta:</b> ${esc(g.question.text)}${g.question.answer ? `<br><b>Respuesta:</b> ${esc(g.question.answer)}` : ''}` : 'Haz una pregunta para acotar el tablero.'}</div><div class="faces-row"><input class="faces-input" data-question placeholder="¿Tiene sombrero, gafas...?" ${!mine || g.question ? 'disabled' : ''}><button class="faces-btn" data-action="ask" ${!mine || g.question ? 'disabled' : ''}>Preguntar</button></div><div class="faces-row" style="margin-top:8px"><select class="faces-input" data-answer><option>Sí</option><option>No</option><option>Tal vez</option></select><button class="faces-btn alt" data-action="answer" ${!g.question || g.question.by === ctx.id || g.question.answer ? 'disabled' : ''}>Responder</button></div><button class="faces-btn" style="width:100%;margin-top:10px" data-action="guess" ${!mine ? 'disabled' : ''}>Adivinar personaje secreto</button>` : ''}<h2 style="margin-top:18px;font-size:17px">Actividad</h2><ul class="faces-log">${(g.log ?? []).map((item) => `<li><b>${esc(item.by)}:</b> ${esc(item.text)}</li>`).join('') || '<li class="faces-muted">Aquí aparecerán las preguntas y respuestas.</li>'}</ul>${!config ? '<p class="faces-muted">Toca una carta para descartarla o recuperarla. El descarte es privado.</p>' : ''}</aside></div></div>`;
-  el.querySelectorAll('[data-card]').forEach((button) => button.addEventListener('click', () => playing && send(ctx, { type: 'discard', cardId: button.dataset.card })));
-  el.querySelector('[data-action="start"]')?.addEventListener('click', () => send(ctx, { type: 'start' }));
-  el.querySelector('[data-action="next"]')?.addEventListener('click', () => send(ctx, { type: 'next' }));
-  el.querySelector('[data-action="ask"]')?.addEventListener('click', () => { const input = el.querySelector('[data-question]'); send(ctx, { type: 'ask', text: input.value }); input.value = ''; });
-  el.querySelector('[data-action="answer"]')?.addEventListener('click', () => send(ctx, { type: 'answer', answer: el.querySelector('[data-answer]').value }));
-  el.querySelector('[data-action="guess"]')?.addEventListener('click', () => { const cardId = [...el.querySelectorAll('[data-card]')].find((button) => button.classList.contains('is-secret'))?.dataset.card; send(ctx, { type: 'guess', cardId }); });
-  el.querySelector('[data-action="rename"]')?.addEventListener('click', () => { const input = el.querySelector('[data-name]'); const index = g.deck.findIndex((card) => card.id === g.secret); if (index >= 0 && input.value.trim()) send(ctx, { type: 'deck', cards: g.deck.map((card, i) => i === index ? { ...card, name: input.value.trim() } : card) }); });
-  el.querySelector('.faces-file')?.addEventListener('change', async (event) => {
-    const files = [...event.target.files].slice(0, 24);
-    const cards = await Promise.all(files.map((file, index) => new Promise((resolve, reject) => { const image = new Image(); image.onload = () => { const canvas = document.createElement('canvas'); canvas.width = 128; canvas.height = 128; const scale = Math.max(128 / image.width, 128 / image.height); const x = (128 - image.width * scale) / 2; const y = (128 - image.height * scale) / 2; const c = canvas.getContext('2d'); c.fillStyle = '#eee8ff'; c.fillRect(0, 0, 128, 128); c.drawImage(image, x, y, image.width * scale, image.height * scale); resolve({ name: file.name.replace(/\.[^.]+$/, '').slice(0, 80), image: canvas.toDataURL('image/jpeg', .72) }); }; image.onerror = reject; image.src = URL.createObjectURL(file); }))); send(ctx, { type: 'deck', cards }); });
+import {el,button,frame,nameOf} from './ui.js';
+const css=`.game-faces .people-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:12px}.game-faces .person{display:grid;gap:7px;padding:12px;text-align:left;background:white;color:#252239;border:2px solid #252239;border-radius:16px;box-shadow:3px 3px 0 #252239}.game-faces .person.selected{outline:4px solid #7146ed}.game-faces .person.out{opacity:.42}.game-faces .portrait{height:78px;border-radius:12px;display:grid;place-items:center;background:#eee8ff;font-size:2.6rem;overflow:hidden}.game-faces img{width:100%;height:100%;object-fit:cover}.game-faces .traits{font-size:.77rem;font-weight:650}.game-faces .editor-row{display:grid;gap:6px;border-bottom:1px solid #d2c9e3;padding:10px 0}.game-faces .checks{display:flex;flex-wrap:wrap;gap:7px}.game-faces .checks label{display:flex;align-items:center;font-size:.8rem}.game-faces .checks input{accent-color:#7146ed}`;
+let selected=null, discarded=new Set(), editing=false, draft=null;
+const glyphs=['◕','◈','✦','◉','◒','✿','◆','☀'];
+async function photo(file) {
+  const img=await createImageBitmap(file);
+  try {
+    const c=document.createElement('canvas'); c.width=c.height=128;
+    const scale=Math.max(128/img.width,128/img.height);
+    c.getContext('2d').drawImage(img,(128-img.width*scale)/2,(128-img.height*scale)/2,img.width*scale,img.height*scale);
+    return c.toDataURL('image/jpeg',.72);
+  } finally { img.close(); }
+}
+export function render(root,g,ctx) {
+  const box=frame(root,'faces','Personajes ocultos','La persona guardiana conoce el secreto. Los demás preguntan por rasgos y prueban nombres.',css);
+  const mine=ctx.players[g.turn]?.id===ctx.id;
+  const keeper=g.keeper===ctx.id;
+  box.append(el('p',g.finished?'Ganó '+nameOf(ctx,g.winner)+'.':keeper?'Eres la persona guardiana.':mine?'Es tu turno.':'Turno de '+nameOf(ctx,ctx.players[g.turn]?.id)+'.','notice'));
+  if(g.target) box.append(el('p','Secreto · '+g.deck.find(c=>c.id===g.target)?.name,'chip'));
+  const grid=el('div',null,'people-grid');
+  for(const [i,c] of g.deck.entries()) {
+    const card=button('',()=>{selected=selected===c.id?null:c.id; redraw();},false,'person'+(selected===c.id?' selected':''));
+    if(discarded.has(c.id)) card.classList.add('out');
+    const portrait=el('div',null,'portrait');
+    if(c.image) { const img=el('img'); img.src=c.image; img.alt=''; portrait.append(img); }
+    else portrait.textContent=glyphs[i%glyphs.length];
+    card.append(portrait,el('b',c.name),el('span',g.traits.filter((_,k)=>c.mask&(1<<k)).join(' · ')||'Sin rasgos', 'traits'));
+    grid.append(card);
+  }
+  function redraw() { render(root,g,ctx); }
+  box.append(grid);
+  if(selected) {
+    const row=el('div',null,'actions');
+    row.append(button(discarded.has(selected)?'Recuperar tarjeta':'Descartar tarjeta',()=>{
+      discarded.has(selected)?discarded.delete(selected):discarded.add(selected); redraw();
+    },false,'secondary'));
+    if(mine && !g.finished) row.append(button('Adivinar '+g.deck.find(c=>c.id===selected)?.name,()=>{
+      ctx.send({type:'guess',cardId:selected}); selected=null;
+    }));
+    box.append(row);
+  }
+  if(mine && !g.finished) {
+    const row=el('div',null,'actions');
+    g.traits.forEach((trait,i)=>row.append(button('¿'+trait+'?',()=>ctx.send({type:'ask',trait:i}),g.asked.some(q=>q.trait===i),'secondary')));
+    box.append(row);
+  }
+  const log=el('div',null,'panel stack'); log.append(el('h2','Pistas'));
+  if(!g.asked.length) log.append(el('p','Aún no hay preguntas.'));
+  for(const q of g.asked) log.append(el('p',q.wrong?'Intento incorrecto · '+g.deck.find(c=>c.id===q.wrong)?.name:g.traits[q.trait]+' · '+(q.yes?'Sí':'No')));
+  if(g.finished) log.append(button('Nueva ronda',()=>ctx.send({type:'next'})));
+  box.append(log);
+  if(ctx.host===ctx.id && !g.asked.length && !g.finished) {
+    box.append(button(editing?'Cerrar editor':'Preparar personajes',()=>{
+      editing=!editing;
+      if(editing) draft=g.deck.map(c=>({...c})); else draft=null;
+      redraw();
+    },false,'secondary'));
+    if(editing && draft) {
+      const panel=el('div',null,'panel stack'); panel.append(el('h2','Editor de personajes'));
+      const upload=el('input'); upload.type='file'; upload.accept='image/*'; upload.multiple=true;
+      const status=el('p','','muted');
+      upload.addEventListener('change',async()=>{
+        try {
+          for(const f of [...upload.files].slice(0,24-draft.length)) {
+            const image=await photo(f);
+            draft.push({name:f.name.replace(/\.[^.]+$/,'').slice(0,32)||'Personaje',mask:0,image});
+          }
+          redraw();
+        } catch { status.textContent='No se pudo leer la imagen.'; }
+      });
+      panel.append(el('p','Agrega fotos propias o edita los rasgos de las tarjetas.'),upload,status);
+      draft.forEach((c,i)=>{
+        const row=el('div',null,'editor-row'), input=el('input'); input.value=c.name; input.maxLength=32;
+        input.setAttribute('aria-label','Nombre del personaje '+(i+1));
+        input.addEventListener('input',()=>c.name=input.value); row.append(input);
+        const checks=el('div',null,'checks');
+        g.traits.forEach((t,k)=>{
+          const l=el('label'), check=el('input'); check.type='checkbox'; check.checked=!!(c.mask&(1<<k));
+          check.addEventListener('change',()=>{c.mask=check.checked?c.mask|(1<<k):c.mask&~(1<<k);});
+          l.append(check,el('span',t)); checks.append(l);
+        });
+        row.append(checks,button('Quitar',()=>{draft.splice(i,1); redraw();},draft.length<=2,'secondary')); panel.append(row);
+      });
+      panel.append(button('Guardar personajes',()=>{
+        if(draft.length<2 || draft.some(c=>!c.name.trim())) {status.textContent='Necesitas dos nombres válidos como mínimo.'; return;}
+        ctx.send({type:'deck',cards:draft}); editing=false; draft=null;
+      }));
+      box.append(panel);
+    }
+  }
 }

@@ -39,6 +39,7 @@ function authenticate(token) {
   refresh(s.r);
   if (!sessions.has(token)) fail('La sesión caducó.');
   s.p.seen = Date.now();
+  refresh(s.r);
   return s;
 }
 export function api(route, body) {
@@ -93,6 +94,7 @@ export function api(route, body) {
     }
   } else {
     if (!r.game) fail('Primero inicia un juego.');
+    if (r.game === 'faces' && a.type === 'deck' && r.host !== p.id) fail('Solo el anfitrión puede preparar personajes.');
     const draft = structuredClone(r.g);
     games[r.game].action(draft,p.id,a,publicPlayers(r));
     r.g = draft;
