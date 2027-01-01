@@ -288,12 +288,12 @@ export function create(stage) {
             arc: isUp ? 1.18 : 0.95,
           });
         } else if (becameFound) {
-          stage.tween(entry.group, { position: targetPos, scale: targetScale }, {
+          stage.tween(entry.group, { position: targetPos, quaternion: targetQuat, scale: targetScale }, {
             ms: 340,
             arc: 0.55,
           });
         } else if (entry.found !== card.found) {
-          stage.tween(entry.group, { position: targetPos, scale: targetScale }, { ms: 260 });
+          stage.tween(entry.group, { position: targetPos, quaternion: targetQuat, scale: targetScale }, { ms: 260 });
         }
         entry.open = isUp;
         entry.found = card.found;

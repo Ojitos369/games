@@ -44,4 +44,4 @@ async function drain() {
   view.layer.classList.remove('show'); busy = false;
 }
 /** Muestra una tirada en este dispositivo. index: asiento del jugador (color); tres: dado 3D. */
-export function showRoll(roll) { if (!(roll.value >= 1 && roll.value <= 6)) return; queue.push(roll); drain(); }
+export function showRoll(roll) { if (!(roll.value >= 1 && roll.value <= 6)) return; if (document.hidden) return; queue.push(roll); if (queue.length > 8) queue.shift(); drain(); } // oculta: al volver ya no serían actuales

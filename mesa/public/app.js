@@ -1,6 +1,6 @@
 import { h, icon, iconButton, segmented, avatar, toast, dialog, confirmAction, hideTip, settled } from './ui.js';
 import { art } from './art.js';
-import { wants3d, set3d } from './tres.js';
+import { wants3d, set3d, close3d } from './tres.js';
 
 const games = [
   { id: 'pigs', title: 'Cerditos', min: 1, max: 8 },
@@ -40,7 +40,7 @@ const showError = (reason) => toast(reason.message, true);
 const brand = () => h('span', { class: 'brand-mark', 'aria-hidden': 'true', html: '<i></i><i></i><i></i><i></i>' });
 
 function catalog() {
-  hideTip();
+  hideTip(); close3d();
   root.replaceChildren(
     h('header', { class: 'topbar' }, brand(), h('strong', { class: 'brand-name' }, 'Sobremesa'), h('span', { class: 'spacer' }),
       iconButton('enter', 'Entrar con un código', () => openAccess('join'), { label: 'Unirme' })),
@@ -154,7 +154,7 @@ const leaveButton = () => iconButton('leave', 'Salir', () => confirmAction('¿Sa
 
 function renderRoom() {
   const state = roomState; const host = state.host === state.id; const game = byId[state.game];
-  hideTip();
+  hideTip(); close3d();
   if (!game) { renderLobby(state, host); return; }
   root.replaceChildren(
     h('header', { class: 'topbar' }, brand(), h('h1', { class: 'bar-title' }, game.title), h('span', { class: 'spacer' }),

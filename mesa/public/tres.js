@@ -4,18 +4,23 @@ const KEY = 'sobremesa-3d';
 export const wants3d = () => localStorage.getItem(KEY) === '1';
 export const set3d = (value) => localStorage.setItem(KEY, value ? '1' : '0');
 let current = null;
+/** Cierra la escena abierta y libera la tarjeta gráfica. */
+export function close3d() { current?.close(); current = null; }
+/** Si el 3D falla en cualquier momento, el juego sigue en la vista plana. */
+function giveUp(reason) { console.error(reason); close3d(); set3d(false); toast('Este equipo no pudo mantener la vista 3D', true); setTimeout(() => dispatchEvent(new Event('sobremesa-3d'))); }
 /** Devuelve el lienzo persistente del juego y le entrega el modelo. view: archivo de ./tres/ que exporta create(stage). */
 export function board3d(el, view, model, label = 'Tablero') {
   if (current?.el !== el || current.view !== view) {
-    current?.close();
+    close3d();
     const box = h('div', { class: `stage3d stage-${view}`, role: 'group', 'aria-label': label });
     const mine = { el, view, box, model, live: null, closed: false, close() { mine.closed = true; mine.live?.dispose?.(); mine.stage?.dispose(); } };
     current = mine;
     Promise.all([import('./tres/escena.js'), import(`./tres/${view}.js`)]).then(([{ createStage }, module]) => {
       if (mine.closed) return;
-      mine.stage = createStage(box, () => mine.live?.update(mine.model)); mine.live = module.create(mine.stage); mine.stage.refresh();
-    }).catch((reason) => { console.error(reason); set3d(false); toast('Este equipo no pudo abrir la vista 3D', true); dispatchEvent(new Event('sobremesa-3d')); });
+      mine.stage = createStage(box, () => mine.live?.update(mine.model), giveUp); mine.live = module.create(mine.stage); mine.stage.refresh();
+    }).catch((reason) => { if (!mine.closed) giveUp(reason); });
   }
-  current.model = model; current.stage?.refresh();
-  return current.box;
+  const { box } = current; current.model = model;
+  try { current.stage?.refresh(); } catch (reason) { giveUp(reason); }
+  return box;
 }

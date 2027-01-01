@@ -38,7 +38,7 @@ export function loadModel(name) {
   return models.get(name);
 }
 
-export function createStage(box, onRefresh) {
+export function createStage(box, onRefresh, onLost) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.domElement.setAttribute('aria-hidden', 'true');
   const keys = h('div', { class: 'stage3d-keys' }); box.replaceChildren(renderer.domElement, keys);
@@ -66,7 +66,8 @@ export function createStage(box, onRefresh) {
   let down = null; const caster = new THREE.Raycaster();
   const hitAt = (event) => { const r = renderer.domElement.getBoundingClientRect(); caster.setFromCamera(new THREE.Vector2(((event.clientX - r.left) / r.width) * 2 - 1, 1 - ((event.clientY - r.top) / r.height) * 2), camera); const found = caster.intersectObjects(hits.map((hit) => hit.object), true)[0]; if (!found) return null; for (let node = found.object; node; node = node.parent) { const hit = hits.find((item) => item.object === node); if (hit) return hit; } return null; };
   const canvas = renderer.domElement;
-  canvas.addEventListener('pointerdown', (event) => { down = { x: event.clientX, y: event.clientY, turn, lean, moved: false }; });
+  canvas.addEventListener('webglcontextlost', (event) => { event.preventDefault(); if (!closed) onLost(new Error('Se perdió el contexto 3D')); });
+  canvas.addEventListener('pointerdown', (event) => { if (event.button || !event.isPrimary) return; down = { x: event.clientX, y: event.clientY, turn, lean, moved: false }; });
   canvas.addEventListener('pointermove', (event) => { if (!down) { canvas.style.cursor = event.pointerType === 'mouse' && hitAt(event) ? 'pointer' : 'grab'; return; } const dx = event.clientX - down.x; const dy = event.clientY - down.y; if (!down.moved && Math.hypot(dx, dy) < 8) return; if (!down.moved) { down.moved = true; canvas.setPointerCapture(event.pointerId); } turn = THREE.MathUtils.clamp(down.turn - dx * 0.006, -1.2, 1.2); lean = THREE.MathUtils.clamp(down.lean + dy * 0.2, -30, 36); invalidate(); });
   canvas.addEventListener('pointerup', (event) => { const tap = down && !down.moved; down = null; if (tap) hitAt(event)?.run(); });
   canvas.addEventListener('pointercancel', () => { down = null; }); canvas.addEventListener('dblclick', () => { turn = 0; lean = 0; invalidate(); });

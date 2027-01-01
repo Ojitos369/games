@@ -156,7 +156,7 @@ function cardFaceTexture(card) {
 
 function cardBackTexture(countText = '') {
   const key = `uno-b|${countText}`;
-  return canvasTexture(key, 256, 368, (ctx, w, h) => {
+  return canvasTexture(countText ? null : key, 256, 368, (ctx, w, h) => { // los números cambian con cada robo: no se guardan
     ctx.fillStyle = PALETTE.back.bg;
     ctx.fillRect(0, 0, w, h);
 
@@ -378,6 +378,7 @@ export function create(stage) {
       if (stackSideMat.map) stackSideMat.map.repeat.set(1, Math.max(1, Math.min(8, Math.round(model.deckCount / 9))));
       const nextText = String(model.deckCount);
       if (nextText !== lastDeckText) {
+        if (deckTopMat.map !== backBlankMat.map) deckTopMat.map.dispose();
         deckTopMat.map = cardBackTexture(nextText);
         deckTopMat.needsUpdate = true;
         lastDeckText = nextText;
@@ -500,18 +501,23 @@ export function create(stage) {
         mesh.position.copy(origin);
         mesh.quaternion.copy(startQuat);
         mesh.scale.setScalar(0.84);
+        mesh.userData.rest = endQuat; mesh.userData.goal = discardPos.y;
         stage.tween(mesh, { position: discardPos, quaternion: endQuat, scale: 1 }, {
           ms: 460,
           arc: 1.45,
           done() {
-            if (prevTopId && prevTopId !== topId && cards.has(prevTopId)) {
+            if (prevTopId && prevTopId !== prev.discardTop?.id && cards.has(prevTopId)) { // tras deshacer puede volver a ser la visible
               stage.free(cards.get(prevTopId));
               cards.delete(prevTopId);
             }
           },
         });
       } else if (topId && cards.has(topId)) {
-        stage.tween(cards.get(topId), { position: discardPos }, { ms: 240 });
+        const mesh = cards.get(topId); // un tween nuevo sustituye al vuelo: solo si cambia la altura, y completo
+        if (Math.abs((mesh.userData.goal ?? mesh.position.y) - discardPos.y) > 1e-4) {
+          mesh.userData.goal = discardPos.y;
+          stage.tween(mesh, { position: discardPos, quaternion: mesh.userData.rest ?? mesh.quaternion.clone(), scale: 1 }, { ms: 240 });
+        }
       }
     }
 
@@ -547,6 +553,7 @@ export function create(stage) {
     cardEdgeMat.dispose();
     stackSideMat.dispose();
     backBlankMat.dispose();
+    if (deckTopMat.map !== backBlankMat.map) deckTopMat.map.dispose();
     deckTopMat.dispose();
     for (const mat of faceMats.values()) mat.dispose();
     faceMats.clear();
