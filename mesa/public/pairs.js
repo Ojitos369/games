@@ -34,7 +34,7 @@ const tools = new WeakMap();
 export function render(el, g, ctx) {
   const tool = tools.get(el) || 'flip'; const free = g.free && !ctx.watch; const mine = g.turn === ctx.id && !ctx.watch; const blocked = g.mismatch.length > 0;
   const step = (player, delta) => h('button', { type: 'button', class: 'step', html: icon(delta > 0 ? 'plus' : 'minus'), tip: `${delta > 0 ? 'Sumar' : 'Restar'} un punto`, 'aria-label': `${delta > 0 ? 'Sumar' : 'Restar'} un punto a ${player.name}`, 'data-k': `${player.id}${delta}`, onclick: () => ctx.send({ type: 'score', playerId: player.id, delta }) });
-  const setup = !ctx.watch && (g.free || g.finished || !g.cards.some((card) => card.open || card.found));
+  const setup = !ctx.watch && (g.free || g.finished || !g.started);
   const pick = (index) => ctx.send({ type: free ? tool : 'flip', index });
   const cards = g.cards.map((card) => ({ ...card,
     label: `Carta ${card.index + 1}${card.value ? `: ${NAMES[card.value] || card.value}` : ''}`,
