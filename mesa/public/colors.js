@@ -1,5 +1,6 @@
 import { h, icon, iconButton, mount, playersBar, showHistory, status, toolbar } from './ui.js';
 import { organizer } from './mano.js';
+import { board3d } from './tres.js';
 const COLORS = ['rojo', 'amarillo', 'verde', 'azul'];
 const skip = '<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="4.5" aria-hidden="true"><circle cx="20" cy="20" r="16"/><path d="M9 31 31 9"/></svg>';
 const face = (card) => {
@@ -23,9 +24,10 @@ export function render(el, g, ctx) {
       return h('button', { ...props, type: 'button', class: `${props.class}${ok ? '' : ' dim'}`, 'data-k': card.id, 'data-m': card.id, 'data-from': '[data-k=deck]', 'aria-pressed': edit ? String(edit.pressed) : undefined, 'aria-disabled': ok ? undefined : 'true', onclick: edit ? edit.onclick : () => ok && ctx.send({ type: 'play', cardId: card.id }) }, h('b', {}, corner(card))); } });
   mount(el,
     playersBar(ctx.players, { me: ctx.id, turn: over ? null : turn, winner: over ? g.winner : null, meta: (player) => String(g.hands[player.id] ?? 0) }),
-    h('div', { class: 'cards-table' },
-      h('button', { type: 'button', class: 'card back', 'data-k': 'deck', tip: 'Robar una carta', 'aria-disabled': ready ? undefined : 'true', onclick: () => ready && ctx.send({ type: 'draw' }) }, h('b', {}, String(g.deckCount))),
-      h('div', { class: 'discard', 'data-c': g.color }, h('div', { ...cardProps(g.discardTop), 'data-m': g.discardTop.id, role: 'img' }, h('b', {}, corner(g.discardTop))))),
+    ctx.tres ? board3d(el, 'colors', { deckCount: g.deckCount, discardCount: g.discardCount, discardTop: g.discardTop, color: g.color, ready, hands: g.hands, me: ctx.id, players: ctx.players, deal: ctx.deal, draw: () => ready && ctx.send({ type: 'draw' }) }, 'Tablero')
+      : h('div', { class: 'cards-table' },
+        h('button', { type: 'button', class: 'card back', 'data-k': 'deck', tip: 'Robar una carta', 'aria-disabled': ready ? undefined : 'true', onclick: () => ready && ctx.send({ type: 'draw' }) }, h('b', {}, String(g.deckCount))),
+        h('div', { class: 'discard', 'data-c': g.color }, h('div', { ...cardProps(g.discardTop), 'data-m': g.discardTop.id, role: 'img' }, h('b', {}, corner(g.discardTop))))),
     pending && myTurn ? h('div', { class: 'swatches' }, pending.kind === 'color'
       ? COLORS.map((color) => h('button', { type: 'button', class: 'swatch', 'data-c': color, tip: `Cambiar a ${color}`, 'aria-label': color, onclick: () => ctx.send({ type: 'effect', color }) }))
       : h('button', { type: 'button', class: 'btn primary', 'data-k': 'effect', html: pending.kind === 'roba2' ? '+2' : skip, onclick: () => ctx.send({ type: 'effect' }) }, h('span', {}, pending.kind === 'roba2' ? 'Dar dos cartas' : 'Saltar turno'))) : '',
