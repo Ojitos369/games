@@ -1,4 +1,4 @@
-import { ORDER, SIZES, findLine } from '../public/marcas.js';
+import { ORDER, SIZES, findLine, isMark, markName } from '../public/marcas.js';
 function validatePlayers(players) {
   if (!Array.isArray(players) || players.length < 1 || players.length > ORDER.length) throw Error('La sala necesita entre 1 y 8 jugadores.');
   if (players.some((p) => !p || typeof p.id !== 'string' || !p.id || typeof p.name !== 'string')) throw Error('Los jugadores no son válidos.');
@@ -12,18 +12,33 @@ function setup(s, size, need) {
   const active = s.players.find((p) => !s.out.includes(p.id));
   if (active && s.out.includes(s.turn)) s.turn = active.id;
 }
+/** Marca de cada persona: la de antes si sigue siendo válida y libre; a las demás, la primera libre de ORDER. */
+function marks(players, before = {}) {
+  const symbols = {}; const taken = new Set();
+  for (const p of players) { const kept = Object.hasOwn(before, p.id) ? before[p.id] : null; if (isMark(kept) && !taken.has(kept)) { symbols[p.id] = kept; taken.add(kept); } }
+  for (const p of players) if (!symbols[p.id]) { const first = ORDER.find((mark) => !taken.has(mark)); symbols[p.id] = first; taken.add(first); }
+  return symbols;
+}
 export function init(players, free = true, previous) {
   validatePlayers(players); const least = players.length > 2 ? Math.min(SIZES[1], players.length + 2) : SIZES[0]; // con más gente, más espacio
-  const s = { game: 'trio', free: Boolean(free), players: players.map((p) => ({ id: p.id, name: p.name })), turn: players[0].id, out: [], symbols: Object.fromEntries(players.map((p, i) => [p.id, ORDER[i]])), message: free ? 'Modo libre: elige una marca y toca cualquier casilla.' : 'Elige una casilla.' };
+  const s = { game: 'trio', free: Boolean(free), players: players.map((p) => ({ id: p.id, name: p.name })), turn: players[0].id, out: [], symbols: marks(players, previous?.symbols), message: free ? 'Modo libre: elige una marca y toca cualquier casilla.' : 'Elige una casilla.' };
   setup(s, Math.max(previous?.size ?? 0, least), previous?.need ?? 3); return s;
+}
+/** Cambia la marca de quien juega. En guiado, sus marcas del tablero, la línea y el ganador pasan a la nueva. */
+function mark(s, id, value) {
+  if (!isMark(value)) throw Error('Elige una marca válida.'); if (!s.free && Object.entries(s.symbols).some(([who, mine]) => who !== id && mine === value)) throw Error('Esa marca ya la usa otra persona.');
+  const old = s.symbols[id]; if (old === value) return s; s.symbols[id] = value;
+  if (!s.free) { s.board = s.board.map((mine) => (mine === old ? value : mine)); s.line = findLine(s.board, s.size, s.need) || []; if (s.winner === old) s.winner = value; }
+  s.message = `${s.players.find((p) => p.id === id).name} usa ${markName(value)}.`; return s;
 }
 export function action(s, id, a, players) {
   validatePlayers(players || s.players); if (!s.players.some((p) => p.id === id)) throw Error('Jugador no válido.'); if (!a || typeof a.type !== 'string') throw Error('Acción no válida.');
   if (a.type === 'setup') { if (!s.free && !s.finished && s.board.some(Boolean)) throw Error('Termina la partida para cambiar el tablero.'); setup(s, a.size, a.need); s.message = `Tablero de ${a.size} por ${a.size}.`; return s; }
+  if (a.type === 'mark') return mark(s, id, a.value);
   const valid = Number.isInteger(a.index) && a.index >= 0 && a.index < s.board.length;
   if (s.free) {
     if (!['place', 'clear'].includes(a.type) || !valid) throw Error('Casilla no válida.'); const value = a.type === 'clear' ? null : (a.value ?? a.symbol);
-    if (value !== null && !ORDER.includes(value)) throw Error('Elige una marca o borrar.');
+    if (value !== null && !isMark(value)) throw Error('Elige una marca o borrar.');
     s.board[a.index] = value; s.line = findLine(s.board, s.size, s.need) || []; s.message = value ? 'Marca colocada.' : 'Casilla borrada.'; return s;
   }
   if (a.type !== 'place' || !valid) throw Error('Casilla no válida.'); if (s.finished) throw Error('La partida ya terminó.'); if (s.turn !== id) throw Error('No es tu turno.'); if (s.board[a.index]) throw Error('Esa casilla ya está ocupada.');

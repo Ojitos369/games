@@ -65,10 +65,38 @@ test('memorama guiado: retirarse no gana, no traba la mesa siguiente ni deja bar
   const t = pairs.init(people(2), false); const other = t.cards.find((c) => c.value !== t.cards[0].value).index; pairs.action(t, 'u0', { type: 'flip', index: 0 }); pairs.action(t, 'u0', { type: 'flip', index: other }); pairs.action(t, 'u0', { type: 'continue' });
   assert.throws(() => pairs.action(t, 'u1', { type: 'setup', pairs: 4, theme: 'figuras', layout: 'cuadro' }), /Termina/); pairs.retire(t, 'u0'); pairs.action(t, 'u1', { type: 'setup', pairs: 4, theme: 'figuras', layout: 'cuadro' }); assert.equal(t.turn, 'u1');
 });
+<<<<<<< HEAD
 test('no te enojes: más largo, más fichas; al acortar salen las menos avanzadas y se puede deshacer', () => {
   const s = race.init(people(2)); const sizes = () => [...new Set(s.pieces.map((list) => list.length))];
   for (const [side, count] of [[3, 4], [4, 4], [5, 5], [6, 6], [7, 7]]) { race.action(s, 'u0', { type: 'size', side }); assert.deepEqual(sizes(), [count]); assert.ok(race.view(s, 'u0').players.length === 4); }
   race.action(s, 'u0', { type: 'move', player: 0, piece: 6, to: 10 }); race.action(s, 'u0', { type: 'pick', player: 0, piece: 6 }); assert.throws(() => race.action(s, 'u0', { type: 'move', player: 0, piece: 7, to: 1 }));
   race.action(s, 'u1', { type: 'size', side: 4 }); assert.deepEqual(sizes(), [4]); assert.equal(s.pieces[0].filter((pos) => pos >= 0).length, 1); for (const pick of Object.values(race.view(s, 'u0').picks)) assert.ok(s.pieces[pick.player][pick.piece] !== undefined);
   race.action(s, 'u0', { type: 'undo' }); assert.deepEqual(sizes(), [7]); assert.equal(s.pieces[0][6], 10); assert.deepEqual(race.init(people(2), true, s).pieces[0], Array(7).fill(-1));
+=======
+test('gato: marca con emoji o modelo; guiado rechaza repetidas, también de quien se retiró', () => {
+  const list = people(3); const s = trio.init(list, false);
+  trio.action(s, 'u0', { type: 'mark', value: emojiId('🦊') }); trio.action(s, 'u1', { type: 'mark', value: 'gato' }); assert.deepEqual([s.symbols.u0, s.symbols.u1], [emojiId('🦊'), 'gato']);
+  assert.throws(() => trio.action(s, 'u2', { type: 'mark', value: emojiId('🦊') }), /ya la usa/); trio.retire(s, 'u1'); assert.throws(() => trio.action(s, 'u2', { type: 'mark', value: 'gato' }), /ya la usa/);
+});
+test('gato guiado: cambiar la marca a media partida conserva línea y ganador', () => {
+  const list = people(2); const s = trio.init(list, false); trio.action(s, 'u0', { type: 'setup', size: 3, need: 3 });
+  for (const [id, index] of [['u0', 0], ['u1', 3], ['u0', 1], ['u1', 4], ['u0', 2]]) trio.action(s, id, { type: 'place', index });
+  assert.equal(s.winner, 'X'); trio.action(s, 'u0', { type: 'mark', value: 'V' }); assert.equal(s.symbols.u0, 'V'); assert.equal(s.winner, 'V'); assert.deepEqual(s.line, [0, 1, 2]); assert.deepEqual(s.board.slice(0, 3), ['V', 'V', 'V']);
+});
+test('gato libre: la marca no toca el tablero, acepta repetidas y coloca modelos o emojis', () => {
+  const list = people(2); const s = trio.init(list, true); trio.action(s, 'u0', { type: 'place', index: 0, value: 'X' });
+  trio.action(s, 'u1', { type: 'mark', value: 'gato' }); trio.action(s, 'u0', { type: 'mark', value: 'gato' }); assert.deepEqual([s.symbols.u0, s.symbols.u1], ['gato', 'gato']); assert.equal(s.board[0], 'X');
+  trio.action(s, 'u1', { type: 'place', index: 4, value: emojiId('🦊') }); assert.equal(s.board[4], emojiId('🦊'));
+});
+test('gato: reinicio conserva la marca sin duplicados aunque cambien las personas', () => {
+  const s = trio.init(people(3), false); trio.action(s, 'u0', { type: 'mark', value: 'perro' });
+  const t = trio.init([{ id: 'u0', name: 'U0' }, { id: 'x', name: 'X' }], false, s); assert.equal(t.symbols.u0, 'perro'); assert.notEqual(t.symbols.x, 'perro');
+  const u = trio.init([{ id: 'x', name: 'X' }, { id: 'u0', name: 'U0' }], false, { symbols: { u0: 'X', x: 'X' } }); assert.notEqual(u.symbols.x, u.symbols.u0);
+  for (let n = 1; n <= 8; n++) assert.equal(new Set(Object.values(trio.init(people(n), false, s).symbols)).size, n);
+});
+test('gato: valores inválidos de marca se rechazan', () => {
+  const s = trio.init(people(1), false);
+  for (const bad of ['toString', '__proto__', '', null, {}, 'hola', 'emoji:', 'emoji:🐶🐱']) assert.throws(() => trio.action(s, 'u0', { type: 'mark', value: bad }), undefined, String(bad));
+  const f = trio.init(people(1), true); for (const bad of ['toString', '', null, {}, 'hola']) assert.throws(() => trio.action(f, 'u0', { type: 'place', index: 0, value: bad }), undefined, String(bad));
+>>>>>>> cambio/gato
 });
