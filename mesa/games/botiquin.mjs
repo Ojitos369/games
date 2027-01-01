@@ -31,7 +31,7 @@ const newPet = (c, owner, n) => ({ id: `pet-${owner}-${n}`, name: c.name, ailmen
 export function init(players, free = true, previous) {
   if (!Array.isArray(players) || players.length < 1 || players.length > 8) throw Error('Botiquín admite de 1 a 8 jugadores.');
   const people = players.map((p) => ({ id: p.id, name: clean(p.name, 40) || 'Jugador' }));
-  const s = { game: 'botiquin', free: Boolean(free), phase: 'playing', players: people, deck: previous?.deck ? copy(previous.deck) : makeDeck(), discard: [], hands: {}, pets: {}, nextPet: {}, winner: null, message: 'Adopta mascotas, cuídalas y comparte remedios.', log: [] };
+  const s = { game: 'botiquin', free: Boolean(free), phase: 'playing', players: people, deck: makeDeck(), discard: [], hands: {}, pets: {}, nextPet: {}, winner: null, message: 'Adopta mascotas, cuídalas y comparte remedios.', log: [] };
   for (const p of people) { s.hands[p.id] = []; s.pets[p.id] = []; s.nextPet[p.id] = 1; }
   people.forEach((p) => { for (let i = 0; i < 5; i++) drawOne(s, p.id); });
   return s;
@@ -61,6 +61,5 @@ const checkWinner = (s, id) => { if (s.pets[id]?.length >= 3 && s.pets[id].every
 const cardView = (c) => ({ id: c.id, type: c.type, name: c.name });
 const petView = (p) => ({ id: p.id, name: p.name, ailment: p.ailment, protected: p.protected });
 export function view(s, id) {
-  mustPlayer(s.players, id);
   return { game: s.game, free: s.free, phase: s.phase, winner: s.winner, message: s.message, deckCount: s.deck.length, discard: s.discard.slice(-8).map(cardView), hand: (s.hands[id] || []).map(cardView), handCount: Object.fromEntries(Object.entries(s.hands).map(([who, hand]) => [who, hand.length])), pets: Object.fromEntries(Object.entries(s.pets).map(([who, pets]) => [who, pets.map(petView)])), players: s.players.map((p) => ({ ...p })), log: [...s.log] };
 }
