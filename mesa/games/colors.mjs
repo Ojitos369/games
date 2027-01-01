@@ -55,7 +55,7 @@ export function action(s, id, a, players) {
   if (!hand) throw new Error('Tu mano no está disponible.');
   if (a.type === 'undo') {
     if (!s.free || !s.undo.length) throw new Error('No hay ningún movimiento para deshacer.');
-    const previous = s.undo.pop(); Object.assign(s, clone(previous)); s.message = `${player.name} deshizo el último movimiento.`; s.history.push(s.message); return s;
+    const previous = s.undo.pop(); Object.assign(s, clone(previous)); if (s.out?.includes(players[s.turn].id)) advance(s, players); s.message = `${player.name} deshizo el último movimiento.`; s.history.push(s.message); return s;
   }
   remember(s);
   if (a.type === 'pass') { s.turn = players.indexOf(player); s.pending = null; s.message = `${player.name} pasó.`; s.history.push(s.message); advance(s, players); return s; }

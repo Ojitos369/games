@@ -73,7 +73,7 @@ export function action(state, id, a, players) {
     if (!Number.isInteger(count) || count < 1 || count > 60) throw Error('Elige entre 1 y 60 fichas.');
     state.initialPieces = count;
     state.players.forEach((player) => { player.hand = state.initialPieces; player.placed = 0; player.eaten = 0; });
-    state.phase = 'playing'; state.message = `Comienza ${state.players[0].name}: tiene una tirada.`; return state;
+    state.current = state.players[0].id; state.phase = 'playing'; state.message = `Comienza ${state.players[0].name}: tiene una tirada.`; return state;
   }
   const turn = requireTurn(state, id);
   if (a.type === 'roll') {

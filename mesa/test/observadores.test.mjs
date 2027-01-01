@@ -96,3 +96,22 @@ test('se puede sacar a alguien mientras se prepara el juego sin perder la partid
     if (game === 'pigs') for (const p of [r.ANA, r.BETO]) await p.act('character', { character: 'gato' });
     s = await r.ANA.act('begin'); assert.equal(s.g.phase, 'playing'); assert.equal(s.g.players.length, 2); }
 });
+test('cerditos guiado: sacar a quien abría la ronda no atasca el turno y entra quien esperaba', async () => {
+  const r = await room(...Array.from({ length: 16 }, (_, i) => `K${i}`)); await r.K0.act('start', { game: 'pigs', free: false }); await r.K0.act('restart');
+  let s = await r.K0.act('kick', { playerId: r.K8.id }); assert.equal(s.players.length, 8); assert.equal(s.players.at(-1).name, 'K0');
+  for (const p of s.players) await r[p.name].act('character', { character: 'gato' });
+  s = await r.K9.act('begin'); assert.equal(s.g.current, r.K9.id); await r.K9.act('roll');
+});
+test('uno libre: deshacer no devuelve el turno a quien se retiró', async () => {
+  const r = await room('ANA', 'BETO', 'CARLA'); await r.ANA.act('start', { game: 'colors', free: true }); await r.ANA.act('pass'); await r.ANA.act('draw'); await r.BETO.act('watch'); const s = await r.ANA.act('undo'); assert.equal(s.g.turn, 2);
+});
+test('una ausencia larga retira a la persona y la partida sigue', async () => {
+  const slow = spawn(process.execPath, ['server.mjs'], { cwd: new URL('..', import.meta.url), env: { ...process.env, PORT: 3742, IDLE_MS: 700 }, windowsHide: true }); await once(slow.stdout, 'data');
+  try {
+    const call = async (path, body) => (await fetch(`http://localhost:3742/api/${path}`, { method: 'POST', body: JSON.stringify(body) })).json();
+    const [a, b] = [await call('join', { room: 'X', name: 'ANA' }), await call('join', { room: 'X', name: 'BETO' })]; await call('join', { room: 'X', name: 'CARLA' });
+    await call('action', { token: a.token, a: { type: 'start', game: 'colors', free: false } }); let s;
+    for (let i = 0; i < 5; i += 1) { await new Promise((done) => { setTimeout(done, 250); }); s = await call('state', { token: a.token }); await call('state', { token: b.token }); }
+    assert.equal(s.game, 'colors'); assert.equal(s.out.length, 1); assert.equal(s.players.length, 3);
+  } finally { slow.kill(); }
+});

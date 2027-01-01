@@ -59,8 +59,7 @@ function openAccess(mode) {
   const error = h('p', { class: 'form-error', role: 'alert' });
   const submit = h('button', { type: 'submit', class: 'btn primary', html: icon(mode === 'create' ? 'plus' : 'enter') }, h('span', {}, mode === 'create' ? 'Crear sala' : 'Entrar'));
   let take = false; const say = submit.querySelector('span'); const text = say.textContent; // el nombre sigue abierto en otra ventana: se confirma que es la misma persona
-  name.addEventListener('input', () => { take = false; say.textContent = text; });
-  const form = h('form', { class: 'access' }, room, name, submit, error);
+  const form = h('form', { class: 'access', oninput: () => { take = false; say.textContent = text; } }, room, name, submit, error);
   const title = mode === 'create' ? byId[selected].title : mode === 'invite' ? `Sala ${invited}` : 'Unirme';
   const box = dialog(title, form);
   (room || name).focus();
@@ -89,7 +88,7 @@ function snapshot(state) {
   if (!state || state.error) throw new Error(state?.error || 'Estado inválido.');
   if (!token || state.rev < lastRev) return;
   announceRoll(state);
-  if (roomState?.game && roomState.game === state.game && roomState.deal === state.deal && roomState.free === state.free && root.querySelector('#game-mount')) {
+  if (roomState?.game && roomState.game === state.game && roomState.deal === state.deal && roomState.free === state.free && roomState.host === state.host && root.querySelector('#game-mount')) {
     if (state.rev > lastRev) { roomState = state; lastRev = state.rev; settled('game', loadGame); }
     return;
   }

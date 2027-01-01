@@ -12,7 +12,7 @@ const MAX_BODY = 5 * 1024 * 1024;
 const MAX_PLAYERS = 8; // en una partida; el resto de la sala mira
 const MAX_PEOPLE = 16;
 const SEATS = { trio: 2, pairs: 2 };
-const IDLE_MS = 15 * 60 * 1000;
+const IDLE_MS = Number(process.env.IDLE_MS) || 15 * 60 * 1000;
 const MAX_ROOMS = 1000;
 const MAX_SOCKETS = 2000;
 const MAX_STATE = 5 * 1024 * 1024;
@@ -129,17 +129,33 @@ function removePlayer(room, player) {
   if (room.state?.host) room.state.host = room.host;
   room.rev++;
 }
-function cleanRoom(room) {
+/** Retira a alguien de la partida en curso para poder quitarlo de la sala sin cerrarla. */
+async function withdraw(room, target) {
+  if (!room.game || !plays(room, target.id)) return;
+  const mod = await gameModule(room.game, room.free);
+  const state = structuredClone(room.state);
+  if (['setup', 'config'].includes(state.phase)) { // aún se prepara: su lugar pasa a quien esperaba
+    if (state.players) state.players = state.players.filter((p) => p.id !== target.id);
+    room.roster = room.roster.filter((p) => p.id !== target.id);
+    const next = room.players.find((p) => p !== target && !plays(room, p.id));
+    if (next && mod.join?.(state, { id: next.id, name: next.name })) { room.roster.push({ id: next.id, name: next.name }); next.played = room.deal; }
+    setState(room, state);
+  } else {
+    mod.retire?.(state, target.id, playersOf(room));
+    setState(room, state); room.out.push(target.id);
+  }
+}
+async function cleanRoom(room) {
   if (rooms.get(room.name) !== room) return;
   const now = Date.now();
   for (const player of [...room.players]) {
-    if (!player.sockets.size && now - player.seen > IDLE_MS) removePlayer(room, player);
+    if (!player.sockets.size && now - player.seen > IDLE_MS) { await withdraw(room, player); removePlayer(room, player); }
   }
   if (!room.players.length && rooms.get(room.name) === room) rooms.delete(room.name);
 }
 async function cleanAndNotify(room) {
   const rev = room.rev;
-  cleanRoom(room);
+  await cleanRoom(room);
   if (room.rev !== rev && rooms.get(room.name) === room) await broadcast(room);
 }
 function playersOf(room) {
@@ -246,14 +262,7 @@ async function perform(input) {
     if (room.host !== player.id) fail('Solo la persona anfitriona puede sacar a alguien');
     const target = room.players.find((p) => p.id === a.playerId && p !== player);
     if (!target) fail('Esa persona ya no está en la sala');
-    if (room.game && plays(room, target.id)) { // la partida sigue sin esa persona
-      const state = structuredClone(room.state);
-      if (['setup', 'config'].includes(state.phase)) { // aún se prepara: deja libre su lugar
-        if (state.players) state.players = state.players.filter((p) => p.id !== target.id);
-        room.roster = room.roster.filter((p) => p.id !== target.id);
-      } else (await gameModule(room.game, room.free)).retire?.(state, target.id, playersOf(room));
-      setState(room, state); if (room.roster.some((p) => p.id === target.id)) room.out.push(target.id);
-    }
+    await withdraw(room, target);
     for (const ws of target.sockets) send(ws, { kicked: true });
     removePlayer(room, target);
     await broadcast(room);
@@ -415,7 +424,7 @@ const maintenance = setInterval(() => {
   void transact(async () => {
     for (const room of rooms.values()) {
       const rev = room.rev;
-      cleanRoom(room);
+      await cleanRoom(room);
       if (room.rev !== rev && rooms.get(room.name) === room) await broadcast(room);
     }
   }).catch(() => {});
