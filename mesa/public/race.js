@@ -6,13 +6,17 @@ const local = new WeakMap();
 const SPREAD = { 1: [[0, 0]], 2: [[-21, 0], [21, 0]], 3: [[-20, -18], [20, -18], [0, 20]], 4: [[-20, -20], [20, -20], [-20, 20], [20, 20]] };
 
 export function render(el, g, ctx) {
-  const st = local.get(el) || {}; local.set(el, st); if (ctx.watch) st.sel = null;
+  const st = local.get(el) || {}; local.set(el, st); if (st.deal !== ctx.deal) { st.deal = ctx.deal; st.sel = g.picks[ctx.id] || null; } if (ctx.watch) st.sel = null;
   if (st.arms && st.arms !== g.arms) { st.sel = null; close3d(); } st.arms = g.arms; // otro tablero: la escena 3D se vuelve a armar
   const people = g.players.filter((player) => !player.vacant).length; const least = Math.max(4, people);
   const own = g.players.findIndex((player) => player.id === ctx.id); const map = layout(g.arms, g.players[own]?.arm);
   const sel = st.sel; const at = sel ? g.pieces[sel.player]?.[sel.piece] : null;
-  const choose = (next) => { if (ctx.watch) return; st.sel = next; render(el, g, ctx); };
+  const choose = (next) => { if (ctx.watch) return; st.sel = next; render(el, g, ctx); ctx.send({ type: 'pick', player: next ? next.player : null, piece: next?.piece }); };
   const same = (a, b) => a && b && a.player === b.player && a.piece === b.piece;
+  // Fichas elegidas por toda la sala y a dónde llegaría cada una: salir de casa o avanzar lo que marca el dado.
+  const aims = [...(sel ? [[ctx.id, sel]] : []), ...Object.entries(g.picks).filter(([id]) => id !== ctx.id)].map(([by, { player, piece }]) => { const pos = g.pieces[player][piece];
+    return { by, player, piece, pos: pos < 0 ? 0 : g.die && pos < g.max ? Math.min(g.max, pos + g.die) : null }; });
+  const picked = (piece) => aims.some((aim) => same(aim, piece));
   const all = g.pieces.flatMap((list, player) => list.map((pos, piece) => ({ player, piece, pos }))).sort((a, b) => (b.player === own) - (a.player === own));
   const first = (player) => g.players[player].arm * (g.ring / g.arms) + 5; // su salida dentro del circuito
   const cellOf = ({ player, pos }) => (pos >= 0 && pos < g.ring ? (first(player) + pos) % g.ring : null);
@@ -23,26 +27,27 @@ export function render(el, g, ctx) {
     if (sel && !pool.some((piece) => same(piece, sel))) return to === null ? undefined : move(sel, to);
     const next = pool.findIndex((piece) => same(piece, sel)) + 1; if (pool.length) choose(next < pool.length ? pool[next] : null);
   };
-  const pawn = ([x, y], piece, size = 1) => s('g', { 'data-m': `${piece.player}-${piece.piece}` }, s('g', { class: `pawn${same(piece, sel) ? ' selected' : ''}`, style: `--p:var(--p${piece.player % 12})`, transform: `translate(${x} ${y}) scale(${size})` }, s('circle', { r: 36 }), s('circle', { r: 15, class: 'pawn-top' })));
+  const pawn = ([x, y], piece, size = 1) => s('g', { 'data-m': `${piece.player}-${piece.piece}` }, s('g', { class: `pawn${same(piece, sel) ? ' selected' : picked(piece) ? ' picked' : ''}`, style: `--p:var(--p${piece.player % 12})`, transform: `translate(${x} ${y}) scale(${size})` }, s('circle', { r: 36 }), s('circle', { r: 15, class: 'pawn-top' })));
   const text = ([x, y], value, name) => s('text', { x, y, class: name }, String(value));
-  const stack = ([x, y], list) => { const shown = list.length > 4 ? list.slice(0, 3) : list; const places = SPREAD[list.length > 4 ? 4 : list.length] || [];
+  const stack = ([x, y], list) => { const shown = list.length > 4 ? [...list].sort((a, b) => picked(b) - picked(a)).slice(0, 3) : list; const places = SPREAD[list.length > 4 ? 4 : list.length] || [];
     return [...shown.map((piece, index) => pawn([x + places[index][0], y + places[index][1]], piece, [1, 1, 0.62, 0.56, 0.54][Math.min(4, list.length)])), list.length > 4 ? text([x + 21, y + 22], `+${list.length - 3}`, 'race-more') : null]; };
   const names = (list) => (list.length ? `: ${list.map((piece) => `${g.players[piece.player].name} ${piece.piece + 1}`).join(', ')}` : '');
   const button = (key, name, label, run, ...children) => { const node = s('g', { class: name, role: 'button', tabindex: 0, 'data-k': key, 'aria-label': label }, ...children); press(node, run); return node; };
 
-  const goal = sel ? (at < 0 ? 0 : g.die ? Math.min(g.max, at + g.die) : null) : null; const goalCell = goal === null ? null : cellOf({ player: sel.player, pos: goal });
+  const goal = sel ? (at < 0 ? 0 : g.die ? Math.min(g.max, at + g.die) : null) : null;
   const starts = new Map(g.players.map((player, index) => [first(index), index]));
   // Zonas que se tocan, con su texto y su efecto: las mismas para el tablero plano y el 3D.
   const zones = {
     open: g.players.map((player, index) => (sel?.player === index && at !== -1 ? { key: `h${index}`, label: `Casa de ${player.name}`, run: () => move(sel, -1) } : null)),
     homes: all.filter((piece) => piece.pos === -1).map((piece) => ({ key: `h${piece.player}-${piece.piece}`, piece, label: `Ficha ${piece.piece + 1} de ${g.players[piece.player].name}, en casa`, run: () => (zones.open[piece.player] ? move(sel, -1) : choose(same(piece, sel) ? null : piece)) })),
     ring: map.ring.map((place, cell) => { const list = all.filter((piece) => cellOf(piece) === cell); const start = starts.get(cell);
-      return { key: `p${cell}`, at: place, list, start, target: goalCell === cell, label: `${start !== undefined ? `Salida de ${g.players[start].name}` : `Casilla ${cell + 1}`}${names(list)}`, run: () => tap(list, sel ? (cell - first(sel.player) + g.ring) % g.ring : null) }; }),
+      return { key: `p${cell}`, at: place, list, start, aims: aims.filter((aim) => aim.pos !== null && cellOf(aim) === cell), label: `${start !== undefined ? `Salida de ${g.players[start].name}` : `Casilla ${cell + 1}`}${names(list)}`, run: () => tap(list, sel ? (cell - first(sel.player) + g.ring) % g.ring : null) }; }),
     lanes: g.players.flatMap((player, index) => map.lanes[player.arm].map((place, step) => { const pos = g.ring + step; const list = all.filter((piece) => piece.player === index && piece.pos === pos);
-      return { key: `l${index}-${step}`, at: place, list, owner: index, target: sel?.player === index && goal === pos, label: `Camino final ${step + 1} de ${player.name}${names(list)}`, run: () => tap(list, sel?.player === index ? pos : null) }; })),
+      return { key: `l${index}-${step}`, at: place, list, owner: index, aims: aims.filter((aim) => aim.player === index && aim.pos === pos), label: `Camino final ${step + 1} de ${player.name}${names(list)}`, run: () => tap(list, sel?.player === index ? pos : null) }; })),
   };
   const arrived = all.filter((piece) => piece.pos === g.max);
-  zones.goal = { key: 'goal', list: arrived, target: goal === g.max, label: `Meta${names(arrived)}`, run: () => tap(arrived, g.max) };
+  zones.goal = { key: 'goal', list: arrived, target: aims.some((aim) => aim.pos === g.max), label: `Meta${names(arrived)}`, run: () => tap(arrived, g.max) };
+  const ghosts = ([x, y], list) => list.map((aim) => s('circle', { cx: x, cy: y, r: 34, class: 'race-ghost', style: `--p:var(--p${aim.player % 12})` }));
   const flat = () => {
     const board = s('svg', { viewBox: `${-map.half} ${-map.half} ${map.half * 2} ${map.half * 2}`, class: `race-board arms-${g.arms}`, role: 'group', 'aria-label': 'Tablero' },
       s('polygon', { class: 'race-path', points: map.ring.map((point) => point.map(Math.round).join()).join(' ') }));
@@ -54,14 +59,14 @@ export function render(el, g, ctx) {
         if (item) home.append(button(item.key, 'race-piece', item.label, item.run, pawn(slot, item.piece))); });
       board.append(home);
     });
-    for (const { key, at: [cx, cy], list, start, target, label, run } of zones.ring) {
+    for (const { key, at: [cx, cy], list, start, aims: here, label, run } of zones.ring) {
       const arrow = start !== undefined && !list.length ? s('path', { class: 'race-arrow', d: 'M0 20V-18M-15 -4 0 -19 15 -4', transform: `translate(${cx} ${cy}) rotate(${(map.turns[g.players[start].arm] * 180) / Math.PI + 180})` }) : null;
-      const node = button(key, `race-cell${start !== undefined ? ' start' : ''}${target ? ' target' : ''}`, label, run, s('circle', { cx, cy, r: 50, class: 'race-hit' }), s('circle', { cx, cy, r: 44 }), arrow, ...stack([cx, cy], list));
+      const node = button(key, `race-cell${start !== undefined ? ' start' : ''}${here.length ? ' target' : ''}`, label, run, s('circle', { cx, cy, r: 50, class: 'race-hit' }), s('circle', { cx, cy, r: 44 }), arrow, ...ghosts([cx, cy], here), ...stack([cx, cy], list));
       if (start !== undefined) node.setAttribute('style', `--p:var(--p${start % 12})`);
       board.append(node);
     }
-    for (const { key, at: [cx, cy], list, owner, target, label, run } of zones.lanes) { // camino final
-      const node = button(key, `race-cell lane${target ? ' target' : ''}`, label, run, s('circle', { cx, cy, r: 50, class: 'race-hit' }), s('circle', { cx, cy, r: 44 }), ...stack([cx, cy], list));
+    for (const { key, at: [cx, cy], list, owner, aims: here, label, run } of zones.lanes) { // camino final
+      const node = button(key, `race-cell lane${here.length ? ' target' : ''}`, label, run, s('circle', { cx, cy, r: 50, class: 'race-hit' }), s('circle', { cx, cy, r: 44 }), ...ghosts([cx, cy], here), ...stack([cx, cy], list));
       node.setAttribute('style', `--p:var(--p${owner % 12})`); board.append(node);
     }
     const check = s('g', { class: 'race-check', transform: 'translate(-34 -34) scale(2.85)' }); check.innerHTML = icon('check').replace(/<\/?svg[^>]*>/g, '');
@@ -77,13 +82,13 @@ export function render(el, g, ctx) {
   const none = !sel; const winner = g.winner === null || g.winner === undefined ? null : g.players[g.winner];
   mount(el,
     playersBar(g.players, { me: ctx.id, winner: winner?.id, hide: (player, index) => player.vacant && g.pieces[index].every((pos) => pos < 0), meta: (player, index) => `${g.pieces[index].filter((pos) => pos === g.max).length}/4` }),
-    ctx.tres ? board3d(el, 'race', { g, map, sel, same, cellOf, zones, tap, choose, move }, 'Tablero') : flat(),
+    ctx.tres ? board3d(el, 'race', { g, map, sel, same, picked, cellOf, zones, tap, choose, move }, 'Tablero') : flat(),
     h('div', { class: 'paw-controls' }, die(g.die, ctx.watch ? 'Dado' : 'Tirar dado', () => ctx.send({ type: 'roll' }), ctx.watch),
       ctx.watch ? null : toolbar(iconButton('enter', tipNext, () => move(actor, next), { disabled: next === null }),
         iconButton('send', g.die ? `Avanzar ${g.die}` : 'Avanzar lo que salga', () => move(sel, goal), { disabled: none || !g.die || at >= g.max, primary: !none && Boolean(g.die), label: !none && g.die ? String(g.die) : undefined }),
         iconButton('left', 'Retroceder una', () => step(-1), { disabled: none || at < 0 }), iconButton('right', 'Avanzar una', () => step(1), { disabled: none || at >= g.max }),
         iconButton('home', 'Regresar a casa', () => move(sel, -1), { disabled: none || at < 0 }), iconButton('undo', 'Deshacer', () => ctx.send({ type: 'undo' }), { disabled: !g.canUndo }))),
     !ctx.watch && least < 12 ? h('div', { class: 'deck-row' }, h('b', {}, 'Colores'), stepper('colores del tablero', g.arms, least, 12, (arms) => ctx.send({ type: 'size', arms }))) : null,
-    status(winner ? (winner.id === ctx.id ? 'Ganaste' : `Ganó ${winner.name}`) : ctx.watch ? '' : sel ? 'Toca a dónde va' : 'Toca una ficha'),
+    status(winner ? (winner.id === ctx.id ? 'Ganaste' : `Ganó ${winner.name}`) : sel ? 'Toca a dónde va' : aims.length ? aims.map((aim) => `${g.players.find((player) => player.id === aim.by).name} eligió ${aim.by === g.players[aim.player].id ? 'su ficha' : `${g.players[aim.player].name},`} ${aim.piece + 1}`).join(' · ') : ctx.watch ? '' : 'Toca una ficha'),
   );
 }

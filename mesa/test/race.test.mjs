@@ -44,3 +44,11 @@ test('de 4 a 12 colores las casillas y las casas no se enciman y todo cabe en el
     for (const home of homes) assert.ok(reach(home) + map.house <= map.half, `casa fuera con ${arms}`);
   }
 });
+test('la ficha elegida la ve toda la sala y se suelta al mover, cambiar el tablero o irse', async () => {
+  const { retire, view } = await import('../games/race.mjs'); const s = init(people(2)); const pick = (id, player, piece) => action(s, id, { type: 'pick', player, piece }); const seen = () => view(s, 'u1').picks;
+  pick('u0', 2, 1); assert.deepEqual(seen(), { u0: { player: 2, piece: 1 } }); assert.equal(s.history.length, 0);
+  action(s, 'u0', { type: 'move', player: 2, piece: 1, steps: 1 }); assert.ok(seen().u0); action(s, 'u0', { type: 'move', player: 2, piece: 1, to: 5 }); assert.deepEqual(seen(), {});
+  pick('u0', 0, 0); pick('u0', null); assert.deepEqual(seen(), {}); pick('u0', 0, 0); pick('u1', 1, 0); retire(s, 'u0'); assert.deepEqual(Object.keys(seen()), ['u1']);
+  action(s, 'u0', { type: 'size', arms: 9 }); assert.deepEqual(seen(), {}); pick('u0', 8, 0); action(s, 'u0', { type: 'undo' }); assert.deepEqual(seen(), {});
+  for (const [player, piece] of [[9, 0], [-1, 0], ['0', 0], ['length', 0], [0, 4], [0, '1'], [undefined, 0]]) assert.throws(() => pick('u0', player, piece));
+});

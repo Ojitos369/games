@@ -18,7 +18,8 @@
 .race-board [role=button]:focus-visible > circle:not(.race-hit), .race-piece:focus-visible .pawn > circle:first-child { stroke: var(--ink); stroke-width: 10; }
 .pawn > circle:first-child { fill: var(--p); stroke: #fff; stroke-width: 7; }
 .pawn > .pawn-top { fill: rgb(255 255 255 / .38); }
-.pawn.selected > circle:first-child { stroke: var(--ink); stroke-width: 14; }
+.pawn:is(.selected, .picked) > circle:first-child { stroke: var(--ink); stroke-width: 14; } .pawn.picked > circle:first-child { stroke-dasharray: 22 10; }
+.race-board .race-cell > .race-ghost { fill: var(--p); fill-opacity: .55; stroke: #fff; stroke-width: 6; stroke-dasharray: none; }
 .race-more, .race-count { text-anchor: middle; dominant-baseline: central; font-weight: 800; fill: var(--ink); font-size: 30px; }
 .race-count { fill: #fff; font-size: 38px; }
 .race-goal .pawn-top { display: none; }

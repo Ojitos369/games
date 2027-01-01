@@ -54,6 +54,7 @@ export function init(players, free, previous) {
     players: all,
     pieces: all.map(() => [-1, -1, -1, -1]),
     die: null,
+    picks: {}, // ficha que tiene elegida cada persona: la ve toda la sala
     winner: null,
     history: [],
     lastAction: 'Elige cualquier ficha para empezar.',
@@ -65,10 +66,16 @@ export function init(players, free, previous) {
 export function action(s, id, a) {
   const user = actor(s, id);
   if (!a || typeof a.type !== 'string') throw new Error('La acción no es válida.');
+  if (a.type === 'pick') {
+    if (a.player === null) { delete s.picks[id]; return; }
+    if (!s.pieces[a.player] || !Number.isInteger(a.player) || ![0, 1, 2, 3].includes(a.piece)) throw new Error('Elige una ficha válida.');
+    s.picks[id] = { player: a.player, piece: a.piece };
+    return;
+  }
   if (a.type === 'undo') {
     const previous = s.history.pop();
     if (!previous) throw new Error('No hay movimientos para deshacer.');
-    if (previous.arms) { measure(s, previous.arms); s.size = previous.size; s.players = previous.players; }
+    if (previous.arms) { s.picks = {}; measure(s, previous.arms); s.size = previous.size; s.players = previous.players; }
     s.pieces = previous.pieces;
     s.die = previous.die;
     updateWinner(s);
@@ -85,7 +92,7 @@ export function action(s, id, a) {
     if (a.arms === s.arms) return;
     s.history.push({ arms: s.arms, size: s.size, players: s.players, pieces: copyPieces(s.pieces), die: s.die });
     if (s.history.length > LIMIT) s.history.shift();
-    resize(s, a.arms); s.size = a.arms; updateWinner(s);
+    s.picks = {}; resize(s, a.arms); s.size = a.arms; updateWinner(s);
     s.lastAction = `${user.name} puso el tablero de ${a.arms} colores.`;
     return;
   }
@@ -113,11 +120,15 @@ export function action(s, id, a) {
   s.history.push({ pieces: copyPieces(s.pieces), die: s.die });
   if (s.history.length > LIMIT) s.history.shift();
   s.pieces[owner][a.piece] = to;
+  if (hasTo) delete s.picks[id]; // con pasos la ficha sigue elegida
   s.die = null;
   updateWinner(s);
   const label = to < 0 ? 'volvió a casa' : to === 0 ? 'salió de casa' : to === s.max ? 'llegó a la meta' : to >= s.ring ? 'va en su camino final' : `fue a la casilla ${to + 1}`;
   s.lastAction = `${s.players[owner].name} · ficha ${a.piece + 1} ${label}.`;
 }
+
+/** Quien pasa a mirar suelta su ficha elegida. */
+export function retire(s, id) { delete s.picks[id]; }
 
 export function view(s, id) {
   return {
@@ -130,6 +141,7 @@ export function view(s, id) {
     players: s.players.map(player => ({ ...player })),
     pieces: copyPieces(s.pieces),
     die: s.die,
+    picks: { ...s.picks },
     winner: s.winner,
     canUndo: s.history.length > 0,
     lastAction: s.lastAction,

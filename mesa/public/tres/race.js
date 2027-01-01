@@ -38,9 +38,9 @@ export function create(stage) {
     const arrows = g.players.map((player) => { const node = mesh(arrowShape, white, spot(map.ring[player.arm * (g.ring / g.arms) + 5], TOP.cell + 0.012)); node.rotation.y = Math.PI - map.turns[player.arm]; return node; });
     const goal = mesh(new THREE.CylinderGeometry(radius - 0.05, radius, TOP.goal, 72).translate(0, TOP.goal / 2, 0), matte()); goal.castShadow = true;
     const check = mesh(polygon([[-0.34, 0.02], [-0.25, 0.11], [-0.08, -0.06], [0.27, 0.29], [0.36, 0.2], [-0.08, -0.24]]), new THREE.MeshBasicMaterial(), new THREE.Vector3(0, TOP.goal + 0.012, 0)); check.scale.setScalar(g.arms === 4 ? 0.85 : 1.9);
-    const target = ring(0.47, 0.055); const goalTarget = ring(radius, 0.08); goalTarget.position.y = TOP.goal;
+    const goalTarget = ring(radius, 0.08); goalTarget.position.y = TOP.goal;
     const zones = new Map([...map.ring.map((place, cell) => [`p${cell}`, zone(place)]), ...g.players.flatMap((player, index) => map.lanes[player.arm].map((place, step) => [`l${index}-${step}`, zone(place)]))]);
-    board = { body, track, cells, homes, slots, arrows, goal, check, target, goalTarget, zones, paints: g.players.map(() => stage.material(0xffffff, { roughness: 0.42 })), pawn: pawnGeometry(), halo: new THREE.TorusGeometry(1.2, 0.17, 10, 40).rotateX(Math.PI / 2).translate(0, 0.1, 0) };
+    board = { body, track, cells, homes, slots, arrows, goal, check, targets: [], goalTarget, zones, paints: g.players.map(() => stage.material(0xffffff, { roughness: 0.42 })), pawn: pawnGeometry(), halo: new THREE.TorusGeometry(1.2, 0.17, 10, 40).rotateX(Math.PI / 2).translate(0, 0.1, 0) };
     // En tres cuartos las esquinas del tablero quedan vacías: se encuadra un poco por dentro para verlo más grande.
     stage.frame({ width: half * (g.arms === 4 ? 1.86 : 1.66), depth: half * 2, height: 0.3, tilt: 60, y: half * -0.17, aspect: 1.1 });
   }
@@ -79,7 +79,7 @@ export function create(stage) {
       pawn = { node, halo, pos, at, size, route: [] }; pawns.set(id, pawn);
     } else if (pawn.pos !== pos) { pawn.route = [...steps(model, player, pawn.pos, pos), at]; pawn.until = performance.now() + TRIP; Object.assign(pawn, { pos, at, size }); hop(pawn); }
     else if (!pawn.at.equals(at) || pawn.size !== size) { const busy = pawn.route.length; Object.assign(pawn, { at, size }); if (busy) pawn.route[busy - 1] = at; else stage.tween(pawn.node, { position: at, scale: size }, { ms: 220 }); }
-    pawn.halo.visible = chosen; pawn.node.visible = shown; return pawn.node;
+    pawn.halo.visible = model.picked({ player, piece }); pawn.node.visible = shown; return pawn.node;
   }
   function badge(key, place, count) {
     const old = badges.get(key); if (old?.count === count) return; if (old) { stage.free(old.node); badges.delete(key); } if (!count) return;
@@ -87,18 +87,24 @@ export function create(stage) {
     const node = new THREE.Sprite(new THREE.SpriteMaterial({ map, depthTest: false })); node.scale.setScalar(0.62); node.renderOrder = 5; node.position.copy(spot(place, 1.05)); scene.add(node); badges.set(key, { node, count });
   }
 
+  /** Destino número index: aro en la casilla y, si está libre, la ficha que llegaría, traslúcida. */
+  function aimAt(index, place, { player }, free) {
+    const mark = board.targets[index] ||= { ring: ring(0.47, 0.055), ghost: mesh(board.pawn, stage.material(0xffffff, { roughness: 0.42, transparent: true, opacity: 0.5, depthWrite: false })) };
+    mark.ring.position.copy(spot(place, TOP.cell)); mark.ring.visible = true; mark.ghost.position.copy(mark.ring.position); mark.ghost.scale.setScalar(SIZE); mark.ghost.material.color.copy(board.paints[player].color); mark.ghost.visible = free;
+  }
+
   return {
     update(model) {
-      const { g, map, sel, same, zones } = model; if (!board) build(model); paint(model);
+      const { g, map, picked, zones } = model; if (!board) build(model); paint(model);
       const touch = (object, { key, label, run }) => stage.button(object, { key, label, run });
       g.players.forEach((player, index) => { if (zones.open[index]) touch(board.homes[index].plate, zones.open[index]); });
       for (const item of zones.homes) touch(place(model, item.piece, spot(map.homes[g.players[item.piece.player].arm].slots[item.piece.piece], TOP.home), 1), item);
-      board.target.visible = false;
+      let aimed = 0; for (const { ring: node, ghost } of board.targets) node.visible = ghost.visible = false;
       for (const item of [...zones.ring, ...zones.lanes]) {
-        const many = item.list.length > 4; const list = many ? [...item.list].sort((a, b) => Boolean(same(b, sel)) - Boolean(same(a, sel))) : item.list; const [size, places] = STACK[many ? 4 : list.length] || [0, []];
+        const many = item.list.length > 4; const list = many ? [...item.list].sort((a, b) => picked(b) - picked(a)) : item.list; const [size, places] = STACK[many ? 4 : list.length] || [0, []];
         list.forEach((piece, index) => { const shown = !many || index < 3; const [dx, dz] = places[shown ? index : 3]; place(model, piece, spot(item.at, TOP.cell, dx, dz), size, shown); });
         badge(item.key, item.at, many ? list.length - 3 : 0); if (item.start !== undefined) board.arrows[item.start].visible = !list.length;
-        if (item.target) { board.target.visible = true; board.target.position.copy(spot(item.at, TOP.cell)); }
+        for (const aim of item.aims) aimAt(aimed++, item.at, aim, !list.length);
         const node = board.zones.get(item.key); node.children[1].scale.y = list.length ? size * SIZE * 2.6 + TOP.cell : 0.01; touch(node, item);
       }
       // En la meta caben todos: cada jugador junta los suyos frente a su camino, de dos en dos.
