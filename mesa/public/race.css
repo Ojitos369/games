@@ -1,6 +1,6 @@
 /* Colores vivos y distintos entre sí, iguales en claro y oscuro; valen para el tablero, la barra y el dado. */
 :root:has(#game-mount[data-g=race]) { --p0: #0c9f55; --p1: #e0263c; --p2: #2a6bf2; --p3: #ff9100; --p4: #9340f0; --p5: #f552a5; --p6: #12b5d8; --p7: #9cc210; }
-[data-g=race] :is(.a3, .a6, .a7) { color: #121a17; }
+[data-g=race] :is(.a3, .a6, .a7) { color: var(--q, #121a17); }
 .race-board { display: block; width: min(600px, 100%); height: auto; max-height: 72vh; }
 .race-board [role=button] { cursor: pointer; outline: none; }
 .race-path { fill: none; stroke: var(--line); stroke-width: 16; stroke-linejoin: round; }
@@ -8,7 +8,7 @@
 .race-cell > circle { fill: var(--surface); stroke: color-mix(in srgb, var(--ink) 22%, var(--surface)); stroke-width: 4; }
 .race-cell.start > circle { fill: var(--p); stroke: var(--p); }
 .race-cell.lane > circle { fill: var(--p); stroke: color-mix(in srgb, var(--p) 70%, #000); }
-.race-arrow { fill: none; stroke: #fff; stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; }
+.race-arrow { fill: none; stroke: var(--q, #fff); stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; }
 .race-home > circle:first-child { fill: var(--p); stroke: color-mix(in srgb, var(--p) 70%, #000); stroke-width: 6; }
 .race-home.open { cursor: pointer; }
 .race-home > .race-slot { fill: color-mix(in srgb, var(--p) 16%, var(--surface)); }
@@ -16,10 +16,12 @@
 .race-check { fill: none; stroke: var(--ga); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .race-board .target > circle:not(.race-hit) { stroke: var(--ink); stroke-width: 12; stroke-dasharray: 20 10; }
 .race-board [role=button]:focus-visible > circle:not(.race-hit), .race-piece:focus-visible .pawn > circle:first-child { stroke: var(--ink); stroke-width: 10; }
-.pawn > circle:first-child { fill: var(--p); stroke: #fff; stroke-width: 7; }
+.pawn > circle:first-child { fill: var(--p); stroke: var(--q, #fff); stroke-width: 7; }
 .pawn > .pawn-top { fill: rgb(255 255 255 / .38); }
 .pawn:is(.selected, .picked) > circle:first-child { stroke: var(--ink); stroke-width: 14; } .pawn.picked > circle:first-child { stroke-dasharray: 22 10; }
-.race-board .race-cell > .race-ghost { fill: var(--p); fill-opacity: .55; stroke: #fff; stroke-width: 6; stroke-dasharray: none; }
+.race-board .race-cell > .race-ghost { fill: var(--p); fill-opacity: .55; stroke: var(--q, #fff); stroke-width: 6; stroke-dasharray: none; }
 .race-more, .race-count { text-anchor: middle; dominant-baseline: central; font-weight: 800; fill: var(--ink); font-size: 30px; }
-.race-count { fill: #fff; font-size: 38px; }
+.race-count { fill: var(--q, #fff); font-size: 38px; }
 .race-goal .pawn-top { display: none; }
+.race-colors { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; } .race-colors li { display: flex; align-items: center; gap: 10px; } .race-colors span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.race-colors input { width: 104px; height: 44px; padding: 0 10px; font-variant-numeric: tabular-nums; } .race-colors input[type=color] { width: 48px; padding: 4px; cursor: pointer; }

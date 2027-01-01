@@ -83,7 +83,15 @@ export function segmented(label, options, value, onpick) {
 }
 export const toolbar = (...items) => h('div', { class: 'toolbar', role: 'toolbar', 'aria-label': 'Acciones' }, ...items);
 export const initials = (name) => String(name || '?').trim().split(/[\s_-]+/).filter(Boolean).slice(0, 2).map((part) => [...part][0]).join('').toUpperCase();
-export const avatar = (player, index) => h('span', { class: `avatar a${index % 12}`, style: `--p:var(--p${index % 12})`, 'aria-hidden': 'true' }, initials(player.name));
+/** Color de una persona (--p) y tinta que se lee encima (--q, solo si eligió un color propio). */
+export const tint = (index) => `--p:var(--p${index % 12});--q:var(--q${index % 12})`;
+export const inkOn = (hex) => { const [r, g, b] = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)); return r * 0.299 + g * 0.587 + b * 0.114 > 150 ? '#121a17' : '#ffffff'; };
+/** Pone en toda la página los colores elegidos; sin lista, vuelven los de siempre. */
+export function paintPlayers(players = []) {
+  const { style } = document.documentElement;
+  for (let index = 0; index < 12; index++) { const color = players[index]?.color; style.setProperty(`--p${index}`, color || ''); style.setProperty(`--q${index}`, color ? inkOn(color) : ''); }
+}
+export const avatar = (player, index) => h('span', { class: `avatar a${index % 12}`, style: tint(index), 'aria-hidden': 'true' }, initials(player.name));
 /** Número con menos y más; onset recibe el valor ya acotado. */
 export function stepper(label, value, min, max, onset, by = 1) {
   const step = (delta) => h('button', { type: 'button', class: 'step', html: icon(delta > 0 ? 'plus' : 'minus'), 'aria-label': `${delta > 0 ? 'Más' : 'Menos'} ${label}`, 'data-k': `${label}${delta}`,

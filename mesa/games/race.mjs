@@ -54,6 +54,7 @@ export function init(players, free, previous) {
     players: all,
     pieces: all.map(() => [-1, -1, -1, -1]),
     die: null,
+    colors: Object.fromEntries(all.map(({ id }) => [id, previous?.colors?.[id]]).filter(([, color]) => color)), // colores a gusto, en #rrggbb; sobreviven al reinicio
     picks: {}, // ficha que tiene elegida cada persona: la ve toda la sala
     winner: null,
     history: [],
@@ -70,6 +71,14 @@ export function action(s, id, a) {
     if (a.player === null) { delete s.picks[id]; return; }
     if (!s.pieces[a.player] || !Number.isInteger(a.player) || ![0, 1, 2, 3].includes(a.piece)) throw new Error('Elige una ficha válida.');
     s.picks[id] = { player: a.player, piece: a.piece };
+    return;
+  }
+  if (a.type === 'color') { // cada quien el suyo; los que no tienen dueño, cualquiera
+    const target = s.players[Number.isInteger(a.player) ? a.player : -1];
+    if (!target || (target.id !== id && !target.vacant)) throw new Error('Solo puedes cambiar tu color o uno sin dueño.');
+    if (a.color === null) { delete s.colors[target.id]; return; }
+    if (typeof a.color !== 'string' || !/^#[0-9a-f]{6}$/i.test(a.color)) throw new Error('Escribe un color como #3366FF.');
+    s.colors[target.id] = a.color.toLowerCase();
     return;
   }
   if (a.type === 'undo') {
@@ -138,7 +147,7 @@ export function view(s, id) {
     ring: s.ring,
     max: s.max,
     me: id,
-    players: s.players.map(player => ({ ...player })),
+    players: s.players.map((player) => { const color = s.colors[player.id] ?? null; return { ...player, color, name: player.vacant && color ? color.toUpperCase() : player.name }; }),
     pieces: copyPieces(s.pieces),
     die: s.die,
     picks: { ...s.picks },

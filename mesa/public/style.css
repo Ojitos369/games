@@ -22,7 +22,7 @@
 [data-g=race] { --gb: #eadffa; --ga: #7a45b5; --gc: #cdb5ec; }
 /* Colores 9 a 12 de No te enojes: los vivos, como los ocho primeros en race.css. */
 :root:has(#game-mount[data-g=race]) { --p8: #ffd60a; --p9: #8a5230; --p10: #9aa5ae; --p11: #1d2a75; }
-[data-g=race] :is(.a8, .a10) { color: #121a17; }
+[data-g=race] :is(.a8, .a10) { color: var(--q, #121a17); }
 /* En el teléfono, los tableros grandes aprovechan todo el ancho. */
 @media (max-width: 500px) and (pointer: coarse) { [data-g=race] .race-board:not(.arms-4) { width: 100vw; max-width: none; margin-inline: calc(50% - 50vw); } }
 [data-g=trio] { --gb: #dcecef; --ga: #0f7386; --gc: #a6d0d8; }
@@ -84,7 +84,7 @@ input::placeholder { color: var(--muted); } input:focus { outline: 2.5px solid v
 .seats { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
 .seats li { display: grid; justify-items: center; gap: 6px; width: 66px; font-size: .84rem; color: var(--muted); } .seats li > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .seats .me { color: var(--ink); font-weight: 620; } .seats .avatar { width: 48px; height: 48px; font-size: 1rem; }
-.avatar { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--p); color: #fff; font-size: .72rem; font-weight: 700; flex: none; }
+.avatar { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--p); color: var(--q, #fff); font-size: .72rem; font-weight: 700; flex: none; }
 .picker { width: 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(102px, 29vw), 1fr)); gap: 14px 10px; }
 @media (min-width: 720px) { .picker { grid-template-columns: repeat(7, 1fr); } }
 .pick { align-content: start; gap: 6px 4px; } .pick .game-title { font-size: .86rem; } .pick .game-title { grid-column: 1 / -1; text-align: center; } .pick.unfit { opacity: .4; }

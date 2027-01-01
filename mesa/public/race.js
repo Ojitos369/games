@@ -1,10 +1,22 @@
-import { h, icon, iconButton, mount, playersBar, status, stepper, toolbar } from './ui.js';
+import { dialog, h, icon, iconButton, mount, playersBar, status, stepper, tint, toast, toolbar } from './ui.js';
 import { die, press, s } from './pawboard.js';
 import { layout } from './race-mapa.js';
 import { board3d, close3d } from './tres.js';
 const local = new WeakMap();
 const SPREAD = { 1: [[0, 0]], 2: [[-21, 0], [21, 0]], 3: [[-20, -18], [20, -18], [0, 20]], 4: [[-20, -20], [20, -20], [-20, 20], [20, 20]] };
 
+/** Color libre para el tuyo y los que no tienen dueño: con el selector o escribiendo el hex. */
+function colorsDialog(g, ctx) {
+  const css = getComputedStyle(document.documentElement);
+  const row = (player, index) => { const base = () => css.getPropertyValue(`--p${index % 12}`).trim(); const name = player.id === ctx.id ? 'Tú' : player.name;
+    const put = (value) => { const short = value.trim().replace(/^#?/, '#'); const color = /^#[0-9a-f]{3}$/i.test(short) ? short.replace(/[0-9a-f]/gi, '$&$&') : short;
+      if (!/^#[0-9a-f]{6}$/i.test(color)) { toast('Escribe un color como #3366FF', true); text.value = pick.value.toUpperCase(); return; }
+      pick.value = color; text.value = color.toUpperCase(); ctx.send({ type: 'color', player: index, color }); };
+    const pick = h('input', { type: 'color', value: base(), 'data-k': `pick${index}`, 'aria-label': `${name}: elegir`, onchange: () => put(pick.value) });
+    const text = h('input', { value: base().toUpperCase(), maxlength: 7, spellcheck: 'false', autocomplete: 'off', 'data-k': `hex${index}`, 'aria-label': `${name}: hex`, onchange: () => put(text.value) });
+    return h('li', {}, pick, h('span', {}, name), text, iconButton('restart', 'Color original', () => { ctx.send({ type: 'color', player: index, color: null }); box.close(); })); };
+  const box = dialog('Colores', h('ul', { class: 'race-colors' }, g.players.map((player, index) => ({ player, index })).filter(({ player }) => player.id === ctx.id || player.vacant).sort((a, b) => (b.player.id === ctx.id) - (a.player.id === ctx.id)).map(({ player, index }) => row(player, index))));
+}
 export function render(el, g, ctx) {
   const st = local.get(el) || {}; local.set(el, st); if (st.deal !== ctx.deal) { st.deal = ctx.deal; st.sel = g.picks[ctx.id] || null; } if (ctx.watch) st.sel = null;
   if (st.arms && st.arms !== g.arms) { st.sel = null; close3d(); } st.arms = g.arms; // otro tablero: la escena 3D se vuelve a armar
@@ -27,8 +39,8 @@ export function render(el, g, ctx) {
     if (sel && !pool.some((piece) => same(piece, sel))) return to === null ? undefined : move(sel, to);
     const next = pool.findIndex((piece) => same(piece, sel)) + 1; if (pool.length) choose(next < pool.length ? pool[next] : null);
   };
-  const pawn = ([x, y], piece, size = 1) => s('g', { 'data-m': `${piece.player}-${piece.piece}` }, s('g', { class: `pawn${same(piece, sel) ? ' selected' : picked(piece) ? ' picked' : ''}`, style: `--p:var(--p${piece.player % 12})`, transform: `translate(${x} ${y}) scale(${size})` }, s('circle', { r: 36 }), s('circle', { r: 15, class: 'pawn-top' })));
-  const text = ([x, y], value, name) => s('text', { x, y, class: name }, String(value));
+  const pawn = ([x, y], piece, size = 1) => s('g', { 'data-m': `${piece.player}-${piece.piece}` }, s('g', { class: `pawn${same(piece, sel) ? ' selected' : picked(piece) ? ' picked' : ''}`, style: tint(piece.player), transform: `translate(${x} ${y}) scale(${size})` }, s('circle', { r: 36 }), s('circle', { r: 15, class: 'pawn-top' })));
+  const text = ([x, y], value, name, player) => s('text', { x, y, class: name, style: player === undefined ? undefined : tint(player) }, String(value));
   const stack = ([x, y], list) => { const shown = list.length > 4 ? [...list].sort((a, b) => picked(b) - picked(a)).slice(0, 3) : list; const places = SPREAD[list.length > 4 ? 4 : list.length] || [];
     return [...shown.map((piece, index) => pawn([x + places[index][0], y + places[index][1]], piece, [1, 1, 0.62, 0.56, 0.54][Math.min(4, list.length)])), list.length > 4 ? text([x + 21, y + 22], `+${list.length - 3}`, 'race-more') : null]; };
   const names = (list) => (list.length ? `: ${list.map((piece) => `${g.players[piece.player].name} ${piece.piece + 1}`).join(', ')}` : '');
@@ -47,13 +59,13 @@ export function render(el, g, ctx) {
   };
   const arrived = all.filter((piece) => piece.pos === g.max);
   zones.goal = { key: 'goal', list: arrived, target: aims.some((aim) => aim.pos === g.max), label: `Meta${names(arrived)}`, run: () => tap(arrived, g.max) };
-  const ghosts = ([x, y], list) => list.map((aim) => s('circle', { cx: x, cy: y, r: 34, class: 'race-ghost', style: `--p:var(--p${aim.player % 12})` }));
+  const ghosts = ([x, y], list) => list.map((aim) => s('circle', { cx: x, cy: y, r: 34, class: 'race-ghost', style: tint(aim.player) }));
   const flat = () => {
     const board = s('svg', { viewBox: `${-map.half} ${-map.half} ${map.half * 2} ${map.half * 2}`, class: `race-board arms-${g.arms}`, role: 'group', 'aria-label': 'Tablero' },
       s('polygon', { class: 'race-path', points: map.ring.map((point) => point.map(Math.round).join()).join(' ') }));
     g.players.forEach((player, index) => { // casas
       const { center: [cx, cy], slots } = map.homes[player.arm];
-      const home = s('g', { class: 'race-home', style: `--p:var(--p${index % 12})` }, s('circle', { cx, cy, r: map.house }));
+      const home = s('g', { class: 'race-home', style: tint(index) }, s('circle', { cx, cy, r: map.house }));
       if (zones.open[index]) { home.setAttribute('class', 'race-home open'); press(home, zones.open[index].run); }
       slots.forEach((slot, piece) => { const item = zones.homes.find((candidate) => candidate.key === `h${index}-${piece}`); home.append(s('circle', { cx: slot[0], cy: slot[1], r: 42, class: 'race-slot' }));
         if (item) home.append(button(item.key, 'race-piece', item.label, item.run, pawn(slot, item.piece))); });
@@ -62,16 +74,16 @@ export function render(el, g, ctx) {
     for (const { key, at: [cx, cy], list, start, aims: here, label, run } of zones.ring) {
       const arrow = start !== undefined && !list.length ? s('path', { class: 'race-arrow', d: 'M0 20V-18M-15 -4 0 -19 15 -4', transform: `translate(${cx} ${cy}) rotate(${(map.turns[g.players[start].arm] * 180) / Math.PI + 180})` }) : null;
       const node = button(key, `race-cell${start !== undefined ? ' start' : ''}${here.length ? ' target' : ''}`, label, run, s('circle', { cx, cy, r: 50, class: 'race-hit' }), s('circle', { cx, cy, r: 44 }), arrow, ...ghosts([cx, cy], here), ...stack([cx, cy], list));
-      if (start !== undefined) node.setAttribute('style', `--p:var(--p${start % 12})`);
+      if (start !== undefined) node.setAttribute('style', tint(start));
       board.append(node);
     }
     for (const { key, at: [cx, cy], list, owner, aims: here, label, run } of zones.lanes) { // camino final
       const node = button(key, `race-cell lane${here.length ? ' target' : ''}`, label, run, s('circle', { cx, cy, r: 50, class: 'race-hit' }), s('circle', { cx, cy, r: 44 }), ...ghosts([cx, cy], here), ...stack([cx, cy], list));
-      node.setAttribute('style', `--p:var(--p${owner % 12})`); board.append(node);
+      node.setAttribute('style', tint(owner)); board.append(node);
     }
     const check = s('g', { class: 'race-check', transform: 'translate(-34 -34) scale(2.85)' }); check.innerHTML = icon('check').replace(/<\/?svg[^>]*>/g, '');
     board.append(button('goal', `race-goal${zones.goal.target ? ' target' : ''}`, zones.goal.label, zones.goal.run, s('circle', { r: map.inner - 22 }), check,
-      ...g.players.flatMap((player, index) => { const list = arrived.filter((piece) => piece.player === index); const spot = map.goals[player.arm]; return list.length ? [pawn(spot, list.find((piece) => same(piece, sel)) || list[0], 0.9), text([spot[0], spot[1] + 2], list.length, 'race-count')] : []; })));
+      ...g.players.flatMap((player, index) => { const list = arrived.filter((piece) => piece.player === index); const spot = map.goals[player.arm]; return list.length ? [pawn(spot, list.find((piece) => same(piece, sel)) || list[0], 0.9), text([spot[0], spot[1] + 2], list.length, 'race-count', index)] : []; })));
     return board;
   };
 
@@ -88,7 +100,7 @@ export function render(el, g, ctx) {
         iconButton('send', g.die ? `Avanzar ${g.die}` : 'Avanzar lo que salga', () => move(sel, goal), { disabled: none || !g.die || at >= g.max, primary: !none && Boolean(g.die), label: !none && g.die ? String(g.die) : undefined }),
         iconButton('left', 'Retroceder una', () => step(-1), { disabled: none || at < 0 }), iconButton('right', 'Avanzar una', () => step(1), { disabled: none || at >= g.max }),
         iconButton('home', 'Regresar a casa', () => move(sel, -1), { disabled: none || at < 0 }), iconButton('undo', 'Deshacer', () => ctx.send({ type: 'undo' }), { disabled: !g.canUndo }))),
-    !ctx.watch && least < 12 ? h('div', { class: 'deck-row' }, h('b', {}, 'Colores'), stepper('colores del tablero', g.arms, least, 12, (arms) => ctx.send({ type: 'size', arms }))) : null,
+    !ctx.watch ? h('div', { class: 'deck-row' }, h('b', {}, 'Colores'), least < 12 ? stepper('colores del tablero', g.arms, least, 12, (arms) => ctx.send({ type: 'size', arms })) : null, iconButton('palette', 'Cambiar colores', () => colorsDialog(g, ctx))) : null,
     status(winner ? (winner.id === ctx.id ? 'Ganaste' : `Ganó ${winner.name}`) : sel ? 'Toca a dónde va' : aims.length ? aims.map((aim) => `${g.players.find((player) => player.id === aim.by).name} eligió ${aim.by === g.players[aim.player].id ? 'su ficha' : `${g.players[aim.player].name},`} ${aim.piece + 1}`).join(' · ') : ctx.watch ? '' : 'Toca una ficha'),
   );
 }

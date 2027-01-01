@@ -1,6 +1,7 @@
 // No te enojes en 3D. La partida, los textos y lo que hace cada toque llegan en model (race.js); aquí solo se dibuja.
 // Una casilla mide 1 unidad: layout() usa 100. La cara de arriba del tablero está en y=0.
 import { THREE, canvasTexture, pawnGeometry, slab } from './escena.js';
+import { inkOn } from '../ui.js';
 const TOP = { cell: 0.16, home: 0.15, goal: 0.34 };
 const SIZE = 0.37; // radio de un peón solo
 const LIFT = 0.3; // altura del peón elegido
@@ -11,7 +12,7 @@ const STACK = { 1: [1, [[0, 0]]], 2: [0.68, [[-0.25, 0], [0.25, 0]]], 3: [0.6, [
 const polygon = (points) => new THREE.ShapeGeometry(new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y)))).rotateX(-Math.PI / 2);
 
 export function create(stage) {
-  const { scene } = stage; const pawns = new Map(); const badges = new Map(); let board = null; let dark = null;
+  const { scene } = stage; const pawns = new Map(); const badges = new Map(); let board = null; let dark = null; let chosen = '';
   const spot = ([x, z], y, dx = 0, dz = 0) => new THREE.Vector3(x / 100 + dx, y, z / 100 + dz);
   const matte = () => stage.material(0xffffff, { roughness: 0.9 });
   const mark = new THREE.MeshBasicMaterial(); // elegido y destino: color de la tinta, que contrasta con los doce
@@ -34,8 +35,8 @@ export function create(stage) {
     const plate = new THREE.CylinderGeometry(homeSize, homeSize + 0.04, 0.1, 64).translate(0, 0.05, 0); const tray = new THREE.CylinderGeometry(homeSize - 0.09, homeSize - 0.09, 0.02, 64).translate(0, 0.11, 0);
     const homes = g.players.map((player) => { const at = spot(map.homes[player.arm].center, 0); return { plate: mesh(plate, matte(), at), tray: mesh(tray, matte(), at) }; });
     const slots = many(new THREE.CylinderGeometry(0.38, 0.38, 0.03, 40), g.players.flatMap((player) => map.homes[player.arm].slots), TOP.home - 0.015);
-    const arrowShape = polygon([[-0.05, -0.22], [0.05, -0.22], [0.05, 0.04], [0.19, 0.04], [0, 0.25], [-0.19, 0.04], [-0.05, 0.04]]); const white = new THREE.MeshBasicMaterial({ color: 0xffffff });
-    const arrows = g.players.map((player) => { const node = mesh(arrowShape, white, spot(map.ring[player.arm * (g.ring / g.arms) + 5], TOP.cell + 0.012)); node.rotation.y = Math.PI - map.turns[player.arm]; return node; });
+    const arrowShape = polygon([[-0.05, -0.22], [0.05, -0.22], [0.05, 0.04], [0.19, 0.04], [0, 0.25], [-0.19, 0.04], [-0.05, 0.04]]);
+    const arrows = g.players.map((player) => { const node = mesh(arrowShape, new THREE.MeshBasicMaterial(), spot(map.ring[player.arm * (g.ring / g.arms) + 5], TOP.cell + 0.012)); node.rotation.y = Math.PI - map.turns[player.arm]; return node; });
     const goal = mesh(new THREE.CylinderGeometry(radius - 0.05, radius, TOP.goal, 72).translate(0, TOP.goal / 2, 0), matte()); goal.castShadow = true;
     const check = mesh(polygon([[-0.34, 0.02], [-0.25, 0.11], [-0.08, -0.06], [0.27, 0.29], [0.36, 0.2], [-0.08, -0.24]]), new THREE.MeshBasicMaterial(), new THREE.Vector3(0, TOP.goal + 0.012, 0)); check.scale.setScalar(g.arms === 4 ? 0.85 : 1.9);
     const goalTarget = ring(radius, 0.08); goalTarget.position.y = TOP.goal;
@@ -45,7 +46,7 @@ export function create(stage) {
     stage.frame({ width: half * (g.arms === 4 ? 1.86 : 1.66), depth: half * 2, height: 0.3, tilt: 60, y: half * -0.17, aspect: 1.1 });
   }
   function paint({ g }) {
-    const now = matchMedia('(prefers-color-scheme: dark)').matches; if (now === dark) return; dark = now;
+    const now = matchMedia('(prefers-color-scheme: dark)').matches; const colors = g.players.map((player) => player.color).join(); if (now === dark && colors === chosen) return; dark = now; chosen = colors;
     const mix = (from, to, amount) => from.clone().lerp(to, amount); const surface = stage.css('--surface'); const ink = stage.css('--ink'); mark.color.copy(ink); const tone = g.players.map((_, index) => stage.css(`--p${index % 12}`));
     const game = stage.css('--ga'); const base = dark ? surface : mix(surface, ink, 0.2); const coin = dark ? mix(surface, ink, 0.16) : mix(surface, ink, 0.08); // la luz aclara: en claro no se parte de blanco puro
     board.body.material.color.copy(base); board.track.color.copy(dark ? mix(surface, game, 0.16) : mix(stage.css('--gc'), ink, 0.12));
@@ -53,7 +54,7 @@ export function create(stage) {
     g.players.forEach((player, index) => {
       board.cells.setColorAt(player.arm * (g.ring / g.arms) + 5, tone[index]); for (let step = 0; step < 3; step++) board.cells.setColorAt(g.ring + index * 3 + step, mix(coin, tone[index], 0.9));
       board.homes[index].plate.material.color.copy(tone[index]); board.homes[index].tray.material.color.copy(mix(base, tone[index], 0.8)); for (let slot = 0; slot < 4; slot++) board.slots.setColorAt(index * 4 + slot, mix(coin, tone[index], 0.14));
-      board.paints[index].color.copy(tone[index]);
+      board.paints[index].color.copy(tone[index]); board.arrows[index].material.color.set(player.color ? inkOn(player.color) : '#ffffff');
     });
     board.cells.instanceColor.needsUpdate = true; board.slots.instanceColor.needsUpdate = true;
     const pale = stage.css('--gb'); board.goal.material.color.copy(dark ? mix(surface, game, 0.55) : mix(pale, ink, 0.06)); board.check.material.color.copy(dark ? pale : game);

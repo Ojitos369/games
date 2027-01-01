@@ -52,3 +52,9 @@ test('la ficha elegida la ve toda la sala y se suelta al mover, cambiar el table
   action(s, 'u0', { type: 'size', arms: 9 }); assert.deepEqual(seen(), {}); pick('u0', 8, 0); action(s, 'u0', { type: 'undo' }); assert.deepEqual(seen(), {});
   for (const [player, piece] of [[9, 0], [-1, 0], ['0', 0], ['length', 0], [0, 4], [0, '1'], [undefined, 0]]) assert.throws(() => pick('u0', player, piece));
 });
+test('color propio en hex: el tuyo y los sin dueño; sobrevive al reinicio', async () => {
+  const { view } = await import('../games/race.mjs'); const s = init(people(2)); const put = (player, color, id = 'u0') => action(s, id, { type: 'color', player, color }); const seen = () => view(s, 'u1').players.map((p) => p.color);
+  put(0, '#FF00aa'); put(3, '#010203'); assert.deepEqual(seen(), ['#ff00aa', null, null, '#010203']); assert.equal(view(s, 'u0').players[3].name, '#010203'); assert.equal(view(s, 'u0').players[0].name, 'U0');
+  assert.throws(() => put(1, '#ffffff'), /tu color/); for (const [player, color] of [[0, 'red'], [0, '#fff'], [0, '#12345g'], [0, 'url(x)'], [0, ['#ffffff']], [0, undefined], [9, '#ffffff'], ['0', '#ffffff'], [-1, '#ffffff']]) assert.throws(() => put(player, color));
+  action(s, 'u0', { type: 'size', arms: 9 }); assert.equal(seen()[0], '#ff00aa'); assert.equal(view(init(people(2), true, s), 'u0').players[0].color, '#ff00aa'); put(0, null); assert.equal(seen()[0], null);
+});

@@ -1,4 +1,4 @@
-import { h, icon, iconButton, segmented, avatar, toast, dialog, confirmAction, hideTip, settled, benched } from './ui.js';
+import { h, icon, iconButton, paintPlayers, segmented, avatar, toast, dialog, confirmAction, hideTip, settled, benched } from './ui.js';
 import { art } from './art.js';
 import { wants3d, set3d, close3d } from './tres.js';
 
@@ -179,6 +179,7 @@ function paintWatchers() {
 }
 
 function renderRoom() {
+  paintPlayers(roomState.game === 'race' ? roomState.g?.players : []);
   const state = roomState; const host = state.host === state.id; const game = byId[state.game];
   hideTip(); close3d();
   if (!game) { renderLobby(state, host); return; }
@@ -220,7 +221,7 @@ function renderLobby(state, host) {
   );
 }
 function loadGame() {
-  const mountPoint = root.querySelector('#game-mount'); const state = roomState; const watch = watching(); paintWatchers();
+  const mountPoint = root.querySelector('#game-mount'); const state = roomState; const watch = watching(); paintWatchers(); paintPlayers(roomState.game === 'race' ? roomState.g?.players : []);
   const id = state.game === 'pigs' && state.free ? 'paw' : state.game === 'flip' ? 'colors' : state.game; // Uno y Uno Flip comparten mesa
   import(`./${id}.js`).then((module) => {
     if (roomState !== state || !mountPoint?.isConnected) return; // llegó otro estado mientras cargaba
