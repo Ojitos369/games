@@ -30,7 +30,7 @@ export function render(el, g, ctx) {
       ? COLORS.map((color) => h('button', { type: 'button', class: 'swatch', 'data-c': color, tip: `Cambiar a ${color}`, 'aria-label': color, onclick: () => ctx.send({ type: 'effect', color }) }))
       : h('button', { type: 'button', class: 'btn primary', 'data-k': 'effect', html: pending.kind === 'roba2' ? '+2' : skip, onclick: () => ctx.send({ type: 'effect' }) }, h('span', {}, pending.kind === 'roba2' ? 'Dar dos cartas' : 'Saltar turno'))) : '',
     mine.hand,
-    mine.editing ? '' : toolbar(tool('draw3', 'Robar tres', { type: 'draw', amount: 3 }), tool('collect', 'Recoger el descarte', { type: 'collect' }, !ready || !g.discardCount), tool('skip', 'Pasar', { type: 'pass' }), tool('undo', 'Deshacer', { type: 'undo' }, !g.canUndo || !myTurn), iconButton('history', 'Movimientos', () => showHistory([...g.history].reverse()))),
+    mine.editing ? '' : toolbar(tool('draw3', 'Robar tres', { type: 'draw', amount: 3 }), tool('collect', 'Recoger el descarte', { type: 'collect' }, !ready || !g.discardCount), tool('shuffle', 'Revolver el descarte en la pila', { type: 'reshuffle' }, !ready || !g.discardCount), tool('skip', 'Pasar', { type: 'pass' }), tool('undo', 'Deshacer', { type: 'undo' }, !g.canUndo || !myTurn), iconButton('history', 'Movimientos', () => showHistory([...g.history].reverse()))),
     mine.bar,
     status(over ? (winner?.id === ctx.id ? 'Ganaste' : `Ganó ${winner?.name}`) : g.message),
   );

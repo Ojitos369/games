@@ -1,13 +1,13 @@
-// Tablero Huella: reproduce las posiciones del tablero físico (huella/tablero.png).
+// Tablero Huella: silueta del tablero físico (huella/tablero.png), con los corrales en orden de izquierda a derecha.
 import { h, dieFace } from './ui.js';
 export const ANIMALS = [{ id: 'gato', name: 'Gato', src: './huella/gato.png' }, { id: 'perro', name: 'Perro salchicha', src: './huella/perro.png' }, { id: 'cerdito', name: 'Cerdito', emoji: '🐷' }];
 const animalOf = (id) => ANIMALS.find((animal) => animal.id === id) || ANIMALS[2];
 const PAD = 'M456 388Q550 322 644 388L716 458Q750 492 738 540L712 640Q704 672 674 686L588 716Q550 728 512 716L426 686Q396 672 388 640L362 540Q350 492 384 458Z';
 const ZONES = {
   1: { shape: '<circle cx="235" cy="420" r="102"/>', slots: [[235, 420]], label: [235, 350] },
-  2: { shape: '<circle cx="865" cy="420" r="102"/>', slots: [[888, 380], [841, 462]], label: [802, 380] },
-  3: { shape: '<circle cx="424" cy="255" r="118"/>', slots: [[424, 198], [373, 284], [474, 284]], label: [350, 205] },
-  4: { shape: '<circle cx="677" cy="255" r="118"/>', slots: [[628, 207], [725, 207], [628, 304], [725, 304]], label: [677, 257] },
+  2: { shape: '<circle cx="424" cy="255" r="118"/>', slots: [[373, 268], [475, 268]], label: [424, 192] },
+  3: { shape: '<circle cx="677" cy="255" r="118"/>', slots: [[677, 198], [627, 284], [728, 284]], label: [751, 205] },
+  4: { shape: '<circle cx="865" cy="420" r="102"/>', slots: [[822, 377], [908, 377], [822, 463], [908, 463]], label: [865, 421] },
   5: { shape: `<path d="${PAD}"/>`, slots: [[415, 516], [451, 617], [550, 661], [649, 617], [685, 516]], label: [550, 400] },
   6: { shape: '<circle cx="550" cy="530" r="80"/>', slots: [[550, 530]], label: [550, 530] },
 };

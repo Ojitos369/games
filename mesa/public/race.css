@@ -18,3 +18,4 @@
 .pawn.selected > circle:first-child { stroke: #f2b632; stroke-width: 13; }
 .race-more, .race-count { text-anchor: middle; dominant-baseline: central; font-weight: 800; fill: var(--ink); font-size: 30px; }
 .race-count { fill: #fff; font-size: 38px; }
+.race-goal .pawn-top { display: none; }

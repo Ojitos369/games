@@ -188,7 +188,7 @@ function loadGame() {
   }).catch((reason) => { console.error(reason); toast('No se pudo abrir el juego', true); });
 }
 
-const invitedRoom = params.get('sala')?.toLowerCase();
-const savedRoom = sessionStorage.getItem('sobremesa-room')?.toLowerCase();
+const invitedRoom = tidy(params.get('sala'));
+const savedRoom = tidy(sessionStorage.getItem('sobremesa-room'));
 if (token && (!invitedRoom || invitedRoom === savedRoom)) beginRoom();
 else { token = null; catalog(); if (invitedRoom) openAccess('invite'); }

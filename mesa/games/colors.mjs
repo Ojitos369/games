@@ -64,6 +64,10 @@ export function action(s, id, a, players) {
     if (s.discard.length <= 1) { s.undo.pop(); throw new Error('No hay descarte para recoger.'); }
     const collected = s.discard.splice(0, s.discard.length - 1); hand.push(...collected); s.message = `${player.name} recogió ${collected.length} cartas del descarte.`; s.history.push(s.message); return s;
   }
+  if (a.type === 'reshuffle') {
+    if (s.discard.length <= 1) { s.undo.pop(); throw new Error('No hay descarte para revolver.'); }
+    s.deck = shuffle([...s.deck, ...s.discard.splice(0, s.discard.length - 1)]); s.message = `${player.name} revolvió el descarte en la pila.`; s.history.push(s.message); return s;
+  }
   if (a.type === 'play') {
     const card = hand.find(item => item.id === a.cardId);
     if (!card) { s.undo.pop(); throw new Error('No tienes esa carta.'); }
