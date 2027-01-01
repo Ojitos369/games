@@ -1,4 +1,4 @@
-const ANIMALS = ['gato', 'perro', 'cerdito'];
+import { isAnimal } from '../public/fichas.js';
 const SPOTS = new Set([1, 2, 3, 4, 5, 6]);
 
 function copy(value) { return JSON.parse(JSON.stringify(value)); }
@@ -36,7 +36,7 @@ export function action(s, id, a, players) {
   if (Array.isArray(players)) s.players = players.map((p) => ({ id: String(p.id), name: String(p.name || 'Usuario') }));
 
   if (a.type === 'select_animal') {
-    if (!ANIMALS.includes(a.animal)) throw Error('Animal no válido.');
+    if (!isAnimal(a.animal)) throw Error('Animal no válido.');
     begin(s, 'Animal elegido: ' + a.animal + '.'); s.selected[id] = a.animal; for(const f of s.pieces) if(f.owner===id && f.spot==='hand') f.animal=a.animal; return s;
   }
   if (a.type === 'set_pieces') {

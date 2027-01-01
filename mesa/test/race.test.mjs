@@ -58,3 +58,10 @@ test('color propio en hex: el tuyo y los sin dueño; sobrevive al reinicio', asy
   assert.throws(() => put(1, '#ffffff'), /tu color/); for (const [player, color] of [[0, 'red'], [0, '#fff'], [0, '#12345g'], [0, 'url(x)'], [0, ['#ffffff']], [0, undefined], [9, '#ffffff'], ['0', '#ffffff'], [-1, '#ffffff']]) assert.throws(() => put(player, color));
   action(s, 'u0', { type: 'size', arms: 9 }); assert.equal(seen()[0], '#ff00aa'); assert.equal(view(init(people(2), true, s), 'u0').players[0].color, '#ff00aa'); put(0, null); assert.equal(seen()[0], null);
 });
+
+test('cada quien elige su figura; sobrevive al reinicio y no toca la ajena', async () => {
+  const { view } = await import('../games/race.mjs'); const s = init(people(2)); const put = (player, figure, id = 'u0') => action(s, id, { type: 'figure', player, figure }); const seen = (state) => view(state, 'u1').players.map((p) => p.figure);
+  assert.deepEqual(seen(s), [null, null, null, null]); put(0, 'casco'); put(2, 'compu'); assert.deepEqual(seen(s), ['casco', null, 'compu', null]);
+  assert.throws(() => put(1, 'nubi'), /sin dueño/); assert.throws(() => put(0, 'dragon'), /disponibles/); assert.throws(() => put(99, 'gato'), /sin dueño/);
+  assert.deepEqual(seen(init(people(2), true, s)), ['casco', null, 'compu', null]); put(0, null); assert.equal(seen(s)[0], null);
+});

@@ -1,5 +1,5 @@
+import { isAnimal } from '../public/fichas.js';
 const CAPACITIES = [1, 2, 3, 4, 5];
-const CHARACTERS = new Set(['gato', 'perro', 'cerdito']);
 
 function clone(value) { return JSON.parse(JSON.stringify(value)); }
 function indexOf(state, id) {
@@ -62,7 +62,7 @@ export function action(state, id, a, players) {
   const own = indexOf(state, id);
   if (a.type === 'character') {
     if (state.phase !== 'setup') throw new Error('La elección terminó.');
-    if (!CHARACTERS.has(a.character)) throw new Error('Elige gato, perro salchicha o cerdito.');
+    if (!isAnimal(a.character)) throw new Error('Elige una de las fichas disponibles.');
     state.players[own].character = a.character; state.message = `${state.players[own].name} eligió su pieza.`; return state;
   }
   if (a.type === 'begin') {

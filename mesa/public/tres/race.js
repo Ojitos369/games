@@ -1,6 +1,7 @@
 // No te enojes en 3D. La partida, los textos y lo que hace cada toque llegan en model (race.js); aquí solo se dibuja.
 // Una casilla mide 1 unidad: layout() usa 100. La cara de arriba del tablero está en y=0.
 import { THREE, canvasTexture, pawnGeometry, slab } from './escena.js';
+import { FIGURES, figureGeometry, figureMaterial } from './figuras.js';
 import { inkOn } from '../ui.js';
 const TOP = { cell: 0.16, home: 0.15, goal: 0.34 };
 const SIZE = 0.37; // radio de un peón solo
@@ -41,7 +42,7 @@ export function create(stage) {
     const check = mesh(polygon([[-0.34, 0.02], [-0.25, 0.11], [-0.08, -0.06], [0.27, 0.29], [0.36, 0.2], [-0.08, -0.24]]), new THREE.MeshBasicMaterial(), new THREE.Vector3(0, TOP.goal + 0.012, 0)); check.scale.setScalar(g.arms === 4 ? 0.85 : 1.9);
     const goalTarget = ring(radius, 0.08); goalTarget.position.y = TOP.goal;
     const zones = new Map([...map.ring.map((place, cell) => [`p${cell}`, zone(place)]), ...g.players.flatMap((player, index) => map.lanes[player.arm].map((place, step) => [`l${index}-${step}`, zone(place)]))]);
-    board = { body, track, cells, homes, slots, arrows, goal, check, targets: [], goalTarget, zones, paints: g.players.map(() => stage.material(0xffffff, { roughness: 0.42 })), pawn: pawnGeometry(), halo: new THREE.TorusGeometry(1.2, 0.17, 10, 40).rotateX(Math.PI / 2).translate(0, 0.1, 0) };
+    board = { body, track, cells, homes, slots, arrows, goal, check, targets: [], goalTarget, zones, paints: g.players.map(() => stage.material(0xffffff, { roughness: 0.42 })), pawn: pawnGeometry(), foot: new THREE.CylinderGeometry(1, 1.08, 0.36, 40).translate(0, 0.18, 0), halo: new THREE.TorusGeometry(1.2, 0.17, 10, 40).rotateX(Math.PI / 2).translate(0, 0.1, 0) };
     // En tres cuartos las esquinas del tablero quedan vacías: se encuadra un poco por dentro para verlo más grande.
     stage.frame({ width: half * (g.arms === 4 ? 1.86 : 1.66), depth: half * 2, height: 0.3, tilt: 60, y: half * -0.17, aspect: 1.1 });
   }
@@ -72,15 +73,21 @@ export function create(stage) {
     const next = pawn.route.shift(); if (!next) return; const left = pawn.route.length + 1; const far = pawn.node.position.distanceTo(next); const ms = Math.max(16, Math.min(left === 1 && far > 1.6 ? 520 : 170, (pawn.until - performance.now()) / left));
     stage.tween(pawn.node, { position: next, scale: left === 1 ? pawn.size : SIZE }, { ms, arc: Math.min(1.8, 0.3 + far * 0.22), done: () => hop(pawn) });
   }
+  const skins = new Map(); const skin = (name) => { if (!skins.has(name)) skins.set(name, figureMaterial(stage, name)); return skins.get(name); };
+  /** Viste la ficha: peón clásico, o la figura elegida sobre una base del color de su dueño. */
+  function dress(pawn, figure) {
+    if (pawn.figure === figure) return; pawn.figure = figure; pawn.body.geometry = figure ? board.foot : board.pawn; pawn.model?.removeFromParent(); pawn.model = null; if (!figure) return;
+    figureGeometry(figure).then((geometry) => { if (pawn.figure !== figure || !pawn.node.parent) return; const { size, turn } = FIGURES[figure]; const model = new THREE.Mesh(geometry, skin(figure)); model.castShadow = model.receiveShadow = true; model.scale.setScalar(size * 2.3); model.rotation.y = turn; model.position.y = 0.34; pawn.model = model; pawn.node.add(model); stage.invalidate(); }, console.error);
+  }
   /** Deja un peón en su sitio: la primera vez sin animar; después salta si avanzó o se acomoda si cambió su grupo. */
   function place(model, { player, piece, pos }, at, size, shown = true) {
     const id = `${player}-${piece}`; let pawn = pawns.get(id); const chosen = Boolean(model.same(model.sel, { player, piece })); if (chosen) at.y += LIFT; size *= SIZE * (chosen ? 1.1 : 1);
     if (!pawn) {
       const node = new THREE.Group(); const body = new THREE.Mesh(board.pawn, board.paints[player]); body.castShadow = body.receiveShadow = true; const halo = new THREE.Mesh(board.halo, mark); node.add(body, halo); node.position.copy(at); node.scale.setScalar(size); scene.add(node);
-      pawn = { node, halo, pos, at, size, route: [] }; pawns.set(id, pawn);
+      pawn = { node, body, halo, figure: null, pos, at, size, route: [] }; pawns.set(id, pawn);
     } else if (pawn.pos !== pos) { pawn.route = [...steps(model, player, pawn.pos, pos), at]; pawn.until = performance.now() + TRIP; Object.assign(pawn, { pos, at, size }); hop(pawn); }
     else if (!pawn.at.equals(at) || pawn.size !== size) { const busy = pawn.route.length; Object.assign(pawn, { at, size }); if (busy) pawn.route[busy - 1] = at; else stage.tween(pawn.node, { position: at, scale: size }, { ms: 220 }); }
-    pawn.halo.visible = model.picked({ player, piece }); pawn.node.visible = shown; return pawn.node;
+    dress(pawn, model.g.players[player].figure); pawn.halo.visible = model.picked({ player, piece }); pawn.node.visible = shown; return pawn.node;
   }
   function badge(key, place, count) {
     const old = badges.get(key); if (old?.count === count) return; if (old) { stage.free(old.node); badges.delete(key); } if (!count) return;
@@ -89,9 +96,9 @@ export function create(stage) {
   }
 
   /** Destino número index: aro en la casilla y, si está libre, la ficha que llegaría, traslúcida. */
-  function aimAt(index, place, { player }, free) {
+  function aimAt(index, place, { player }, free, figure) {
     const mark = board.targets[index] ||= { ring: ring(0.47, 0.055), ghost: mesh(board.pawn, stage.material(0xffffff, { roughness: 0.42, transparent: true, opacity: 0.5, depthWrite: false })) };
-    mark.ring.position.copy(spot(place, TOP.cell)); mark.ring.visible = true; mark.ghost.position.copy(mark.ring.position); mark.ghost.scale.setScalar(SIZE); mark.ghost.material.color.copy(board.paints[player].color); mark.ghost.visible = free;
+    mark.ring.position.copy(spot(place, TOP.cell)); mark.ring.visible = true; mark.ghost.position.copy(mark.ring.position); mark.ghost.scale.setScalar(SIZE); mark.ghost.material.color.copy(board.paints[player].color); mark.ghost.geometry = figure ? board.foot : board.pawn; mark.ghost.visible = free;
   }
 
   return {
@@ -105,7 +112,7 @@ export function create(stage) {
         const many = item.list.length > 4; const list = many ? [...item.list].sort((a, b) => picked(b) - picked(a)) : item.list; const [size, places] = STACK[many ? 4 : list.length] || [0, []];
         list.forEach((piece, index) => { const shown = !many || index < 3; const [dx, dz] = places[shown ? index : 3]; place(model, piece, spot(item.at, TOP.cell, dx, dz), size, shown); });
         badge(item.key, item.at, many ? list.length - 3 : 0); if (item.start !== undefined) board.arrows[item.start].visible = !list.length;
-        for (const aim of item.aims) aimAt(aimed++, item.at, aim, !list.length);
+        for (const aim of item.aims) aimAt(aimed++, item.at, aim, !list.length, g.players[aim.player].figure);
         const node = board.zones.get(item.key); node.children[1].scale.y = list.length ? size * SIZE * 2.6 + TOP.cell : 0.01; touch(node, item);
       }
       // En la meta caben todos: cada jugador junta los suyos frente a su camino, de dos en dos.

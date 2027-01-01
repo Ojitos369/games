@@ -1,3 +1,4 @@
+import { isAnimal } from '../public/fichas.js';
 const SIDE = 4; // casillas por lado de cada brazo
 const LANE = 3; // casillas del camino final de cada jugador
 const LIMIT = 30;
@@ -55,6 +56,7 @@ export function init(players, free, previous) {
     pieces: all.map(() => [-1, -1, -1, -1]),
     die: null,
     colors: Object.fromEntries(all.map(({ id }) => [id, previous?.colors?.[id]]).filter(([, color]) => color)), // colores a gusto, en #rrggbb; sobreviven al reinicio
+    figures: Object.fromEntries(all.map(({ id }) => [id, previous?.figures?.[id]]).filter(([, figure]) => figure)), // modelo elegido; sin él, peón
     picks: {}, // ficha que tiene elegida cada persona: la ve toda la sala
     winner: null,
     history: [],
@@ -71,6 +73,14 @@ export function action(s, id, a) {
     if (a.player === null) { delete s.picks[id]; return; }
     if (!s.pieces[a.player] || !Number.isInteger(a.player) || ![0, 1, 2, 3].includes(a.piece)) throw new Error('Elige una ficha válida.');
     s.picks[id] = { player: a.player, piece: a.piece };
+    return;
+  }
+  if (a.type === 'figure') { // mismo permiso que el color
+    const target = s.players[a.player];
+    if (!target || (target.id !== id && !target.vacant)) throw new Error('Solo puedes cambiar tu ficha o una sin dueño.');
+    if (a.figure === null) { delete s.figures[target.id]; return; }
+    if (!isAnimal(a.figure)) throw new Error('Elige una de las fichas disponibles.');
+    s.figures[target.id] = a.figure;
     return;
   }
   if (a.type === 'color') { // cada quien el suyo; los que no tienen dueño, cualquiera
@@ -147,7 +157,7 @@ export function view(s, id) {
     ring: s.ring,
     max: s.max,
     me: id,
-    players: s.players.map((player) => { const color = s.colors[player.id] ?? null; return { ...player, color, name: player.vacant && color ? color.toUpperCase() : player.name }; }),
+    players: s.players.map((player) => { const color = s.colors[player.id] ?? null; return { ...player, color, figure: s.figures[player.id] ?? null, name: player.vacant && color ? color.toUpperCase() : player.name }; }),
     pieces: copyPieces(s.pieces),
     die: s.die,
     picks: { ...s.picks },

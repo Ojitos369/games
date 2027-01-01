@@ -1,5 +1,6 @@
 // Vista 3D de Cerditos: la huella con corrales hundidos, tomada de las mismas curvas que el tablero plano.
-import { THREE, canvasTexture, label, loadModel } from './escena.js';
+import { THREE, canvasTexture, label } from './escena.js';
+import { FIGURES, figureGeometry, figureMaterial } from './figuras.js';
 import { FRAME, ZONES, s } from '../pawboard.js';
 const UNIT = 1 / 80; const at = (x, y, height = 0) => new THREE.Vector3((x - 550) * UNIT, height, (y - 429) * UNIT);
 const BASE = 0.55; const PLATE = 0.75; const RIM = 1; const GOLD = '#f2b632';
@@ -8,8 +9,6 @@ const SPOTS = [1, 2, 3, 4, 5, 6];
 const BADGES = { 1: [235, 524], 2: [424, 374], 3: [677, 374], 4: [865, 524], 5: [550, 402] };
 // En relieve los cuatro huecos del corral 4 necesitan separarse del borde: un poco más juntos y pequeños.
 const SLOTS = Object.fromEntries(SPOTS.map((spot) => [spot, ZONES[spot].slots.map(([x, y]) => (spot === 4 ? [865 + (x - 865) * 0.94, 420 + (y - 420) * 0.94] : [x, y]))]));
-// Los modelos del usuario miran a +X; turn los gira hacia el jugador (el perro, de tres cuartos para que se lea su largo).
-const FIGURES = { gato: { color: '#f0923c', size: 1.2, turn: -1.5 }, perro: { color: '#96593a', size: 0.8, turn: -0.85 }, cerdito: { color: '#ffffff', size: 1, turn: 0 } };
 
 const flat = (x, y) => new THREE.Vector2((x - 550) * UNIT, (429 - y) * UNIT); // Y invertida: al acostar la forma mira hacia +Z
 const ring = (x, y, r, count = 40) => Array.from({ length: count }, (_, i) => { const a = (i / count) * Math.PI * 2; return flat(x + Math.cos(a) * r, y + Math.sin(a) * r); });
@@ -21,24 +20,6 @@ function outline(markup, count) {
 }
 const shapeOf = (points, holes = []) => { const shape = new THREE.Shape(points); shape.holes = holes.map((hole) => new THREE.Path(hole)); return shape; };
 const extrude = (shape, from, to, bevel) => new THREE.ExtrudeGeometry(shape, { depth: to - from - bevel * 2, bevelSize: bevel, bevelThickness: bevel, bevelOffset: -bevel, bevelSegments: 3 }).rotateX(-Math.PI / 2).translate(0, from + bevel, 0);
-
-/** Cerdito de primitivas unido en una sola malla con color por vértice; mide 1 de alto y mira a +Z. */
-function pigGeometry() {
-  const pink = '#f29bb0'; const deep = '#dd7390'; const dark = '#2b1a20'; const ball = (r) => new THREE.SphereGeometry(r, 24, 16); const parts = [];
-  const add = (geometry, color, [x, y, z], [sx, sy, sz] = [1, 1, 1], [rx, rz] = [0, 0]) => parts.push([geometry.scale(sx, sy, sz).rotateX(rx).rotateZ(rz).translate(x, y, z).toNonIndexed(), new THREE.Color(color)]);
-  add(ball(0.36), pink, [0, 0.4, -0.08], [1, 0.92, 1.1]); add(ball(0.29), pink, [0, 0.66, 0.2]);
-  add(new THREE.CylinderGeometry(0.12, 0.135, 0.14, 20), deep, [0, 0.62, 0.5], [1.15, 1, 0.9], [Math.PI / 2, 0]);
-  for (const side of [-1, 1]) {
-    add(ball(0.028), dark, [side * 0.05, 0.63, 0.565]); add(ball(0.042), dark, [side * 0.125, 0.76, 0.435]);
-    add(new THREE.ConeGeometry(0.12, 0.24, 16), deep, [side * 0.19, 0.93, 0.16], [1, 1, 0.5], [0.25, side * -0.4]);
-    for (const z of [-0.26, 0.14]) add(new THREE.CylinderGeometry(0.1, 0.09, 0.26, 14), deep, [side * 0.19, 0.13, z]);
-  }
-  add(new THREE.TorusGeometry(0.07, 0.025, 8, 16), deep, [0, 0.5, -0.49]);
-  const join = (name) => new Float32Array(parts.flatMap(([geometry]) => [...geometry.attributes[name].array]));
-  const merged = new THREE.BufferGeometry(); for (const name of ['position', 'normal']) merged.setAttribute(name, new THREE.BufferAttribute(join(name), 3));
-  merged.setAttribute('color', new THREE.BufferAttribute(new Float32Array(parts.flatMap(([geometry, { r, g, b }]) => Array.from({ length: geometry.attributes.position.count }, () => [r, g, b]).flat())), 3));
-  for (const [geometry] of parts) geometry.dispose(); return merged;
-}
 
 export function create(stage) {
   const { scene } = stage; let closed = false; let first = true;
@@ -77,14 +58,11 @@ export function create(stage) {
 
   // Una base por dueño y una figura por animal: todo compartido entre fichas.
   const foot = new THREE.CylinderGeometry(0.41, 0.44, 0.16, 40).translate(0, 0.08, 0); const owners = new Map(); const figures = {};
-  for (const [name, { color, size, turn }] of Object.entries(FIGURES)) {
-    const ready = name === 'cerdito' ? Promise.resolve(pigGeometry()) : loadModel(name);
-    figures[name] = { size, turn, ready, material: stage.material(color, { roughness: 0.6, vertexColors: name === 'cerdito' }) }; ready.catch(console.error);
-  }
+  const figureOf = (name) => { const id = FIGURES[name] ? name : 'cerdito'; return figures[id] ||= { ...FIGURES[id], ready: figureGeometry(id), material: figureMaterial(stage, id) }; };
   const ownerMaterial = (owner) => { const key = owner % 8; if (!owners.has(key)) owners.set(key, stage.material(stage.css(`--p${key}`))); return owners.get(key); };
   const mark = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.06, 10, 48).rotateX(Math.PI / 2).translate(0, 0.08, 0), gold); mark.userData.shared = true;
   function makeToken(piece) {
-    const token = new THREE.Group(); const figure = figures[piece.animal] || figures.cerdito; mesh(foot, ownerMaterial(piece.owner), token).userData.shared = true;
+    const token = new THREE.Group(); const figure = figureOf(piece.animal); mesh(foot, ownerMaterial(piece.owner), token).userData.shared = true;
     figure.ready.then((geometry) => { if (closed) return; const body = mesh(geometry, figure.material, token); body.userData.shared = true; body.scale.setScalar(figure.size); body.rotation.y = figure.turn; body.position.y = 0.15; stage.invalidate(); }, () => {});
     return token;
   }
@@ -123,5 +101,5 @@ export function create(stage) {
     if (!kept.has(selected)) mark.removeFromParent();
     seen = places; first = false; stage.invalidate();
   }
-  return { update, dispose() { closed = true; foot.dispose(); mark.geometry.dispose(); for (const material of [...owners.values(), ...Object.values(figures).map((figure) => figure.material), gold, hidden]) material.dispose(); figures.cerdito.ready.then((geometry) => geometry.dispose()); } };
+  return { update, dispose() { closed = true; foot.dispose(); mark.geometry.dispose(); for (const material of [...owners.values(), ...Object.values(figures).map((figure) => figure.material), gold, hidden]) material.dispose(); } };
 }

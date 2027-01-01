@@ -2,6 +2,7 @@
 const PATHS = {
   plus: '<path d="M12 5v14M5 12h14"/>',
   minus: '<path d="M5 12h14"/>',
+  figure: '<circle cx="12" cy="7" r="3.5"/><path d="M9.5 10.5h5L16 18H8zM6 21h12"/>',
   zoomin: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5M10.5 7.5v6M7.5 10.5h6"/>',
   zoomout: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5M7.5 10.5h6"/>',
   close: '<path d="m6 6 12 12M18 6 6 18"/>',

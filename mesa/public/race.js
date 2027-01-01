@@ -1,5 +1,5 @@
 import { dialog, h, icon, iconButton, mount, playersBar, status, stepper, tint, toast, toolbar } from './ui.js';
-import { die, press, s } from './pawboard.js';
+import { animalPicker, die, figureArt, press, s } from './pawboard.js';
 import { layout } from './race-mapa.js';
 import { board3d, close3d, zoom3d } from './tres.js';
 import { zoomable, zoomTo } from './zoom.js';
@@ -17,6 +17,11 @@ function colorsDialog(g, ctx) {
     const text = h('input', { value: base().toUpperCase(), maxlength: 7, spellcheck: 'false', autocomplete: 'off', 'data-k': `hex${index}`, 'aria-label': `${name}: hex`, onchange: () => put(text.value) });
     return h('li', {}, pick, h('span', {}, name), text, iconButton('restart', 'Color original', () => { ctx.send({ type: 'color', player: index, color: null }); box.close(); })); };
   const box = dialog('Colores', h('ul', { class: 'race-colors' }, g.players.map((player, index) => ({ player, index })).filter(({ player }) => player.id === ctx.id || player.vacant).sort((a, b) => (b.player.id === ctx.id) - (a.player.id === ctx.id)).map(({ player, index }) => row(player, index))));
+}
+/** Modelo de las fichas: el tuyo y los de colores sin dueño. */
+function figuresDialog(g, ctx) {
+  const box = dialog('Fichas', h('ul', { class: 'race-figures' }, g.players.map((player, index) => ({ player, index })).filter(({ player }) => player.id === ctx.id || player.vacant).sort((a, b) => (b.player.id === ctx.id) - (a.player.id === ctx.id)).map(({ player, index }) =>
+    h('li', { style: tint(index), 'data-k': `fig${index}` }, h('b', {}, player.id === ctx.id ? 'Tú' : player.name), animalPicker(player.figure, (figure) => { box.close(); ctx.send({ type: 'figure', player: index, figure }); }, true)))));
 }
 export function render(el, g, ctx) {
   const st = local.get(el) || {}; local.set(el, st); if (st.deal !== ctx.deal) { st.deal = ctx.deal; st.sel = g.picks[ctx.id] || null; } if (ctx.watch) st.sel = null;
@@ -43,7 +48,7 @@ export function render(el, g, ctx) {
     if (sel && !pool.some((piece) => same(piece, sel))) return to === null ? undefined : move(sel, to);
     if (pool.length > 1) pickOne(pool); else if (pool.length) choose(same(pool[0], sel) ? null : pool[0]);
   };
-  const pawn = ([x, y], piece, size = 1) => s('g', { 'data-m': `${piece.player}-${piece.piece}` }, s('g', { class: `pawn${same(piece, sel) ? ' selected' : picked(piece) ? ' picked' : ''}`, style: tint(piece.player), transform: `translate(${x} ${y}) scale(${size})` }, s('circle', { r: 36 }), s('circle', { r: 15, class: 'pawn-top' })));
+  const pawn = ([x, y], piece, size = 1) => s('g', { 'data-m': `${piece.player}-${piece.piece}` }, s('g', { class: `pawn${same(piece, sel) ? ' selected' : picked(piece) ? ' picked' : ''}`, style: tint(piece.player), transform: `translate(${x} ${y}) scale(${size})` }, s('circle', { r: 36 }), ...(g.players[piece.player].figure ? [s('circle', { r: 28, class: 'pawn-plate' }), figureArt(g.players[piece.player].figure, 56)] : [s('circle', { r: 15, class: 'pawn-top' })])));
   const text = ([x, y], value, name, player) => s('text', { x, y, class: name, style: player === undefined ? undefined : tint(player) }, String(value));
   const stack = ([x, y], list) => { const shown = list.length > 4 ? [...list].sort((a, b) => picked(b) - picked(a)).slice(0, 3) : list; const places = SPREAD[list.length > 4 ? 4 : list.length] || [];
     return [...shown.map((piece, index) => pawn([x + places[index][0], y + places[index][1]], piece, [1, 1, 0.62, 0.56, 0.54][Math.min(4, list.length)])), list.length > 4 ? text([x + 21, y + 22], `+${list.length - 3}`, 'race-more') : null]; };
@@ -115,7 +120,7 @@ export function render(el, g, ctx) {
         iconButton('send', g.die ? `Avanzar ${g.die}` : 'Avanzar lo que salga', () => move(sel, goal), { disabled: none || !g.die || at >= g.max, primary: !none && Boolean(g.die), label: !none && g.die ? String(g.die) : undefined }),
         iconButton('left', 'Retroceder una', () => step(-1), { disabled: none || at < 0 }), iconButton('right', 'Avanzar una', () => step(1), { disabled: none || at >= g.max }),
         iconButton('home', 'Regresar a casa', () => move(sel, -1), { disabled: none || at < 0 }), iconButton('undo', 'Deshacer', () => ctx.send({ type: 'undo' }), { disabled: !g.canUndo }))),
-    h('div', { class: 'race-options' }, ctx.watch ? null : h('div', { class: 'deck-row' }, h('b', {}, 'Colores'), least < 12 ? stepper('colores del tablero', g.arms, least, 12, (arms) => ctx.send({ type: 'size', arms })) : null, iconButton('palette', 'Cambiar colores', () => colorsDialog(g, ctx))), toolbar(st.out, st.in)),
+    h('div', { class: 'race-options' }, ctx.watch ? null : h('div', { class: 'deck-row' }, h('b', {}, 'Colores'), least < 12 ? stepper('colores del tablero', g.arms, least, 12, (arms) => ctx.send({ type: 'size', arms })) : null, iconButton('palette', 'Cambiar colores', () => colorsDialog(g, ctx)), iconButton('figure', 'Elegir fichas', () => figuresDialog(g, ctx))), toolbar(st.out, st.in)),
     status(winner ? (winner.id === ctx.id ? 'Ganaste' : `Ganó ${winner.name}`) : sel ? 'Toca a dónde va' : aims.length ? aims.map((aim) => `${g.players.find((player) => player.id === aim.by).name} eligió ${aim.by === g.players[aim.player].id ? 'su ficha' : `${g.players[aim.player].name},`} ${aim.piece + 1}`).join(' · ') : ctx.watch ? '' : 'Toca una ficha'),
   );
 }
