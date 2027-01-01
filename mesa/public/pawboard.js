@@ -1,9 +1,11 @@
 // Tablero Huella: silueta del tablero físico (huella/tablero.png), con los corrales en orden de izquierda a derecha.
 import { h, dieFace } from './ui.js';
+import { board3d } from './tres.js';
 export const ANIMALS = [{ id: 'gato', name: 'Gato', src: './huella/gato.png' }, { id: 'perro', name: 'Perro salchicha', src: './huella/perro.png' }, { id: 'cerdito', name: 'Cerdito', emoji: '🐷' }];
 const animalOf = (id) => ANIMALS.find((animal) => animal.id === id) || ANIMALS[2];
 const PAD = 'M456 388Q550 322 644 388L716 458Q750 492 738 540L712 640Q704 672 674 686L588 716Q550 728 512 716L426 686Q396 672 388 640L362 540Q350 492 384 458Z';
-const ZONES = {
+export const FRAME = 'M235 302a118 118 0 0 0 0 236c40 0 78-8 100 30l34 84c10 26 26 40 52 50l96 32q33 10 66 0l96-32c26-10 42-24 52-50l34-84c22-38 60-30 100-30a118 118 0 0 0 0-236c-40 0-58-10-58-48a130 130 0 0 0-257-62 130 130 0 0 0-257 62c0 38-18 48-58 48z';
+export const ZONES = {
   1: { shape: '<circle cx="235" cy="420" r="102"/>', slots: [[235, 420]], label: [235, 350] },
   2: { shape: '<circle cx="424" cy="255" r="118"/>', slots: [[373, 268], [475, 268]], label: [424, 192] },
   3: { shape: '<circle cx="677" cy="255" r="118"/>', slots: [[677, 198], [627, 284], [728, 284]], label: [751, 205] },
@@ -20,10 +22,12 @@ function token([x, y], piece, selected, key) {
   const body = animal.src ? s('image', { href: animal.src, x: x - 44, y: y - 44, width: 88, height: 88 }) : s('text', { x, y: y + 2, class: 'paw-emoji' }, animal.emoji);
   return s('g', { class: `paw-token${selected ? ' selected' : ''}`, 'data-m': piece.id ?? key, style: `--p:var(--p${piece.owner % 8})` }, s('circle', { cx: x, cy: y, r: 42 }), body);
 }
-/** pieces: [{id, spot, owner (índice), animal, mine}] · active: zonas que responden · onPiece opcional. */
-export function pawBoard({ pieces, active, onZone, onPiece, selected, players }) {
+/** pieces: [{id, spot, owner (índice), animal, mine}] · active: zonas que responden · onPiece opcional · tres: vista 3D dentro de el. */
+export function pawBoard({ el, tres, ...model }) {
+  if (tres) return board3d(el, 'huella', model, 'Tablero');
+  const { pieces, active, onZone, onPiece, selected, players } = model;
   const board = s('svg', { viewBox: '118 118 864 622', class: 'paw-board', role: 'group', 'aria-label': 'Tablero' });
-  board.append(s('path', { class: 'paw-frame', d: 'M235 302a118 118 0 0 0 0 236c40 0 78-8 100 30l34 84c10 26 26 40 52 50l96 32q33 10 66 0l96-32c26-10 42-24 52-50l34-84c22-38 60-30 100-30a118 118 0 0 0 0-236c-40 0-58-10-58-48a130 130 0 0 0-257-62 130 130 0 0 0-257 62c0 38-18 48-58 48z' }));
+  board.append(s('path', { class: 'paw-frame', d: FRAME }));
   for (const [key, zone] of Object.entries(ZONES)) {
     const spot = Number(key); const here = pieces.filter((piece) => piece.spot === spot); const on = active.includes(spot);
     const group = s('g', { class: `paw-zone z${spot}${on ? ' on' : ''}${on && active.length === 1 ? ' only' : ''}`, role: 'button', tabindex: on ? 0 : -1, 'data-k': `z${spot}`, 'aria-disabled': on ? undefined : 'true', 'aria-label': `${spot === 6 ? 'Salida' : `Corral ${spot}`}: ${here.length}${spot === 6 ? '' : ` de ${spot}`}` });
