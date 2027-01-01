@@ -81,7 +81,7 @@ export function segmented(label, options, value, onpick) {
 }
 export const toolbar = (...items) => h('div', { class: 'toolbar', role: 'toolbar', 'aria-label': 'Acciones' }, ...items);
 export const initials = (name) => String(name || '?').trim().split(/[\s_-]+/).filter(Boolean).slice(0, 2).map((part) => [...part][0]).join('').toUpperCase();
-export const avatar = (player, index) => h('span', { class: 'avatar', style: `--p:var(--p${index % 8})`, 'aria-hidden': 'true' }, initials(player.name));
+export const avatar = (player, index) => h('span', { class: `avatar a${index % 8}`, style: `--p:var(--p${index % 8})`, 'aria-hidden': 'true' }, initials(player.name));
 /** Número con menos y más; onset recibe el valor ya acotado. */
 export function stepper(label, value, min, max, onset) {
   const step = (delta) => h('button', { type: 'button', class: 'step', html: icon(delta > 0 ? 'plus' : 'minus'), 'aria-label': `${delta > 0 ? 'Más' : 'Menos'} ${label}`, 'data-k': `${label}${delta}`,
@@ -91,8 +91,9 @@ export function stepper(label, value, min, max, onset) {
 /** Barra de jugadores común. meta(player,index) devuelve texto o nodo; turn es un id o null. */
 /** Jugadores que pasaron a mirar: salen atenuados en la barra. */
 export const benched = new Set();
-export function playersBar(players, { me, turn = null, meta, winner = null } = {}) {
+export function playersBar(players, { me, turn = null, meta, winner = null, hide } = {}) {
   return h('ul', { class: 'players', 'aria-label': 'Jugadores' }, players.map((player, index) => {
+    if (hide?.(player, index)) return null;
     const active = player.id === turn;
     const extra = meta?.(player, index);
     return h('li', { class: `player${active ? ' active' : ''}${player.id === me ? ' me' : ''}${[winner].flat().includes(player.id) ? ' winner' : ''}${benched.has(player.id) ? ' out' : ''}`, 'aria-current': active ? 'true' : undefined },

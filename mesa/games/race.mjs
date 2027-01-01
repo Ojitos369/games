@@ -1,11 +1,25 @@
 const SIDE = 4; // casillas por lado de cada brazo
 const LANE = 3; // casillas del camino final de cada jugador
 const LIMIT = 30;
-const COLORS = ['#ef6f61', '#46a6a0', '#f0b84d', '#7146ed', '#d36fa9', '#6b91d6', '#86aa54', '#bd8053'];
+const NAMES = ['Verde', 'Rojo', 'Azul', 'Naranja', 'Morado', 'Rosa', 'Celeste', 'Lima']; // mismo orden que --p0…--p7
+const SIZES = [4, 6, 8]; // colores del tablero; los que no tienen dueño también se pueden mover
 
 // Posiciones relativas a cada jugador: -1 casa, 0 su salida, ring su camino final, max la meta.
-const armsFor = count => (count <= 4 ? 4 : count <= 6 ? 6 : 8);
-const seat = (index, count) => (count === 2 ? index * 2 : index);
+const armsFor = count => SIZES.find(size => size >= count);
+/** Reparte a las personas alrededor del tablero y completa con colores libres. */
+function seats(people, arms) {
+  const used = people.map((_, index) => Math.floor((index * arms) / people.length));
+  const free = Array.from({ length: arms }, (_, arm) => arm).filter(arm => !used.includes(arm));
+  return [...people.map(({ id, name }, index) => ({ id, name, arm: used[index] })),
+    ...free.map((arm, index) => ({ id: `color-${people.length + index}`, name: NAMES[people.length + index], arm, vacant: true }))];
+}
+function measure(s, arms) { s.arms = arms; s.ring = arms * (SIDE * 2 + 1); s.max = s.ring + LANE; }
+/** Cambia cuántos colores tiene el tablero; cada ficha conserva los pasos que lleva. */
+function resize(s, arms) {
+  const { ring, max } = s; const people = s.players.filter(player => !player.vacant);
+  measure(s, arms); s.players = seats(people, arms);
+  s.pieces = s.players.map((_, index) => (s.pieces[index] || [-1, -1, -1, -1]).map(pos => (pos === max ? s.max : pos >= ring ? s.ring + pos - ring : Math.min(pos, s.ring - 1))));
+}
 
 const copyPieces = pieces => pieces.map(group => [...group]);
 
@@ -20,34 +34,32 @@ function updateWinner(s) {
   s.winner = index < 0 ? null : index;
 }
 
-export function init(players) {
+export function init(players, free, previous) {
   if (!Array.isArray(players) || players.length < 1 || players.length > 8) {
     throw new Error('La sala necesita entre 1 y 8 jugadores.');
   }
   const fixed = players.map((player, index) => ({
     id: String(player.id),
     name: String(player.name || `Jugador ${index + 1}`).slice(0, 40),
-    color: COLORS[index],
-    arm: seat(index, players.length),
   }));
   if (new Set(fixed.map(player => player.id)).size !== fixed.length) {
     throw new Error('Los usuarios de la sala deben ser distintos.');
   }
-  const arms = armsFor(fixed.length);
-  const ring = arms * (SIDE * 2 + 1);
-  return {
+  const size = previous?.size ?? 4; // al reiniciar se conserva el tablero elegido
+  const arms = Math.max(size, armsFor(fixed.length)); const all = seats(fixed, arms);
+  const s = {
     title: 'Carrera al nido',
     subtitle: 'Juego libre, sin turnos. Elige cualquier ficha y su destino.',
-    arms,
-    ring,
-    max: ring + LANE,
-    players: fixed,
-    pieces: fixed.map(() => [-1, -1, -1, -1]),
+    size,
+    players: all,
+    pieces: all.map(() => [-1, -1, -1, -1]),
     die: null,
     winner: null,
     history: [],
     lastAction: 'Elige cualquier ficha para empezar.',
   };
+  measure(s, arms);
+  return s;
 }
 
 export function action(s, id, a) {
@@ -56,6 +68,7 @@ export function action(s, id, a) {
   if (a.type === 'undo') {
     const previous = s.history.pop();
     if (!previous) throw new Error('No hay movimientos para deshacer.');
+    if (previous.arms) { measure(s, previous.arms); s.size = previous.size; s.players = previous.players; }
     s.pieces = previous.pieces;
     s.die = previous.die;
     updateWinner(s);
@@ -65,6 +78,15 @@ export function action(s, id, a) {
   if (a.type === 'roll') {
     s.die = Math.floor(Math.random() * 6) + 1;
     s.lastAction = `${user.name} obtuvo ${s.die}.`;
+    return;
+  }
+  if (a.type === 'size') {
+    if (!SIZES.includes(a.arms) || a.arms < s.players.filter(player => !player.vacant).length) throw new Error('Ese tamaño de tablero no es válido.');
+    if (a.arms === s.arms) return;
+    s.history.push({ arms: s.arms, size: s.size, players: s.players, pieces: copyPieces(s.pieces), die: s.die });
+    if (s.history.length > LIMIT) s.history.shift();
+    resize(s, a.arms); s.size = a.arms; updateWinner(s);
+    s.lastAction = `${user.name} puso el tablero de ${a.arms} colores.`;
     return;
   }
   if (a.type !== 'move') throw new Error('Tipo de acción desconocido.');

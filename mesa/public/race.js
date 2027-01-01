@@ -1,22 +1,24 @@
-import { h, icon, iconButton, mount, playersBar, status, toolbar } from './ui.js';
+import { h, icon, iconButton, mount, playersBar, segmented, status, toolbar } from './ui.js';
 import { die, press, s } from './pawboard.js';
-import { board3d } from './tres.js';
+import { board3d, close3d } from './tres.js';
 // Tablero de brazos (4, 6 u 8). Una casilla mide 100 unidades; cada vista gira para dejar tu casa abajo.
 const SIZE = { 4: { half: 562, home: 495, scale: 1.25 }, 6: { half: 690, home: 560, scale: 1 }, 8: { half: 790, home: 670, scale: 0.88 } };
 const local = new WeakMap();
-/** Centros de las casillas: ring en orden de avance, lanes[brazo] y homes[brazo]. */
+/** Se avanza hacia la derecha desde la casa de abajo. Centros de las casillas: ring en orden de avance, lanes[brazo] y homes[brazo]. */
 export function layout(arms, bottom = 0) {
-  const inner = 150 / Math.tan(Math.PI / arms); const { half, home, scale } = SIZE[arms]; const angle = (arm) => Math.PI + ((arm - bottom) * 2 * Math.PI) / arms;
-  const at = (turn, side, out) => [out * Math.sin(turn) + side * Math.cos(turn), side * Math.sin(turn) - out * Math.cos(turn)];
+  const inner = 150 / Math.tan(Math.PI / arms); const { half, home, scale } = SIZE[arms]; const angle = (arm) => Math.PI - ((arm - bottom) * 2 * Math.PI) / arms;
+  const at = (turn, side, out) => [out * Math.sin(turn) - side * Math.cos(turn), -side * Math.sin(turn) - out * Math.cos(turn)];
   const all = Array.from({ length: arms }, (_, arm) => angle(arm)); const rows = [50, 150, 250, 350];
   return { half, inner, scale, ring: all.flatMap((turn) => [...rows.map((row) => at(turn, -100, inner + row)), at(turn, 0, inner + 350), ...rows.toReversed().map((row) => at(turn, 100, inner + row))]),
     lanes: all.map((turn) => [250, 150, 50].map((row) => at(turn, 0, inner + row))), goals: all.map((turn) => at(turn, 0, inner - 78)), turns: all,
-    homes: all.map((turn) => { const mid = turn + Math.PI / arms; const gap = 50 * scale; return { center: at(mid, 0, home), slots: [[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([x, y]) => at(mid, x * gap, home + y * gap)) }; }) };
+    homes: all.map((turn) => { const mid = turn - Math.PI / arms; const gap = 50 * scale; return { center: at(mid, 0, home), slots: [[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([x, y]) => at(mid, x * gap, home + y * gap)) }; }) };
 }
 const SPREAD = { 1: [[0, 0]], 2: [[-21, 0], [21, 0]], 3: [[-20, -18], [20, -18], [0, 20]], 4: [[-20, -20], [20, -20], [-20, 20], [20, 20]] };
 
 export function render(el, g, ctx) {
   const st = local.get(el) || {}; local.set(el, st); if (ctx.watch) st.sel = null;
+  if (st.arms && st.arms !== g.arms) { st.sel = null; close3d(); } st.arms = g.arms; // otro tablero: la escena 3D se vuelve a armar
+  const people = g.players.filter((player) => !player.vacant).length; const sizes = [4, 6, 8].filter((size) => size >= people);
   const own = g.players.findIndex((player) => player.id === ctx.id); const map = layout(g.arms, g.players[own]?.arm);
   const sel = st.sel; const at = sel ? g.pieces[sel.player]?.[sel.piece] : null;
   const choose = (next) => { if (ctx.watch) return; st.sel = next; render(el, g, ctx); };
@@ -84,13 +86,14 @@ export function render(el, g, ctx) {
   const tipNext = next === g.ring ? 'Entrar a su camino final' : next === g.max ? 'Meter a la meta' : 'Sacar de casa';
   const none = !sel; const winner = g.winner === null || g.winner === undefined ? null : g.players[g.winner];
   mount(el,
-    playersBar(g.players, { me: ctx.id, winner: winner?.id, meta: (player, index) => `${g.pieces[index].filter((pos) => pos === g.max).length}/4` }),
+    playersBar(g.players, { me: ctx.id, winner: winner?.id, hide: (player, index) => player.vacant && g.pieces[index].every((pos) => pos < 0), meta: (player, index) => `${g.pieces[index].filter((pos) => pos === g.max).length}/4` }),
     ctx.tres ? board3d(el, 'race', { g, map, sel, same, cellOf, zones, tap, choose, move }, 'Tablero') : flat(),
     h('div', { class: 'paw-controls' }, die(g.die, ctx.watch ? 'Dado' : 'Tirar dado', () => ctx.send({ type: 'roll' }), ctx.watch),
       ctx.watch ? null : toolbar(iconButton('enter', tipNext, () => move(actor, next), { disabled: next === null }),
         iconButton('send', g.die ? `Avanzar ${g.die}` : 'Avanzar lo que salga', () => move(sel, goal), { disabled: none || !g.die || at >= g.max, primary: !none && Boolean(g.die), label: !none && g.die ? String(g.die) : undefined }),
         iconButton('left', 'Retroceder una', () => step(-1), { disabled: none || at < 0 }), iconButton('right', 'Avanzar una', () => step(1), { disabled: none || at >= g.max }),
         iconButton('home', 'Regresar a casa', () => move(sel, -1), { disabled: none || at < 0 }), iconButton('undo', 'Deshacer', () => ctx.send({ type: 'undo' }), { disabled: !g.canUndo }))),
+    !ctx.watch && sizes.length > 1 ? segmented('Colores del tablero', sizes.map((size) => ({ value: size, label: String(size), html: ' ', tip: `Tablero de ${size} colores` })), g.arms, (size) => ctx.send({ type: 'size', arms: size })) : null,
     status(winner ? (winner.id === ctx.id ? 'Ganaste' : `Ganó ${winner.name}`) : ctx.watch ? '' : sel ? 'Toca a dónde va' : 'Toca una ficha'),
   );
 }

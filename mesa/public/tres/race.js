@@ -1,7 +1,6 @@
 // No te enojes en 3D. La partida, los textos y lo que hace cada toque llegan en model (race.js); aquí solo se dibuja.
 // Una casilla mide 1 unidad: layout() usa 100. La cara de arriba del tablero está en y=0.
 import { THREE, canvasTexture, pawnGeometry, slab } from './escena.js';
-const GOLD = 0xf2b632;
 const TOP = { cell: 0.16, home: 0.15, goal: 0.34 };
 const SIZE = 0.37; // radio de un peón solo
 const LIFT = 0.3; // altura del peón elegido
@@ -15,10 +14,10 @@ export function create(stage) {
   const { scene } = stage; const pawns = new Map(); const badges = new Map(); let board = null; let dark = null;
   const spot = ([x, z], y, dx = 0, dz = 0) => new THREE.Vector3(x / 100 + dx, y, z / 100 + dz);
   const matte = () => stage.material(0xffffff, { roughness: 0.9 });
-  const gold = new THREE.MeshBasicMaterial({ color: GOLD });
+  const mark = new THREE.MeshBasicMaterial(); // elegido y destino: color de la tinta, que contrasta con los ocho
   const mesh = (geometry, material, position) => { const node = new THREE.Mesh(geometry, material); if (position) node.position.copy(position); node.receiveShadow = true; scene.add(node); return node; };
   const many = (geometry, places, y) => { const node = new THREE.InstancedMesh(geometry, matte(), places.length); const at = new THREE.Matrix4(); places.forEach((place, index) => node.setMatrixAt(index, at.setPosition(spot(place, y)))); node.receiveShadow = true; scene.add(node); return node; };
-  const ring = (radius, tube) => { const node = mesh(new THREE.TorusGeometry(radius, tube, 10, 64).rotateX(Math.PI / 2), gold); node.visible = false; return node; };
+  const ring = (radius, tube) => { const node = mesh(new THREE.TorusGeometry(radius, tube, 10, 64).rotateX(Math.PI / 2), mark); node.visible = false; return node; };
 
   // Lo que se toca: volúmenes sin dibujar. Una casilla ocupada responde también en el cuerpo de sus peones.
   const disc = new THREE.CylinderGeometry(0.5, 0.5, TOP.cell, 12).translate(0, TOP.cell / 2, 0); const tall = new THREE.CylinderGeometry(0.4, 0.4, 1, 12).translate(0, 0.5, 0); const unseen = new THREE.MeshBasicMaterial();
@@ -47,13 +46,13 @@ export function create(stage) {
   }
   function paint({ g }) {
     const now = matchMedia('(prefers-color-scheme: dark)').matches; if (now === dark) return; dark = now;
-    const mix = (from, to, amount) => from.clone().lerp(to, amount); const surface = stage.css('--surface'); const ink = stage.css('--ink'); const tone = g.players.map((_, index) => stage.css(`--p${index % 8}`));
+    const mix = (from, to, amount) => from.clone().lerp(to, amount); const surface = stage.css('--surface'); const ink = stage.css('--ink'); mark.color.copy(ink); const tone = g.players.map((_, index) => stage.css(`--p${index % 8}`));
     const game = stage.css('--ga'); const base = dark ? surface : mix(surface, ink, 0.2); const coin = dark ? mix(surface, ink, 0.16) : mix(surface, ink, 0.08); // la luz aclara: en claro no se parte de blanco puro
     board.body.material.color.copy(base); board.track.color.copy(dark ? mix(surface, game, 0.16) : mix(stage.css('--gc'), ink, 0.12));
     for (let cell = 0; cell < g.ring; cell++) board.cells.setColorAt(cell, coin);
     g.players.forEach((player, index) => {
-      board.cells.setColorAt(player.arm * (g.ring / g.arms) + 5, tone[index]); for (let step = 0; step < 3; step++) board.cells.setColorAt(g.ring + index * 3 + step, mix(coin, tone[index], 0.55));
-      board.homes[index].plate.material.color.copy(tone[index]); board.homes[index].tray.material.color.copy(mix(base, tone[index], 0.22)); for (let slot = 0; slot < 4; slot++) board.slots.setColorAt(index * 4 + slot, mix(base, tone[index], 0.5));
+      board.cells.setColorAt(player.arm * (g.ring / g.arms) + 5, tone[index]); for (let step = 0; step < 3; step++) board.cells.setColorAt(g.ring + index * 3 + step, mix(coin, tone[index], 0.9));
+      board.homes[index].plate.material.color.copy(tone[index]); board.homes[index].tray.material.color.copy(mix(base, tone[index], 0.8)); for (let slot = 0; slot < 4; slot++) board.slots.setColorAt(index * 4 + slot, mix(coin, tone[index], 0.14));
       board.paints[index].color.copy(tone[index]);
     });
     board.cells.instanceColor.needsUpdate = true; board.slots.instanceColor.needsUpdate = true;
@@ -76,7 +75,7 @@ export function create(stage) {
   function place(model, { player, piece, pos }, at, size, shown = true) {
     const id = `${player}-${piece}`; let pawn = pawns.get(id); const chosen = Boolean(model.same(model.sel, { player, piece })); if (chosen) at.y += LIFT; size *= SIZE * (chosen ? 1.1 : 1);
     if (!pawn) {
-      const node = new THREE.Group(); const body = new THREE.Mesh(board.pawn, board.paints[player]); body.castShadow = body.receiveShadow = true; const halo = new THREE.Mesh(board.halo, gold); node.add(body, halo); node.position.copy(at); node.scale.setScalar(size); scene.add(node);
+      const node = new THREE.Group(); const body = new THREE.Mesh(board.pawn, board.paints[player]); body.castShadow = body.receiveShadow = true; const halo = new THREE.Mesh(board.halo, mark); node.add(body, halo); node.position.copy(at); node.scale.setScalar(size); scene.add(node);
       pawn = { node, halo, pos, at, size, route: [] }; pawns.set(id, pawn);
     } else if (pawn.pos !== pos) { pawn.route = [...steps(model, player, pawn.pos, pos), at]; pawn.until = performance.now() + TRIP; Object.assign(pawn, { pos, at, size }); hop(pawn); }
     else if (!pawn.at.equals(at) || pawn.size !== size) { const busy = pawn.route.length; Object.assign(pawn, { at, size }); if (busy) pawn.route[busy - 1] = at; else stage.tween(pawn.node, { position: at, scale: size }, { ms: 220 }); }
