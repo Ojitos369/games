@@ -34,3 +34,8 @@ test('una ronda completa con un mazo de solo nombres', () => {
   action(s, 'a', { type: 'guess', cardId: target }, P);
   assert.equal(s.phase, 'won'); assert.equal(s.winner.id, 'a'); assert.equal(s.winner.card.image, '');
 });
+test('reiniciar conserva el mazo elegido y los mazos iniciales son válidos', async () => {
+  const { DECKS } = await import('../public/temas.js'); const { checkDeck } = await import('../public/mazos-guardados.js'); assert.equal(DECKS.length, 4);
+  const people = [{ id: 'a', name: 'ANA' }, { id: 'b', name: 'BETO' }];
+  for (const { cards } of DECKS) { const deck = checkDeck(cards.map(([name, image]) => ({ name, image }))); assert.equal(deck.length, 24); const s = init(people, true); action(s, 'a', { type: 'deck', cards: deck }, people); assert.equal(init(people, true, s).deck[0].name, cards[0][0]); }
+});

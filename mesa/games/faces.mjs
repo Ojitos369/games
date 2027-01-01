@@ -43,9 +43,10 @@ function startRound(s, players) {
   addLog(s, 'Mesa', `Comenzó la ronda ${s.round}.`);
 }
 
-export function init(players, free = true) {
+/** previous: partida que se reinicia; conserva el mazo elegido. */
+export function init(players, free = true, previous) {
   if (!Array.isArray(players) || players.length < 1) throw new Error('La sala necesita un usuario.');
-  return { phase: 'config', free: Boolean(free), host: players[0]?.id ?? null, deck: makeDeck(),
+  return { phase: 'config', free: Boolean(free), host: players[0]?.id ?? null, deck: previous?.deck ?? makeDeck(),
     secret: {}, discarded: {}, order: [], names: {}, turn: null, round: 1,
     questions: [], log: [], winner: null, lastGuess: null };
 }
