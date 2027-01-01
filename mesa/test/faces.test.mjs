@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { action, init, view } from '../games/faces.mjs';
+const P = [{ id: 'a', name: 'ANA' }, { id: 'b', name: 'BETO' }];
+const JPEG = 'data:image/jpeg;base64,/9j/AAAA';
+const deck = (s, cards) => action(s, 'a', { type: 'deck', cards }, P);
+const pair = (image) => [{ name: 'Uno', image }, { name: 'Dos' }];
+
+test('sin imagen, emoji o JPEG', () => {
+  for (const image of [undefined, '', '🍳', '⭐', '🗝️', '👨‍👩‍👧‍👦', '🇲🇽', '👍🏽', JPEG]) {
+    const s = deck(init(P), pair(image));
+    assert.deepEqual(s.deck.map((card) => card.image), [image ?? '', '']);
+  }
+});
+test('rechaza texto, HTML, URL y otros formatos como imagen', () => {
+  for (const image of ['hola', 'A', '123', '<img src=x>', 'https://x.test/a.jpg', 'javascript:alert(1)', 'data:image/png;base64,iVBOR', 'data:image/svg+xml,<svg/>', '🍳x', ' ', '🍳'.repeat(9), 7, {}, `${JPEG}${'A'.repeat(80_000)}`]) {
+    assert.throws(() => deck(init(P), pair(image)), /emoji o una foto/, String(image).slice(0, 30));
+  }
+});
+test('de 2 a 24 cartas con nombres distintos', () => {
+  const many = (n) => Array.from({ length: n }, (_, i) => ({ name: `Carta ${i}` }));
+  assert.equal(deck(init(P), many(24)).deck.length, 24);
+  for (const bad of [many(1), many(25), null, [{ name: 'Olla' }, { name: ' olla ' }], [{ name: 'Olla' }, { name: '  ' }]]) assert.throws(() => deck(init(P), bad));
+  assert.equal(deck(init(P), [{ name: 'x'.repeat(60) }, { name: 'y' }]).deck[0].name.length, 40);
+  assert.throws(() => action(init(P), 'b', { type: 'deck', cards: many(2) }, P), /Solo quien creó/);
+});
+test('una ronda completa con un mazo de solo nombres', () => {
+  const s = deck(init(P, false), [{ name: 'Cuchara' }, { name: 'Sartén' }, { name: 'Colador' }]);
+  action(s, 'a', { type: 'begin' }, P);
+  const target = view(s, 'b').secret; assert.ok(target);
+  action(s, 'a', { type: 'ask', text: '¿Es de metal?' }, P);
+  action(s, 'b', { type: 'answer', questionId: view(s, 'b').question.id, answer: 'Sí' }, P);
+  action(s, 'b', { type: 'guess', cardId: s.deck.find((card) => card.id !== s.secret.a).id }, P);
+  action(s, 'a', { type: 'guess', cardId: target }, P);
+  assert.equal(s.phase, 'won'); assert.equal(s.winner.id, 'a'); assert.equal(s.winner.card.image, '');
+});

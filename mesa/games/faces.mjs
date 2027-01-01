@@ -1,17 +1,7 @@
 import { randomInt } from 'node:crypto';
+import { checkDeck, cleanText, ORIGINALS } from '../public/mazos-guardados.js';
 
-const MAX_CARDS = 24;
-const MAX_IMAGE = 80_000;
-const DEFAULT_CARDS = [
-  ['Lola', '🌼'], ['Bruno', '🧢'], ['Mina', '🦊'], ['Teo', '🎈'],
-  ['Nora', '🌙'], ['Paco', '🍀'], ['Vera', '⭐'], ['Simón', '🎒'],
-];
-const originalImages = new Set(DEFAULT_CARDS.map(([, image]) => image));
-const makeDeck = () => DEFAULT_CARDS.map(([name, image], i) => ({ id: `original-${i + 1}`, name, image }));
-const cleanText = (value, max) => typeof value === 'string'
-  ? value.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max) : '';
-const validImage = (image) => typeof image === 'string' && (originalImages.has(image)
-  || (image.length <= MAX_IMAGE && /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(image)));
+const makeDeck = () => ORIGINALS.map(([name, image], i) => ({ id: `original-${i + 1}`, name, image }));
 const cardView = ({ id, name, image }) => ({ id, name, image });
 const requirePlayer = (players, id) => {
   if (!Array.isArray(players) || !players.some((p) => p.id === id)) throw new Error('No estás en esta sala.');
@@ -66,14 +56,7 @@ export function action(s, id, a = {}, players) {
   const me = players.find((p) => p.id === id);
   if (a.type === 'deck') {
     if (id !== s.host || s.phase !== 'config') throw new Error('Solo quien creó la sala puede preparar el mazo.');
-    if (!Array.isArray(a.cards) || a.cards.length < 2 || a.cards.length > MAX_CARDS) throw new Error('El mazo debe tener entre 2 y 24 personajes.');
-    const names = new Set();
-    s.deck = a.cards.map((card, i) => {
-      const name = cleanText(card?.name, 40); const key = name.toLocaleLowerCase('es');
-      if (!name || names.has(key)) throw new Error('Cada personaje necesita un nombre distinto.');
-      if (!validImage(card?.image)) throw new Error('Cada foto debe ser JPEG comprimido o un avatar original.');
-      names.add(key); return { id: `card-${i + 1}`, name, image: card.image };
-    });
+    s.deck = checkDeck(a.cards).map((card, i) => ({ id: `card-${i + 1}`, ...card }));
     addLog(s, me.name, 'Actualizó el mazo.'); return s;
   }
   if (a.type === 'begin' || a.type === 'start' || a.type === 'next') {
