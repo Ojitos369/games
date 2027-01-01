@@ -1,183 +1,339 @@
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
-import { resolve, join, extname, normalize, sep } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { resolve, join, extname, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
+import { WebSocket, WebSocketServer } from 'ws';
 
-const ROOT = resolve(fileURLToPath(new URL('.', import.meta.url)));
-const PUBLIC = join(ROOT, 'public');
+const ROOT = fileURLToPath(new URL('.', import.meta.url));
+const PUBLIC = resolve(ROOT, 'public');
 const PORT = Number(process.env.PORT || 8080);
 const MAX_BODY = 5 * 1024 * 1024;
 const MAX_PLAYERS = 8;
 const IDLE_MS = 3 * 60 * 1000;
+const MAX_ROOMS = 1000;
+const MAX_SOCKETS = 2000;
 const games = new Set(['pigs', 'faces', 'colors', 'tiles', 'trio', 'pairs']);
 const loaded = new Map();
 const rooms = new Map();
+const sessions = new Map();
 const rates = new Map();
-
-const json = (res, code, body) => {
-  res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
-  res.end(JSON.stringify(body));
+const sockets = new Set();
+const wsServer = new WebSocketServer({ noServer: true, maxPayload: MAX_BODY, perMessageDeflate: false });
+const headers = {
+  'content-security-policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' ws: wss:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'no-referrer',
 };
-const error = (res, code, message) => json(res, code, { error: message });
+const json = (res, code, value) => {
+  res.writeHead(code, { ...headers, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+  res.end(JSON.stringify(value));
+};
+const fail = (message) => { throw new Error(message); };
+const messageOf = (err) => err instanceof Error ? err.message : 'Solicitud inválida';
+const validObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const token = () => randomBytes(24).toString('base64url');
-const safeRoom = (value) => String(value || '').trim().toLowerCase();
-const safeName = (value) => String(value || '').trim().replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 40);
-const safeId = (value) => typeof value === 'string' && /^[a-zA-Z0-9_-]{10,80}$/.test(value);
+const ipOf = (req) => String(req.headers['cf-connecting-ip'] || req.socket.remoteAddress || 'unknown').slice(0, 64);
 
-function allowRequest(req) {
-  const key = req.socket.remoteAddress || 'unknown';
+function allowRequest(ip) {
   const now = Date.now();
-  const entry = rates.get(key) || { at: now, count: 0 };
-  if (now - entry.at > 60_000) { entry.at = now; entry.count = 0; }
-  entry.count += 1;
-  rates.set(key, entry);
-  return entry.count <= 120;
+  let entry = rates.get(ip);
+  if (!entry || now - entry.at >= 60_000) {
+    if (!entry && rates.size >= 10000) return false;
+    entry = { at: now, count: 0 };
+    rates.set(ip, entry);
+  }
+  return ++entry.count <= 240;
 }
 
 async function body(req) {
-  const length = Number(req.headers['content-length'] || 0);
-  if (length > MAX_BODY) throw new Error('El cuerpo supera 5 MB');
+  if (Number(req.headers['content-length'] || 0) > MAX_BODY) fail('El cuerpo supera 5 MB');
   const chunks = [];
-  let total = 0;
+  let size = 0;
   for await (const chunk of req) {
-    total += chunk.length;
-    if (total > MAX_BODY) throw new Error('El cuerpo supera 5 MB');
+    size += chunk.length;
+    if (size > MAX_BODY) fail('El cuerpo supera 5 MB');
     chunks.push(chunk);
   }
-  if (!total) return {};
-  try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); }
-  catch { throw new Error('JSON inválido'); }
+  try {
+    const value = size ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {};
+    if (!validObject(value)) fail('JSON inválido');
+    return value;
+  } catch { fail('JSON inválido'); }
 }
 
 async function gameModule(id) {
-  if (!games.has(id)) throw new Error('Juego no disponible');
-  if (!loaded.has(id)) loaded.set(id, import(pathToFileURL(join(ROOT, 'games', `${id}.mjs`)).href));
+  if (!games.has(id)) fail('Juego no disponible');
+  if (!loaded.has(id)) {
+    const promise = import(new URL(`./games/${id}.mjs`, import.meta.url));
+    loaded.set(id, promise);
+    promise.catch(() => loaded.delete(id));
+  }
   return loaded.get(id);
 }
 
-function findPlayer(tokenValue) {
-  if (!safeId(tokenValue)) throw new Error('Token inválido');
-  for (const room of rooms.values()) {
-    const player = room.players.find((p) => p.token === tokenValue);
-    if (player) return { room, player };
+// Serializa las operaciones que pueden esperar una importación.
+let pending = Promise.resolve();
+let queued = 0;
+function transact(fn) {
+  if (queued >= 256) return Promise.reject(new Error('Servidor ocupado'));
+  queued++;
+  const result = pending.then(fn);
+  pending = result.catch(() => {}).finally(() => { queued--; });
+  return result;
+}
+
+function findPlayer(value) {
+  if (typeof value !== 'string' || !/^[a-zA-Z0-9_-]{32}$/.test(value)) fail('Token inválido');
+  const found = sessions.get(value);
+  if (!found || rooms.get(found.room.name) !== found.room) fail('Sesión no encontrada');
+  return found;
+}
+function resetLobby(room) {
+  room.game = null;
+  room.state = null;
+  room.roster = null;
+  room.free = true;
+}
+function removePlayer(room, player) {
+  sessions.delete(player.token);
+  room.players = room.players.filter((p) => p !== player);
+  for (const ws of player.sockets) {
+    ws.player = null;
+    ws.close(1000, 'Sesión terminada');
   }
-  throw new Error('Sesión no encontrada');
+  player.sockets.clear();
+  if (room.game) resetLobby(room);
+  room.host = room.players[0]?.id || null;
+  room.rev++;
 }
-
 function cleanRoom(room) {
+  if (rooms.get(room.name) !== room) return;
   const now = Date.now();
-  for (const player of room.players) if (now - player.seen > IDLE_MS) player.active = false;
-  const active = room.players.filter((p) => p.active);
-  if (!active.length) { rooms.delete(room.name); return; }
-  if (!active.some((p) => p.id === room.host)) room.host = active[0].id;
+  for (const player of [...room.players]) {
+    if (!player.sockets.size && now - player.seen > IDLE_MS) removePlayer(room, player);
+  }
+  if (!room.players.length && rooms.get(room.name) === room) rooms.delete(room.name);
 }
-
-function publicPlayers(room) { return room.players.filter((p) => p.active).map(({ id, name }) => ({ id, name })); }
-
-async function snapshot(room, playerId) {
-  cleanRoom(room);
-  const players = publicPlayers(room);
-  const g = room.game && room.state ? (await gameModule(room.game)).view(room.state, playerId) : null;
-  return { id: playerId, room: room.name, host: room.host, players, game: room.game, g, rev: room.rev };
+function playersOf(room) {
+  return (room.roster || room.players).map(({ id, name }) => ({ id, name }));
 }
-
-function checkRoom(value) {
-  const room = safeRoom(value);
-  if (!/^[a-z0-9_-]{1,32}$/.test(room)) throw new Error('Sala inválida');
-  return room;
+async function snapshot(room, id) {
+  const g = room.game ? (await gameModule(room.game)).view(room.state, id) : null;
+  return { id, room: room.name, host: room.host, players: playersOf(room), game: room.game, free: room.free, g, rev: room.rev };
 }
-
-async function join(input) {
-  const roomName = checkRoom(input.room);
-  const name = safeName(input.name);
-  if (!name) throw new Error('Escribe un nombre');
+function send(ws, value) {
+  if (ws.readyState !== WebSocket.OPEN) return;
+  if (ws.bufferedAmount > MAX_BODY) { ws.terminate(); return; }
+  ws.send(JSON.stringify(value));
+}
+async function broadcast(room) {
+  for (const player of room.players) {
+    if (!player.sockets.size) continue;
+    const view = await snapshot(room, player.id);
+    for (const ws of player.sockets) send(ws, view);
+  }
+}
+async function joinRoom(input) {
+  const name = typeof input.name === 'string' ? input.name.trim().replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 40) : '';
+  const roomName = typeof input.room === 'string' ? input.room.trim().toLowerCase() : '';
+  if (!/^[a-z0-9_-]{1,32}$/.test(roomName)) fail('Sala inválida');
+  if (!name) fail('Escribe un nombre');
+  let room = rooms.get(roomName);
+  if (room) { cleanRoom(room); room = rooms.get(roomName); }
   if (input.token) {
     const found = findPlayer(input.token);
-    if (found.room.name !== roomName) throw new Error('El token pertenece a otra sala');
-    found.player.name = name;
-    found.player.active = true;
+    if (found.room !== room) fail('El token pertenece a otra sala');
     found.player.seen = Date.now();
-    return { room: found.room, player: found.player };
+    return { ...await snapshot(room, found.player.id), token: found.player.token };
   }
-  let room = rooms.get(roomName);
-  if (!room) { room = { name: roomName, players: [], host: null, game: null, state: null, rev: 0 }; rooms.set(roomName, room); }
-  cleanRoom(room);
-  if (room.players.filter((p) => p.active).length >= MAX_PLAYERS) throw new Error('La sala está llena');
-  const player = { id: `p_${randomBytes(12).toString('base64url')}`, token: token(), name, active: true, seen: Date.now() };
+  if (!room) {
+    if (rooms.size >= MAX_ROOMS) fail('No hay espacio para más salas');
+    room = { name: roomName, players: [], host: null, game: null, state: null, roster: null, free: true, rev: 0 };
+    rooms.set(roomName, room);
+  }
+  if (room.game) fail('La partida ya comenzó');
+  if (room.players.length >= MAX_PLAYERS) fail('La sala está llena');
+  const player = { id: `p_${randomBytes(12).toString('base64url')}`, token: token(), name, seen: Date.now(), sockets: new Set() };
   room.players.push(player);
-  if (!room.host) room.host = player.id;
-  room.rev += 1;
-  return { room, player };
+  sessions.set(player.token, { room, player });
+  room.host ||= player.id;
+  room.rev++;
+  await broadcast(room);
+  return { ...await snapshot(room, player.id), token: player.token };
 }
 
-async function action(input) {
-  const found = findPlayer(input.token);
-  const { room, player } = found;
+async function perform(input) {
+  const { room, player } = findPlayer(input.token);
   cleanRoom(room);
-  player.active = true; player.seen = Date.now();
-  const a = input.a && typeof input.a === 'object' ? input.a : {};
+  if (!sessions.has(player.token)) fail('Sesión no encontrada');
+  player.seen = Date.now();
+  const a = input.a ?? input;
+  if (!validObject(a) || typeof a.type !== 'string') fail('Acción inválida');
   if (a.type === 'leave') {
-    room.players = room.players.filter((p) => p.id !== player.id);
-    if (room.host === player.id) room.host = room.players.find((p) => p.active)?.id || null;
-    room.rev += 1;
-    if (!room.players.length) { rooms.delete(room.name); return { id: player.id, room: room.name, host: null, players: [], game: null, g: null, rev: room.rev }; }
-    return snapshot(room, room.players.find((p) => p.active)?.id || player.id);
+    const id = player.id;
+    // Entrega al autor una vista vacía antes de invalidar sus sockets.
+    const result = { id, room: room.name, host: null, players: [], game: null, free: true, g: null, rev: room.rev + 1 };
+    for (const ws of player.sockets) send(ws, result);
+    removePlayer(room, player);
+    if (!room.players.length) rooms.delete(room.name);
+    else await broadcast(room);
+    return result;
   }
-  if (a.type === 'start') {
-    if (room.host !== player.id) throw new Error('Solo la persona anfitriona puede iniciar');
-    if (a.game === 'lobby') { room.game = null; room.state = null; }
-    else {
-      if (!games.has(a.game)) throw new Error('Juego no disponible');
-      const mod = await gameModule(a.game);
-      room.game = a.game; room.state = mod.init(publicPlayers(room));
+  if (a.type === 'start' || a.type === 'lobby' || a.type === 'restart') {
+    if (room.host !== player.id) fail('Solo la persona anfitriona puede cambiar la partida');
+    if (a.type === 'lobby' || (a.type === 'start' && a.game === 'lobby')) {
+      resetLobby(room);
+    } else {
+      const game = a.type === 'restart' ? room.game : (a.game ?? 'faces');
+      if (!game) fail('La sala está en el lobby');
+      const free = a.type === 'restart' ? room.free : (a.free ?? true);
+      if (typeof free !== 'boolean') fail('La opción libre debe ser booleana');
+      const mod = await gameModule(game);
+      const roster = playersOf(room);
+      const state = mod.init(roster, free);
+      room.game = game;
+      room.free = free;
+      room.roster = roster;
+      room.state = state;
     }
-    room.rev += 1;
-  } else if (a.type === 'restart') {
-    if (room.host !== player.id) throw new Error('Solo la persona anfitriona puede reiniciar');
-    if (!room.game) throw new Error('La sala está en el lobby');
-    room.state = (await gameModule(room.game)).init(publicPlayers(room)); room.rev += 1;
-  } else if (room.game && room.state) {
+  } else {
+    if (!room.game) fail('La sala está en el lobby');
     const mod = await gameModule(room.game);
-    mod.action(room.state, player.id, a, publicPlayers(room)); room.rev += 1;
-  } else throw new Error('La sala está en el lobby');
+    const state = structuredClone(room.state);
+    mod.action(state, player.id, a, playersOf(room));
+    for (const key of ['history', 'log']) {
+      if (Array.isArray(state[key]) && state[key].length > 100) state[key] = state[key].slice(-100);
+    }
+    room.state = state;
+  }
+  room.rev++;
+  await broadcast(room);
   return snapshot(room, player.id);
 }
 
 async function serveStatic(req, res) {
   let pathname;
-  try { pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname); } catch { return error(res, 400, 'Ruta inválida'); }
+  try { pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname); }
+  catch { return json(res, 400, { error: 'Ruta inválida' }); }
   if (pathname === '/') pathname = '/index.html';
-  const file = normalize(join(PUBLIC, pathname));
-  if (!file.startsWith(PUBLIC + sep) && file !== PUBLIC) return error(res, 403, 'Ruta no permitida');
+  const file = resolve(PUBLIC, `.${pathname}`);
+  if (!file.startsWith(PUBLIC + sep)) return json(res, 403, { error: 'Ruta no permitida' });
   try {
-    const info = await stat(file);
-    if (!info.isFile()) throw new Error('not file');
-    const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8' };
-    res.writeHead(200, { 'content-type': types[extname(file)] || 'application/octet-stream' });
-    res.end(await readFile(file));
-  } catch { error(res, 404, 'No encontrado'); }
+    if (!(await stat(file)).isFile()) throw new Error();
+    const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.ico': 'image/x-icon' };
+    const data = await readFile(file);
+    res.writeHead(200, { ...headers, 'content-type': types[extname(file).toLowerCase()] || 'application/octet-stream' });
+    res.end(data);
+  } catch { json(res, 404, { error: 'No encontrado' }); }
 }
 
 const server = createServer(async (req, res) => {
   try {
-    if (!allowRequest(req)) return error(res, 429, 'Demasiadas solicitudes');
-    if (req.method === 'GET') return serveStatic(req, res);
-    if (req.method !== 'POST') return error(res, 405, 'Método no permitido');
+    if (!allowRequest(ipOf(req))) return json(res, 429, { error: 'Demasiadas solicitudes' });
+    if (req.method === 'GET') return await serveStatic(req, res);
+    if (req.method !== 'POST') return json(res, 405, { error: 'Método no permitido' });
+    if (!['/api/join', '/api/state', '/api/action'].includes(req.url)) return json(res, 404, { error: 'Ruta no encontrada' });
     const input = await body(req);
-    if (req.url === '/api/join') {
-      const result = await join(input);
-      return json(res, 200, { ...(await snapshot(result.room, result.player.id)), token: result.player.token });
-    }
-    if (req.url === '/api/state') {
-      const found = findPlayer(input.token); found.player.seen = Date.now(); found.player.active = true;
-      return json(res, 200, await snapshot(found.room, found.player.id));
-    }
-    if (req.url === '/api/action') return json(res, 200, await action(input));
-    return error(res, 404, 'Ruta no encontrada');
-  } catch (err) { return error(res, 400, err instanceof Error ? err.message : 'Solicitud inválida'); }
+    const result = await transact(async () => {
+      if (req.url === '/api/join') return joinRoom(input);
+      if (req.url === '/api/action') return perform(input);
+      const { room, player } = findPlayer(input.token);
+      cleanRoom(room);
+      if (!sessions.has(player.token)) fail('Sesión no encontrada');
+      player.seen = Date.now();
+      return snapshot(room, player.id);
+    });
+    json(res, 200, result);
+  } catch (err) {
+    if (!res.headersSent && !res.destroyed) json(res, 400, { error: messageOf(err) });
+  }
 });
 
+server.on('upgrade', (req, socket, head) => {
+  if (req.url !== '/ws' || !allowRequest(ipOf(req)) || sockets.size >= MAX_SOCKETS ||
+      [...sockets].filter((ws) => ws.ip === ipOf(req)).length >= 24) {
+    socket.end('HTTP/1.1 429 Too Many Requests\r\nConnection: close\r\n\r\n');
+    return;
+  }
+  wsServer.handleUpgrade(req, socket, head, (ws) => {
+    ws.ip = ipOf(req);
+    ws.alive = true;
+    sockets.add(ws);
+    const authTimeout = setTimeout(() => ws.close(1008, 'Falta token'), 5000);
+    authTimeout.unref();
+    ws.on('error', () => {});
+    ws.on('pong', () => {
+      ws.alive = true;
+      if (ws.player) ws.player.seen = Date.now();
+    });
+    ws.on('close', () => {
+      clearTimeout(authTimeout);
+      sockets.delete(ws);
+      if (ws.player) {
+        ws.player.sockets.delete(ws);
+        ws.player.seen = Date.now();
+      }
+    });
+    let chain = Promise.resolve();
+    let messages = 0;
+    ws.on('message', (data, binary) => {
+      if (binary || !allowRequest(ws.ip) || messages >= 8) {
+        ws.close(1008, 'Límite de solicitudes');
+        return;
+      }
+      messages++;
+      chain = chain.then(() => transact(async () => {
+        if (ws.readyState !== WebSocket.OPEN) return;
+        let input;
+        try { input = JSON.parse(data.toString()); } catch { fail('JSON inválido'); }
+        if (!validObject(input)) fail('JSON inválido');
+        if (!ws.player) {
+          const { room, player } = findPlayer(input.token);
+          cleanRoom(room);
+          if (!sessions.has(player.token)) fail('Sesión no encontrada');
+          ws.player = player;
+          player.sockets.add(ws);
+          player.seen = Date.now();
+          clearTimeout(authTimeout);
+          send(ws, await snapshot(room, player.id));
+        } else {
+          const a = input.a ?? (input.type === 'lobby' ? input : null);
+          if (!validObject(a)) fail('Acción inválida');
+          await perform({ token: ws.player.token, a });
+        }
+      })).catch((err) => {
+        send(ws, { error: messageOf(err) });
+        if (!ws.player) ws.close(1008, 'Sesión inválida');
+      }).finally(() => { messages--; });
+    });
+  });
+});
+
+const maintenance = setInterval(() => {
+  const now = Date.now();
+  for (const [ip, entry] of rates) if (now - entry.at >= 60_000) rates.delete(ip);
+  for (const ws of sockets) {
+    if (!ws.alive) { ws.terminate(); continue; }
+    ws.alive = false;
+    ws.ping();
+  }
+  void transact(async () => {
+    for (const room of rooms.values()) {
+      const rev = room.rev;
+      cleanRoom(room);
+      if (room.rev !== rev && rooms.get(room.name) === room) await broadcast(room);
+    }
+  }).catch(() => {});
+}, 25_000);
+maintenance.unref();
+server.requestTimeout = 15000;
+server.headersTimeout = 10000;
 server.listen(PORT, () => console.log(`Mesa en http://localhost:${PORT}`));
-process.on('SIGTERM', () => server.close(() => process.exit(0)));
-process.on('SIGINT', () => server.close(() => process.exit(0)));
+function shutdown() {
+  clearInterval(maintenance);
+  for (const ws of sockets) ws.terminate();
+  server.close(() => process.exit(0));
+}
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);
