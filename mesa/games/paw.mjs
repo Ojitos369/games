@@ -90,7 +90,7 @@ export function action(s, id, a, players) {
   if (a.type === 'undo') {
     if (!s.history.length) throw Error('No hay nada que deshacer.');
     const previous = s.history.pop(); const history = s.history;
-    Object.assign(s, copy(previous), { history, board: s.board }); s.message = 'Última acción deshecha.'; return s;
+    Object.assign(s, copy(previous), { history, board: s.board, players: s.players }); s.message = 'Última acción deshecha.'; return s;
   }
   throw Error('Acción no reconocida.');
 }

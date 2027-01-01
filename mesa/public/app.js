@@ -1,8 +1,13 @@
-import { h, icon, iconButton, paintPlayers, segmented, avatar, toast, dialog, confirmAction, hideTip, settled, benched, ownAvatar, portraits, initials } from './ui.js';
+import { h, icon, iconButton, paintPlayers, segmented, avatar, toast, dialog, confirmAction, hideTip, settled, benched, ownAvatar, portraits, initials, mount, table } from './ui.js';
 import { animalPicker } from './pawboard.js';
 import { art } from './art.js';
 import { wants3d, set3d, close3d } from './tres.js';
 
+const MODES = [
+  { value: 'libre', icon: 'free', label: 'Libre', tip: 'Sin turnos ni reglas: el grupo decide' },
+  { value: 'turnos', icon: 'turns', label: 'Turnos', tip: 'Sin reglas, pero cada quien juega en su turno y lo termina' },
+  { value: 'guiado', icon: 'guided', label: 'Guiado', tip: 'El juego lleva turnos y reglas' },
+];
 const games = [
   { id: 'pigs', title: 'Cerditos', min: 1, max: 8 },
   { id: 'faces', title: 'Adivina quién', min: 2, max: 8 },
@@ -92,13 +97,13 @@ function snapshot(state) {
   if (!token || state.rev < lastRev) return;
   announceRoll(state); portraits.clear(); for (const [id, image] of Object.entries(state.avatars || {})) portraits.set(id, image);
   if (roomState?.game && roomState.game === state.game && roomState.deal === state.deal && roomState.free === state.free && roomState.host === state.host && root.querySelector('#game-mount')) {
-    if (state.rev > lastRev) { roomState = state; lastRev = state.rev; settled('game', loadGame); }
+    if (state.rev > lastRev) { roomState = state; lastRev = state.rev; settled('game', loadGame); settled('people', () => paintPeople()); }
     return;
   }
   const changed = state.rev !== lastRev || !root.querySelector('.room');
   roomState = state; lastRev = state.rev ?? lastRev;
   if (state.game && byId[state.game]) selected = state.game;
-  if (changed) renderRoom();
+  if (changed) { renderRoom(); paintPeople(); }
 }
 function online(value) {
   socketReady = value; clearTimeout(offlineTimer);
@@ -169,11 +174,34 @@ function openPortrait() {
   const box = dialog('Tu imagen', animalPicker(portraits.get(roomState.id), (avatar) => { box.close(); if (avatar) localStorage.setItem('sobremesa-avatar', avatar); else localStorage.removeItem('sobremesa-avatar'); act({ type: 'avatar', avatar }); }, 'Tus iniciales', h('b', {}, initials(playerName))));
 }
 const kick = (player) => confirmAction(`¿Sacar a ${player.name}?`, 'leave', 'Sacar', () => act({ type: 'kick', playerId: player.id }));
-/** Todas las personas de la sala, con la opción de sacarlas. */
+let paintPeople = () => {}; // redibuja el diálogo de jugadores si está abierto
+/** Orden de turnos, modo de turnos y personas de la sala, con la opción de sacarlas. */
 function openPeople() {
-  const { players, watchers, out, id } = roomState; const people = [...players.filter((player) => !out.includes(player.id)), ...watchers];
-  const box = dialog('Jugadores', h('ul', { class: 'people' }, people.map((player) => h('li', {}, avatar(player, Math.max(0, players.findIndex((item) => item.id === player.id))), h('span', {}, player.id === id ? 'Tú' : player.name),
-    player.id === id ? null : iconButton('close', `Sacar a ${player.name}`, () => { box.close(); kick(player); }, { danger: true })))));
+  const body = h('div', { class: 'access' }); const box = dialog('Jugadores y turnos', body);
+  const sendOrder = (ids) => { act({ type: 'order', ids }); if (roomState.game === 'faces' && !roomState.free && roomState.g?.phase === 'playing') toast('El orden cambia en la siguiente ronda'); };
+  paintPeople = () => {
+    if (!roomState || roomState.host !== roomState.id) { box.close(); return; }
+    const { players, watchers, id, order, game, free, turns, turn } = roomState; const everyone = new Map([...watchers, ...players].map((player) => [player.id, player]));
+    const move = (at, to) => { const ids = [...order]; [ids[at], ids[to]] = [ids[to], ids[at]]; sendOrder(ids); };
+    const arrow = (name, player, at, to) => { const node = iconButton(name, `${name === 'up' ? 'Antes' : 'Después'}: ${player.name}`, () => move(at, to), { disabled: to < 0 || to >= order.length }); node.dataset.k = `${name}-${player.id}`; return node; };
+    mount(body,
+      game && free ? segmented('Turnos', MODES.slice(0, 2), turns ? 'turnos' : 'libre', (value) => act({ type: 'turns', value: value === 'turnos' })) : null,
+      h('ol', { class: 'people' }, order.map((who, at) => { const player = everyone.get(who); return h('li', { class: who === turn ? 'active' : '', 'data-m': `q-${who}` }, h('b', {}, String(at + 1)), avatar(player, Math.max(0, seatOf(who))), h('span', {}, who === id ? 'Tú' : player.name),
+        order.length > 1 ? [arrow('up', player, at, at - 1), arrow('down', player, at, at + 1)] : null,
+        who === id ? h('i', { class: 'people-gap' }) : iconButton('close', `Sacar a ${player.name}`, () => { box.close(); kick(player); }, { danger: true })); })),
+      order.length > 1 ? iconButton('shuffle', 'Orden al azar', () => { const ids = [...order]; for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; } sendOrder(ids); }, { label: 'Al azar' }) : null);
+  };
+  box.addEventListener('close', () => { paintPeople = () => {}; }); paintPeople();
+}
+/** Lugar de una persona en la mesa: decide su color. */
+const seatOf = (id) => (roomState.game === 'race' ? roomState.g.players : roomState.players).findIndex((player) => player.id === id);
+/** «Por turnos»: de quién es el turno y el botón para terminarlo. Uno lo muestra en su propia mesa. */
+function paintTurn() {
+  const bar = root.querySelector('#turn-bar'); const { turn, players, id, host, game } = roomState; table.turn = turn; if (!bar) return;
+  bar.hidden = !turn || byId[game].deck; if (bar.hidden) { bar.replaceChildren(); return; }
+  const mine = turn === id; const player = players.find((item) => item.id === turn); bar.classList.toggle('mine', mine);
+  mount(bar, avatar(player, seatOf(turn)), h('b', { role: 'status' }, mine ? 'Te toca' : `Le toca a ${player.name}`),
+    mine || host === id ? iconButton('passturn', mine ? 'Terminar turno' : `Pasar el turno de ${player.name}`, () => act({ type: 'endturn' }), { primary: mine }) : null);
 }
 /** Quién mira la partida; juegan en la siguiente ronda. */
 function paintWatchers() {
@@ -192,22 +220,22 @@ function renderRoom() {
   root.replaceChildren(
     h('header', { class: 'topbar' }, brand(), h('h1', { class: 'bar-title' }, game.title), h('span', { class: 'spacer' }),
       iconButton('cube', wants3d() ? 'Vista plana' : 'Vista 3D', () => { set3d(!wants3d()); renderRoom(); }, { pressed: wants3d() }),
-      host ? iconButton('users', 'Jugadores', openPeople) : null,
+      host ? iconButton('users', 'Jugadores y turnos', openPeople) : null,
       host ? iconButton('restart', 'Reiniciar', () => confirmAction('¿Empezar de nuevo?', 'restart', 'Reiniciar', () => act({ type: 'restart' }))) : null,
       host ? iconButton('games', 'Cambiar juego', () => confirmAction('¿Cambiar de juego?', 'games', 'Cambiar', () => act({ type: 'lobby' }))) : null,
       leaveButton()),
-    h('main', { class: 'room playing' }, h('p', { id: 'watchers', class: 'watchers', hidden: true }), h('div', { id: 'game-mount', class: 'game', 'data-g': game.id })),
+    h('main', { class: 'room playing' }, h('p', { id: 'watchers', class: 'watchers', hidden: true }), h('div', { id: 'turn-bar', class: 'turn-bar', hidden: true }), h('div', { id: 'game-mount', class: 'game', 'data-g': game.id })),
   );
   loadGame();
 }
 
 function renderLobby(state, host) {
   const count = state.players.length; const game = byId[selected];
-  const free = game.onlyFree || sessionStorage.getItem(`mode-${selected}`) !== 'false';
+  const modes = game.onlyFree ? MODES.slice(0, 2) : MODES; const mode = modes.find((item) => item.value === sessionStorage.getItem(`modo-${selected}`))?.value || 'libre';
   const fits = count >= game.min; // si sobran, miran y entran en la siguiente ronda
   const hostName = state.players.find((player) => player.id === state.host)?.name || '';
   const start = h('button', { type: 'button', 'data-k': 'start', class: 'btn primary play', html: icon('play'), 'aria-disabled': fits ? undefined : 'true', 'data-tip': fits ? undefined : `Mínimo ${game.min} jugadores`,
-    onclick: () => (fits ? act({ type: 'start', game: selected, free, config: game.deck ? savedDeck(selected) : undefined }) : toast(`Faltan jugadores: mínimo ${game.min}`, true)) }, h('span', {}, 'Jugar'));
+    onclick: () => (fits ? act({ type: 'start', game: selected, free: mode !== 'guiado', turns: mode === 'turnos', config: game.deck ? savedDeck(selected) : undefined }) : toast(`Faltan jugadores: mínimo ${game.min}`, true)) }, h('span', {}, 'Jugar'));
   root.replaceChildren(
     h('header', { class: 'topbar' }, brand(), h('span', { class: 'spacer' }), leaveButton()),
     h('main', { class: 'room lobby' },
@@ -215,23 +243,22 @@ function renderLobby(state, host) {
       h('ul', { class: 'seats', 'aria-label': 'Jugadores' }, state.players.map((player, index) => h('li', { class: player.id === state.id ? 'me' : '' }, (player.id === state.id ? ownAvatar : avatar)(player, index), h('span', {}, player.id === state.id ? 'Tú' : player.name),
         host && player.id !== state.id ? h('button', { type: 'button', class: 'seat-kick', 'data-k': `kick-${player.id}`, html: icon('close'), tip: 'Sacar', 'aria-label': `Sacar a ${player.name}`, onclick: () => kick(player) }) : null))),
       host ? [
+        count > 1 ? iconButton('order', 'Ordenar turnos', openPeople, { label: 'Turnos' }) : null,
         h('div', { class: 'picker', role: 'radiogroup', 'aria-label': 'Juego' }, games.map((item) => h('button', { type: 'button', role: 'radio', 'data-k': `g-${item.id}`, 'data-g': item.id, 'aria-checked': String(item.id === selected), class: `pick${count < item.min ? ' unfit' : ''}`, 'data-tip': count < item.min ? `Para ${range(item)}` : count > item.max ? `Juegan ${item.max}; los demás miran` : undefined,
           onclick: () => { selected = item.id; renderRoom(); root.querySelector(`[data-k="g-${item.id}"]`)?.focus({ preventScroll: true }); } },
         h('span', { class: 'game-art', html: art(item.id) }), h('span', { class: 'game-title' }, item.title)))),
-        h('div', { class: 'launch' }, game.onlyFree ? null : segmented('Modo', [
-          { value: true, icon: 'free', label: 'Libre', tip: 'Sin turnos ni reglas: el grupo decide' },
-          { value: false, icon: 'guided', label: 'Guiado', tip: 'El juego lleva turnos y reglas' },
-        ], free, (value) => { sessionStorage.setItem(`mode-${selected}`, String(value)); renderRoom(); }),
+        h('div', { class: 'launch' }, segmented('Modo', modes, mode, (value) => { sessionStorage.setItem(`modo-${selected}`, value); renderRoom(); }),
           game.deck ? iconButton('settings', 'Mazo y trampas', () => import('./colors.js').then(({ deckDialog }) => deckDialog(selected, savedDeck(selected), 'Listo', () => {})).catch(showError)) : null, start),
       ] : h('p', { class: 'waiting' }, h('i', {}), `${hostName} elige el juego`)),
   );
 }
 function loadGame() {
-  const mountPoint = root.querySelector('#game-mount'); const state = roomState; const watch = watching(); paintWatchers(); paintPlayers(roomState.game === 'race' ? roomState.g?.players : []);
+  const mountPoint = root.querySelector('#game-mount'); const state = roomState; const watch = watching(); paintWatchers(); paintTurn(); paintPlayers(roomState.game === 'race' ? roomState.g?.players : []);
   const id = state.game === 'pigs' && state.free ? 'paw' : state.game === 'flip' ? 'colors' : state.game; // Uno y Uno Flip comparten mesa
   import(`./${id}.js`).then((module) => {
     if (roomState !== state || !mountPoint?.isConnected) return; // llegó otro estado mientras cargaba
-    module.render(mountPoint, state.g, { id: state.id, deal: state.deal, players: state.players, host: state.host, free: Boolean(state.free), tres: wants3d(), watch, send: watch && !(state.game === 'faces' && state.host === state.id) ? () => {} : act });
+    const g = state.turn && state.turn !== state.id && byId[state.game].deck ? { ...state.g, playable: [], canDraw: false, canPass: false } : state.g;
+    module.render(mountPoint, g, { id: state.id, deal: state.deal, players: state.players, host: state.host, free: Boolean(state.free), tres: wants3d(), watch, send: watch && !(state.game === 'faces' && state.host === state.id) ? () => {} : act });
   }).catch((reason) => { console.error(reason); toast('No se pudo abrir el juego', true); });
 }
 

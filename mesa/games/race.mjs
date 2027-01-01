@@ -154,6 +154,8 @@ export function action(s, id, a) {
   s.lastAction = `${s.players[owner].name} · ficha ${a.piece + 1} ${label}.`;
 }
 
+/** El orden de turnos lo lleva la sala: cada quien conserva su brazo y sus fichas. */
+export const reorder = () => {};
 /** Quien pasa a mirar suelta su ficha elegida. */
 export function retire(s, id) { delete s.picks[id]; }
 
