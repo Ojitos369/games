@@ -1,0 +1,24 @@
+name: sobremesa
+services:
+  games:
+    build: .
+    restart: unless-stopped
+    read_only: true
+    mem_limit: 512m
+    ports:
+      - "127.0.0.1:3696:8080"
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:8080/').then(r=>process.exit(r.ok?0:1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 3s
+  tunnel:
+    profiles: [public]
+    image: cloudflare/cloudflared:latest
+    command: tunnel --no-autoupdate --credentials-file /etc/cloudflared/games.json --url http://games:8080 run ${GAMES_TUNNEL_ID}
+    volumes:
+      - "${GAMES_TUNNEL_FILE:-./games.json}:/etc/cloudflared/games.json:ro"
+    restart: unless-stopped
+    depends_on:
+      games:
+        condition: service_healthy
