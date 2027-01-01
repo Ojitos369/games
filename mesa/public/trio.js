@@ -1,12 +1,19 @@
-const CSS = `.trio-game{box-sizing:border-box;font:16px system-ui,sans-serif;color:#252239;background:#fffaf0;border:2px solid #252239;border-radius:22px;padding:clamp(14px,4vw,24px);max-width:520px;width:100%}.trio-game *{box-sizing:border-box}.trio-game h2{margin:0 0 6px}.trio-game p{margin:6px 0 16px}.trio-game button{font:inherit;background:#fff;color:#252239;border:2px solid #252239;border-radius:14px;min-height:48px;padding:8px 14px;font-weight:800;cursor:pointer}.trio-game button:hover{background:#eee6ff}.trio-game button:disabled{cursor:not-allowed;opacity:.48}.trio-game .trio-tools{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}.trio-game .selected{background:#7146ed;color:#fff}.trio-game .trio-board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;max-width:330px}.trio-game .trio-cell{aspect-ratio:1;font-size:clamp(2rem,11vw,3.4rem);padding:0}.trio-game .trio-meta{display:flex;gap:8px;flex-wrap:wrap;font-size:.9rem}`;
-const selected = new WeakMap();
-function styleFor(el) { const style = document.createElement('style'); style.dataset.trio = ''; style.textContent = CSS; return style; }
+import { h, icon, mount, playersBar, segmented, status } from './ui.js';
+const LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
+const mark = (value) => (value === 'X' ? '<svg class="mark mx" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19"/></svg>' : '<svg class="mark mo" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/></svg>');
+const tools = new WeakMap();
 export function render(el, g, ctx) {
-  const choice = selected.get(el) || 'X'; selected.set(el, choice); const style = styleFor(el); el.replaceChildren(style);
-  const box = document.createElement('section'); box.className = 'trio-game';
-  const title = document.createElement('h2'); title.textContent = 'Tres en raya'; box.append(title);
-  const message = document.createElement('p'); message.textContent = g.message; box.append(message);
-  if (g.free) { const tools = document.createElement('div'); tools.className = 'trio-tools'; for (const value of ['X', 'O', 'borrar']) { const button = document.createElement('button'); button.textContent = value === 'borrar' ? 'Borrar' : value; button.className = choice === (value === 'borrar' ? null : value) ? 'selected' : ''; button.onclick = () => { selected.set(el, value === 'borrar' ? null : value); render(el, g, ctx); }; tools.append(button); } box.append(tools); }
-  const board = document.createElement('div'); board.className = 'trio-board'; g.board.forEach((value, index) => { const button = document.createElement('button'); button.className = 'trio-cell'; button.textContent = value || '·'; button.setAttribute('aria-label', `Casilla ${index + 1}${value ? `: ${value}` : ''}`); button.disabled = !g.free && (Boolean(value) || g.turn !== ctx.id || g.finished); button.onclick = () => ctx.send(g.free && choice === null ? { type: 'clear', index } : { type: 'place', index, value: choice }); board.append(button); }); box.append(board);
-  const meta = document.createElement('div'); meta.className = 'trio-meta'; for (const player of g.players) { const item = document.createElement('span'); item.textContent = player.name; meta.append(item); } box.append(meta); el.append(box);
+  const tool = tools.get(el) || g.symbols[ctx.id] || 'X';
+  const winner = g.players.find((player) => g.symbols[player.id] === g.winner);
+  const line = g.winner ? LINES.find((cells) => cells.every((cell) => g.board[cell] === g.winner)) : [];
+  const mine = g.turn === ctx.id && !g.finished;
+  mount(el,
+    playersBar(g.players, { me: ctx.id, turn: g.free || g.finished ? null : g.turn, winner: winner?.id, meta: (player) => h('span', { html: mark(g.symbols[player.id]) }) }),
+    h('div', { class: 'trio-board' }, g.board.map((value, index) => h('button', {
+      type: 'button', 'data-k': `c${index}`, class: `trio-cell${line.includes(index) ? ' win' : ''}`, html: value ? mark(value) : '', 'aria-label': `Casilla ${index + 1}${value ? `: ${value}` : ''}`,
+      disabled: !g.free && (Boolean(value) || !mine), onclick: () => ctx.send(g.free && tool === 'clear' ? { type: 'clear', index } : { type: 'place', index, value: tool }),
+    }))),
+    g.free ? segmented('Marca', [{ value: 'X', html: mark('X'), tip: 'Poner X' }, { value: 'O', html: mark('O'), tip: 'Poner O' }, { value: 'clear', html: icon('eraser'), tip: 'Borrar casilla' }], tool, (value) => { tools.set(el, value); render(el, g, ctx); }) : '',
+    status(g.draw ? 'Empate' : winner ? (winner.id === ctx.id ? 'Ganaste' : `Ganó ${winner.name}`) : ''),
+  );
 }

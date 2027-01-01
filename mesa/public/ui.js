@@ -1,0 +1,153 @@
+// Sistema de interfaz compartido: iconos, tooltips, avisos, diálogos y piezas comunes de los juegos.
+const PATHS = {
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  minus: '<path d="M5 12h14"/>',
+  close: '<path d="m6 6 12 12M18 6 6 18"/>',
+  check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+  enter: '<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M4 12h11m-4-4 4 4-4 4"/>',
+  leave: '<path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M9 12h11m-4-4 4 4-4 4"/>',
+  link: '<path d="M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  share: '<path d="M12 15V4m-4 4 4-4 4 4M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/>',
+  play: '<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>',
+  restart: '<path d="M4 12a8 8 0 1 0 2.5-5.8L4 8.5M4 4v4.5h4.5"/>',
+  games: '<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>',
+  users: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 2.5-6 6-6s6 2.5 6 6M16 5a3.5 3.5 0 0 1 0 6.500M18 14.500c2 .8 3 2.8 3 5.5"/>',
+  undo: '<path d="M8 5 4 9l4 4M4 9h10a6 6 0 0 1 0 12h-3"/>',
+  history: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.500V12l3 2"/>',
+  skip: '<path d="M6 6v12l8-6zM18 6v12"/>',
+  eraser: '<path d="m8 20-4-4a2 2 0 0 1 0-2.800L13.2 4a2 2 0 0 1 2.8 0l4 4a2 2 0 0 1 0 2.800L11 20zM9 8.500l6.5 6.500M8 20h12"/>',
+  trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>',
+  eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
+  hide: '<path d="M4 4l16 16M9.5 5.900A9 9 0 0 1 12 5.500c6 0 9.5 6.5 9.5 6.500a17 17 0 0 1-3 3.700M6 7.600A16 16 0 0 0 2.5 12S6 18.5 12 18.500a9 9 0 0 0 4-.9"/>',
+  draw: '<rect x="4" y="4" width="11" height="16" rx="2.5"/><path d="M19 9v6M16 12h6M9.5 9v6M6.5 12h6" stroke-width="0"/>',
+  draw3: '<rect x="3" y="7" width="9" height="13" rx="2"/><path d="M7 4h7a2 2 0 0 1 2 2v10M19 8v6M16.5 11h5"/>',
+  collect: '<path d="M12 4v10m-4-4 4 4 4-4M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
+  free: '<path d="M5 15c2.5-7 4.5-7 7-3s4.5 4 7-3"/><circle cx="5" cy="17" r="1.5"/><circle cx="19" cy="7" r="1.5"/>',
+  guided: '<path d="M10 6h10M10 12h10M10 18h10"/><path d="m3.5 6 1.2 1.200L7 5M3.5 12l1.2 1.200L7 11M3.5 18l1.2 1.200L7 17"/>',
+  send: '<path d="M5 12h14m-5-5 5 5-5 5"/>',
+  target: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/><path d="M12 1.500v4M12 18.500v4M1.5 12h4M18.5 12h4"/>',
+  image: '<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.7"/><path d="m5 18 5-5 3 3 2.5-2.5 4 4"/>',
+  home: '<path d="m4 11 8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>',
+  left: '<path d="M19 12H5m5-5-5 5 5 5"/>',
+  right: '<path d="M5 12h14m-5-5 5 5-5 5"/>',
+  group: '<rect x="3" y="8" width="8" height="8" rx="2"/><rect x="13" y="8" width="8" height="8" rx="2"/><path d="M10 12h4"/>',
+  ungroup: '<rect x="2.5" y="8" width="7" height="8" rx="2"/><rect x="14.5" y="8" width="7" height="8" rx="2"/><path d="M12 5v14" stroke-dasharray="2 3"/>',
+  hand: '<path d="M7 12V6.500a1.5 1.5 0 0 1 3 0V11m0-6a1.5 1.5 0 0 1 3 0v6m0-5a1.5 1.5 0 0 1 3 0v6m0-3.500a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1c-2.5 0-4-1-5.5-3L4 14.500a1.5 1.5 0 0 1 2.3-1.900L7 13.5"/>',
+  eat: '<path d="M7 3v7a2 2 0 0 0 2 2v9M5 3v5M9 3v5M11 3v7a2 2 0 0 1-2 2M17 3c-2 1-3 4-3 7s1 3 3 3v8z"/>',
+  settings: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+};
+const PIPS = { 1: [[12, 12]], 2: [[8, 8], [16, 16]], 3: [[8, 8], [12, 12], [16, 16]], 4: [[8, 8], [16, 8], [8, 16], [16, 16]], 5: [[8, 8], [16, 8], [12, 12], [8, 16], [16, 16]], 6: [[8, 7.5], [16, 7.5], [8, 12], [16, 12], [8, 16.5], [16, 16.5]] };
+const svg = (body) => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+export const icon = (name) => svg(PATHS[name] || '');
+export const dieFace = (value) => svg(`<rect x="3" y="3" width="18" height="18" rx="5"/>${(PIPS[value] || PIPS[5]).map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.6" fill="currentColor" stroke="none"/>`).join('')}`);
+
+/** h('div', {class, onclick, html, tip, ...atributos}, hijos...) Los textos siempre entran como nodos de texto. */
+export function h(tag, props = {}, ...children) {
+  const el = document.createElement(tag);
+  for (const [key, value] of Object.entries(props || {})) {
+    if (value === undefined || value === null || value === false) continue;
+    if (key === 'class') el.className = value;
+    else if (key === 'html') el.innerHTML = value; // solo para SVG propios, nunca datos de usuario
+    else if (key === 'tip') { el.dataset.tip = value; if (!props['aria-label']) el.setAttribute('aria-label', value); }
+    else if (key.startsWith('on')) el.addEventListener(key.slice(2), value);
+    else el.setAttribute(key, value === true ? '' : value);
+  }
+  el.append(...children.flat().filter((child) => child !== null && child !== undefined && child !== false));
+  return el;
+}
+/** Botón de icono. Deshabilitado usa aria-disabled para que su tooltip siga disponible. */
+export function iconButton(name, tip, onclick, { primary, danger, pressed, disabled, label, html } = {}) {
+  return h('button', {
+    type: 'button', tip, 'data-k': `i-${tip}`, html: html || icon(name),
+    class: `icon-btn${primary ? ' primary' : ''}${danger ? ' danger' : ''}${label ? ' labeled' : ''}`,
+    'aria-pressed': pressed === undefined ? undefined : String(pressed), 'aria-disabled': disabled ? 'true' : undefined,
+    onclick: disabled ? undefined : onclick, 'aria-label': tip,
+  }, label ? h('span', {}, label) : null);
+}
+export function segmented(label, options, value, onpick) {
+  return h('div', { class: 'segmented', role: 'group', 'aria-label': label }, options.map((option) => h('button', {
+    type: 'button', tip: option.tip, 'data-k': `s-${option.tip}`, html: option.html || icon(option.icon), 'aria-label': option.label || option.tip,
+    'aria-pressed': String(option.value === value), onclick: () => onpick(option.value),
+  }, option.label ? h('span', {}, option.label) : null)));
+}
+export const toolbar = (...items) => h('div', { class: 'toolbar', role: 'toolbar', 'aria-label': 'Acciones' }, ...items);
+export const initials = (name) => String(name || '?').trim().split(/\s+/).slice(0, 2).map((part) => [...part][0]).join('').toUpperCase();
+export const avatar = (player, index) => h('span', { class: 'avatar', style: `--p:var(--p${index % 8})`, 'aria-hidden': 'true' }, initials(player.name));
+/** Barra de jugadores común. meta(player,index) devuelve texto o nodo; turn es un id o null. */
+export function playersBar(players, { me, turn = null, meta, winner = null } = {}) {
+  return h('ul', { class: 'players', 'aria-label': 'Jugadores' }, players.map((player, index) => {
+    const active = player.id === turn;
+    const extra = meta?.(player, index);
+    return h('li', { class: `player${active ? ' active' : ''}${player.id === me ? ' me' : ''}${[winner].flat().includes(player.id) ? ' winner' : ''}`, 'aria-current': active ? 'true' : undefined },
+      avatar(player, index), h('span', { class: 'player-name' }, player.id === me ? 'Tú' : player.name), extra !== undefined && extra !== null ? h('span', { class: 'player-meta' }, extra) : null);
+  }));
+}
+export const status = (text) => h('p', { class: 'status', role: 'status' }, text || '');
+
+/** Sustituye el contenido conservando foco, texto y cursor del control activo (data-k). */
+export function mount(el, ...nodes) {
+  const old = el.contains(document.activeElement) ? document.activeElement : null;
+  const key = old?.dataset.k; const range = old && 'selectionStart' in old ? [old.selectionStart, old.selectionEnd] : null;
+  hideTip();
+  el.replaceChildren(...nodes);
+  if (!key) return;
+  const next = [...el.querySelectorAll('[data-k]')].find((node) => node.dataset.k === key);
+  next?.focus({ preventScroll: true });
+  if (range && next?.setSelectionRange && range[0] !== null) next.setSelectionRange(...range);
+}
+
+let toastTimer;
+export function toast(text, error = false) {
+  let box = document.querySelector('.toast');
+  if (!box) { box = h('div', { class: 'toast', role: 'status' }); document.body.append(box); }
+  box.textContent = text; box.classList.toggle('error', error); box.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => box.classList.remove('show'), error ? 4500 : 2000);
+}
+export function dialog(title, ...content) {
+  const box = h('dialog', { class: 'dialog', 'aria-label': title },
+    h('header', {}, h('h2', {}, title), iconButton('close', 'Cerrar', () => box.close())), ...content);
+  box.addEventListener('click', (event) => { if (event.target === box) box.close(); });
+  box.addEventListener('close', () => box.remove());
+  document.body.append(box); hideTip(); box.showModal();
+  return box;
+}
+export function confirmAction(title, name, label, run) {
+  const box = dialog(title, h('button', { type: 'button', class: 'btn danger', html: icon(name), onclick: () => { box.close(); run(); } }, h('span', {}, label)));
+}
+export const showHistory = (lines) => dialog('Movimientos', h('ol', { class: 'history' }, lines.length ? lines.map((line) => h('li', {}, line)) : h('li', {}, 'Nada todavía')));
+
+// Tooltips: hover con ratón, foco con teclado y presión larga en pantalla táctil.
+let tip; let showTimer; let hideTimer; let longPress = false;
+export function hideTip() { clearTimeout(showTimer); clearTimeout(hideTimer); tip?.classList.remove('show'); }
+function showTip(target) {
+  if (!target.isConnected) return;
+  tip ||= h('div', { class: 'tooltip', 'aria-hidden': 'true' });
+  (target.closest('dialog') || document.body).append(tip); // dentro del diálogo para quedar en su capa superior
+  tip.textContent = target.dataset.tip;
+  const r = target.getBoundingClientRect(); const w = tip.offsetWidth; const t = tip.offsetHeight;
+  const below = r.top < t + 14;
+  tip.style.left = `${Math.max(8, Math.min(document.documentElement.clientWidth - w - 8, r.left + r.width / 2 - w / 2))}px`;
+  tip.style.top = `${below ? r.bottom + 8 : r.top - t - 8}px`;
+  tip.classList.add('show');
+}
+const tipOf = (event) => event.target.closest?.('[data-tip]');
+document.addEventListener('pointerover', (event) => {
+  const target = tipOf(event); if (event.pointerType !== 'mouse' || !target || target.contains(event.relatedTarget)) return;
+  hideTip(); showTimer = setTimeout(() => showTip(target), 300);
+});
+document.addEventListener('pointerout', (event) => { const target = tipOf(event); if (event.pointerType === 'mouse' && target && !target.contains(event.relatedTarget)) hideTip(); });
+document.addEventListener('focusin', (event) => { const target = tipOf(event); if (target?.matches(':focus-visible')) showTip(target); });
+document.addEventListener('focusout', hideTip);
+document.addEventListener('pointerdown', (event) => {
+  hideTip(); longPress = false; const target = tipOf(event);
+  if (!target || event.pointerType === 'mouse') return;
+  showTimer = setTimeout(() => { longPress = true; showTip(target); navigator.vibrate?.(8); }, 450);
+});
+document.addEventListener('pointermove', (event) => { if (event.pointerType !== 'mouse' && !longPress && Math.hypot(event.movementX, event.movementY) > 6) clearTimeout(showTimer); });
+const release = () => { clearTimeout(showTimer); if (longPress) { hideTimer = setTimeout(hideTip, 1200); setTimeout(() => { longPress = false; }, 60); } };
+document.addEventListener('pointerup', release);
+document.addEventListener('pointercancel', () => { longPress = false; hideTip(); });
+// Una presión larga solo explica el botón; no debe ejecutarlo.
+document.addEventListener('click', (event) => { if (longPress) { event.preventDefault(); event.stopImmediatePropagation(); longPress = false; } }, true);
+document.addEventListener('contextmenu', (event) => { if (tipOf(event) && event.pointerType !== 'mouse') event.preventDefault(); });
+document.addEventListener('keydown', (event) => { if (event.key === 'Escape') hideTip(); });
