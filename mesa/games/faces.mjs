@@ -14,7 +14,7 @@ const publicCard = (card) => ({ id: card.id, name: card.name, image: card.image 
 const makeDefaultDeck = () => DEFAULT_CARDS.map(([name, image], index) => ({
   id: `original-${index + 1}`, name, image, original: true,
 }));
-const validImage = (image) => typeof image === 'string' && image.startsWith('data:image/jpeg') && image.length <= MAX_IMAGE;
+const validImage = (image, original = false) => typeof image === 'string' && ((original && image.length <= 8) || (image.startsWith('data:image/jpeg') && image.length <= MAX_IMAGE));
 
 export function init(players) {
   const first = players[0]?.id ?? null;
@@ -43,7 +43,7 @@ export function action(s, id, a = {}, players) {
     s.deck = a.cards.map((card, index) => {
       const name = clean(card?.name, `Personaje ${index + 1}`) || `Personaje ${index + 1}`;
       const image = clean(card?.image);
-      if (!validImage(image)) throw new Error('Cada foto debe ser JPEG comprimido de 128 px o usar un avatar original.');
+      if (!validImage(image, Boolean(card?.original))) throw new Error('Cada foto debe ser JPEG comprimido de 128 px o usar un avatar original.');
       const cardId = `custom-${index + 1}-${name.toLowerCase().replace(/[^a-z0-9áéíóúñ]+/gi, '-').slice(0, 24)}`;
       if (seen.has(cardId)) throw new Error('Los nombres del mazo deben ser distintos.');
       seen.add(cardId);
