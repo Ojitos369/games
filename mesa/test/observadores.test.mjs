@@ -128,3 +128,15 @@ for (const [game, free] of [['pigs', true], ['pigs', false], ['colors', true], [
     s = await r.BETO.act('lobby'); assert.equal(s.game, null); await r.BETO.act('leave'); await assert.rejects(r.BETO.see(), /Sesión/);
   }
 });
+test('uno: decirlo a tiempo protege; sin decirlo, cualquiera hace comer dos', async () => {
+  const { init, action, view } = await import('../games/colors.mjs'); const players = [{ id: 'a', name: 'ANA' }, { id: 'b', name: 'BETO' }, { id: 'c', name: 'CARLA' }];
+  for (const free of [true, false]) {
+    const s = init(players, free); const act = (id, a) => action(s, id, a, players); const cut = (id, n) => { s.deck.unshift(...s.hands[id].splice(n)); };
+    assert.throws(() => act('a', { type: 'uno' }), /una o dos/); assert.throws(() => act('b', { type: 'catch', playerId: 'a' }), /una carta/);
+    cut('b', 1); act('c', { type: 'catch', playerId: 'b' }); assert.equal(s.hands.b.length, 3); assert.throws(() => act('c', { type: 'catch', playerId: 'b' }), /una carta/);
+    cut('b', 2); act('b', { type: 'uno' }); cut('b', 1); assert.throws(() => act('a', { type: 'catch', playerId: 'b' }), /sí dijo/); assert.deepEqual(view(s, 'a').uno, ['b']);
+    assert.throws(() => act('b', { type: 'catch', playerId: 'b' }), /una carta/);
+    s.turn = 1; s.pending = null; act('b', { type: 'draw' }); assert.deepEqual(s.uno, []); cut('b', 1); act('a', { type: 'catch', playerId: 'b' }); assert.equal(s.hands.b.length, 3); assert.equal(s.turn, 1);
+    if (free) { act('a', { type: 'undo' }); assert.equal(s.hands.b.length, 1); }
+  }
+});

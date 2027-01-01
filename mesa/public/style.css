@@ -172,3 +172,8 @@ input::placeholder { color: var(--muted); } input:focus { outline: 2.5px solid v
 .watchers { display: flex; align-items: center; justify-content: center; gap: 7px; margin: 0 auto; max-width: 100%; font-size: .86rem; color: var(--muted); } .watchers[hidden] { display: none; }
 .watchers .ico { width: 17px; height: 17px; flex: none; } .watchers span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .player.out { opacity: .5; } .player.out .player-name { text-decoration: line-through; }
+
+/* Uno: cartas que le quedan a cada quien y avisos */
+.cards-left { min-width: 22px; height: 28px; padding: 0 4px; display: grid !important; place-items: center; border-radius: 5px; border: 1.5px solid currentColor; font-size: .82rem; line-height: 1; }
+.cards-left.last { background: var(--danger); border-color: var(--danger); color: var(--bg); } .uno-calls { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.cards-left.said { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }

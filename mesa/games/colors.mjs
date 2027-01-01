@@ -49,8 +49,30 @@ export function init(players, free = true) {
   return { free: Boolean(free), status: 'jugando', deck, discard: [first], hands, turn: 0, direction: 1, color: first.color, value: first.value ?? null, pending: null, winner: null, message: `Empieza ${players[0].name}.`, history: [`Se descubrió ${first.label}.`], undo: [] };
 }
 
+/** Quien avisó «¡Uno!» pierde el aviso en cuanto su mano vuelve a crecer. */
 export function action(s, id, a, players) {
+  const before = Object.fromEntries(Object.entries(s.hands).map(([key, cards]) => [key, cards.length]));
+  move(s, id, a, players);
+  s.uno = (s.uno || []).filter(key => s.hands[key].length <= before[key]);
+  return s;
+}
+function move(s, id, a, players) {
   if (!a || typeof a.type !== 'string') throw new Error('Acción inválida.');
+  if (a.type === 'uno' || a.type === 'catch') { // valen fuera de turno
+    const caller = playerOf(players, id); if (!caller) throw new Error('Ese usuario no está en la sala.');
+    if (!s.free && s.winner) throw new Error('La partida ya terminó.');
+    if (a.type === 'uno') {
+      if (![1, 2].includes(s.hands[id]?.length)) throw new Error('Di «¡Uno!» cuando te queden una o dos cartas.');
+      if (!s.uno?.includes(id)) { s.uno = [...(s.uno || []), id]; s.message = `${caller.name} dijo ¡Uno!`; s.history.push(s.message); }
+      return s;
+    }
+    const target = playerOf(players, a.playerId);
+    if (!target || target === caller || s.out?.includes(target.id) || s.hands[target.id].length !== 1) throw new Error('Solo puede comer quien tiene una carta.');
+    if (s.uno?.includes(target.id)) throw new Error(`${target.name} sí dijo ¡Uno!`);
+    remember(s); const cards = draw(s, 2);
+    if (!cards.length) { s.undo.pop(); throw new Error('No quedan cartas para robar.'); }
+    s.hands[target.id].push(...cards); s.message = `${target.name} no dijo ¡Uno! y come ${cards.length}.`; s.history.push(s.message); return s;
+  }
   requirePlayer(s, players, id, a.type); const hand = s.hands[id]; const player = playerOf(players, id);
   if (!hand) throw new Error('Tu mano no está disponible.');
   if (a.type === 'undo') {
@@ -103,5 +125,5 @@ export function retire(s, id, players) {
 }
 
 export function view(s, id) {
-  return { free: s.free, status: s.status, turn: s.turn, direction: s.direction, color: s.color, value: s.value, pending: clone(s.pending), winner: s.winner, message: s.message, canUndo: s.free && s.undo.length > 0, deckCount: s.deck.length, discardCount: Math.max(0, s.discard.length - 1), discardTop: clone(s.discard.at(-1)), hand: clone(s.hands[id] ?? []), hands: Object.fromEntries(Object.entries(s.hands).map(([playerId, cards]) => [playerId, cards.length])), history: s.history.slice(-8) };
+  return { uno: [...(s.uno || [])], free: s.free, status: s.status, turn: s.turn, direction: s.direction, color: s.color, value: s.value, pending: clone(s.pending), winner: s.winner, message: s.message, canUndo: s.free && s.undo.length > 0, deckCount: s.deck.length, discardCount: Math.max(0, s.discard.length - 1), discardTop: clone(s.discard.at(-1)), hand: clone(s.hands[id] ?? []), hands: Object.fromEntries(Object.entries(s.hands).map(([playerId, cards]) => [playerId, cards.length])), history: s.history.slice(-8) };
 }
