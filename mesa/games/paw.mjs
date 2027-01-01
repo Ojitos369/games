@@ -72,12 +72,11 @@ export function action(s, id, a, players) {
     if (spot !== 'hand' && !SPOTS.has(spot)) throw Error('Destino no válido.');
     begin(s, 'Ficha movida a ' + spotLabel(spot) + '.'); target.spot = spot; return s;
   }
-  if (a.type === 'eat_all' || a.type === 'eat_spot') {
-    const single = a.type === 'eat_spot';
-    if (single && (!SPOTS.has(a.spot) || a.spot === 6)) throw Error('Elige un corral del 1 al 5.');
-    const taken = s.pieces.filter(f => single ? f.spot === a.spot : f.spot !== 'hand' && f.spot !== 6);
+  if (a.type === 'eat_spot') {
+    if (!SPOTS.has(a.spot) || a.spot === 6) throw Error('Elige un corral del 1 al 5.');
+    const taken = s.pieces.filter(f => f.spot === a.spot);
     if (!taken.length) throw Error('Ya no hay fichas para comer.');
-    begin(s, single ? 'Se recogieron las fichas del corral ' + a.spot + '.' : 'Se recogieron todos los corrales.');
+    begin(s, 'Se recogieron las fichas del corral ' + a.spot + '.');
     for (const f of taken) {
       f.spot = 'hand';
       f.owner = id;
