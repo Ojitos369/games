@@ -104,6 +104,7 @@ export function action(s, id, a = {}, players) {
     if (!s.free && (s.turn !== id || s.questions.some((item) => !item.answer))) throw new Error('Espera tu turno o la respuesta del rival.');
     const text = cleanText(a.text, 120); if (text.length < 3) throw new Error('Escribe una pregunta de 3 a 120 caracteres.');
     const rival = chooseRival(s, id, a.rivalId);
+    s.questions = s.questions.filter(q => !q.answer); if(s.questions.length >= 64) throw Error('Respondan las preguntas pendientes.');
     s.questions.unshift({ id: `q-${Date.now()}-${randomInt(100000)}`, by: id, to: rival, text, answer: null });
     addLog(s, me.name, `Pregunta a ${s.names[rival]}: ${text}`); return s;
   }

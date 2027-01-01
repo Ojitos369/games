@@ -13,6 +13,7 @@ export function action(s, id, a, players) {
   }
   if (s.finished) throw Error('La partida ya terminó.'); if (s.turn !== id) throw Error('No es tu turno.');
   if (a.type === 'continue') { if (!s.mismatch.length) throw Error('No hay una pareja que ocultar.'); for (const index of s.mismatch) s.cards[index].open = false; s.mismatch = []; s.turn = next(s); s.message = 'Nuevo turno.'; return s; }
+  if (s.mismatch.length) throw Error('Pulsa continuar antes de voltear otra carta.');
   if (a.type !== 'flip') throw Error('Acción no válida.'); const card = cardAt(s, a.index); if (card.open || card.found) throw Error('Carta no válida.'); card.open = true;
   if (s.first === null) { s.first = a.index; s.message = 'Elige la segunda carta.'; return s; }
   const first = s.cards[s.first]; if (first.value === card.value) { first.found = card.found = true; s.first = null; s.players.find((p) => p.id === id).pairs += 1; s.message = '¡Pareja encontrada! Sigue jugando.'; if (s.cards.filter((c) => !c.removed).every((c) => c.found)) { s.finished = true; s.winner = s.players.filter((p) => p.pairs === Math.max(...s.players.map((x) => x.pairs))).map((p) => p.id); s.message = '¡Se terminaron las cartas!'; } } else { s.mismatch = [s.first, a.index]; s.first = null; s.message = 'No coinciden. Pulsa continuar para pasar el turno.'; } return s;

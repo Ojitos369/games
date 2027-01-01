@@ -50,7 +50,7 @@ export function action(s, id, a, players) {
   requirePlayer(s, players, id, a.type); const hand = s.hands[id]; const player = playerOf(players, id);
   if (!hand) throw new Error('Tu mano no está disponible.');
   if (a.type === 'undo') {
-    if (!s.undo.length) throw new Error('No hay ningún movimiento para deshacer.');
+    if (!s.free || !s.undo.length) throw new Error('No hay ningún movimiento para deshacer.');
     const previous = s.undo.pop(); Object.assign(s, clone(previous)); s.message = `${player.name} deshizo el último movimiento.`; s.history.push(s.message); return s;
   }
   remember(s);
@@ -71,7 +71,7 @@ export function action(s, id, a, players) {
     if (!s.free && !(card.kind === 'cambia' || card.color === s.color || (card.kind === 'number' && card.value === s.value))) { s.undo.pop(); throw new Error('Esa carta no coincide con el color o valor activo.'); }
     s.pending = null; s.turn = players.indexOf(player); hand.splice(hand.indexOf(card), 1); s.discard.push(card); s.message = `${player.name} jugó ${card.label}.`; s.history.push(s.message);
     if (card.kind === 'cambia') s.pending = { kind: 'color', cardId: card.id }; else if (card.kind === 'roba2') s.pending = { kind: 'roba2', cardId: card.id }; else if (card.kind === 'salta') s.pending = { kind: 'salta', cardId: card.id }; else { s.color = card.color; s.value = card.value; }
-    if (s.free) advance(s, players); else if (!hand.length) { s.winner = id; s.status = 'terminada'; } else if (!s.pending) advance(s, players);
+    if (s.free) advance(s, players); else if (!hand.length && !s.pending) { s.winner = id; s.status = 'terminada'; } else if (!s.pending) advance(s, players);
     return s;
   }
   if (a.type === 'effect') {
@@ -80,11 +80,11 @@ export function action(s, id, a, players) {
     if (effect === 'color') { if (!COLORS.includes(a.color)) { s.undo.pop(); throw new Error('Elige un color válido.'); } s.color = a.color; s.value = null; s.message += ` Color elegido: ${a.color}.`; }
     else if (effect === 'roba2') { const target = s.free ? s.turn : nextIndex(s, players); const cards = draw(s, 2); s.hands[players[target].id].push(...cards); s.message += ` ${players[target].name} roba ${cards.length}.`; s.color = s.discard.at(-1).color; s.value = null; if (!s.free) advance(s, players, 2); }
     else { s.color = s.discard.at(-1).color; s.value = null; if (!s.free) advance(s, players, 2); }
-    s.pending = null; s.history.push(s.message); if (s.free !== (effect === 'color')) advance(s, players); return s;
+    s.pending = null; if (!s.free && !hand.length) {s.winner=id; s.status='terminada';} s.history.push(s.message); if (s.free !== (effect === 'color')) advance(s, players); return s;
   }
   throw new Error('Tipo de acción desconocido.');
 }
 
 export function view(s, id) {
-  return { free: s.free, status: s.status, turn: s.turn, direction: s.direction, color: s.color, value: s.value, pending: clone(s.pending), winner: s.winner, message: s.message, canUndo: s.undo.length > 0, deckCount: s.deck.length, discardCount: Math.max(0, s.discard.length - 1), discardTop: clone(s.discard.at(-1)), hand: clone(s.hands[id] ?? []), hands: Object.fromEntries(Object.entries(s.hands).map(([playerId, cards]) => [playerId, cards.length])), history: s.history.slice(-8) };
+  return { free: s.free, status: s.status, turn: s.turn, direction: s.direction, color: s.color, value: s.value, pending: clone(s.pending), winner: s.winner, message: s.message, canUndo: s.free && s.undo.length > 0, deckCount: s.deck.length, discardCount: Math.max(0, s.discard.length - 1), discardTop: clone(s.discard.at(-1)), hand: clone(s.hands[id] ?? []), hands: Object.fromEntries(Object.entries(s.hands).map(([playerId, cards]) => [playerId, cards.length])), history: s.history.slice(-8) };
 }
