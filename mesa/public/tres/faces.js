@@ -125,6 +125,31 @@ function fitName(ctx, name, maxWidth) {
   return { size: 38, text: text === name ? name : `${text}…` };
 }
 
+/** Carta sin imagen: el nombre en varias líneas, lo más grande que quepa en toda la carta. */
+function drawName(ctx, name, color) {
+  const maxW = TEX_W - 40; const maxH = TEX_H - 48;
+  const words = name.split(/\s+/); let size = 100; let lines;
+  for (;;) {
+    ctx.font = `800 ${size}px "Segoe UI Variable Text", system-ui, -apple-system, "Segoe UI", sans-serif`;
+    lines = [];
+    for (const word of words) {
+      const last = lines.length - 1;
+      if (last >= 0 && ctx.measureText(`${lines[last]} ${word}`).width <= maxW) lines[last] += ` ${word}`;
+      else lines.push(word);
+    }
+    if (size <= 44 || (lines.length * size * 1.12 <= maxH && lines.every((line) => ctx.measureText(line).width <= maxW))) break;
+    size -= 4;
+  }
+  // Una palabra más ancha que la carta se parte por letras.
+  lines = lines.flatMap((line) => {
+    const parts = [''];
+    for (const letter of line) { if (parts.at(-1) && ctx.measureText(parts.at(-1) + letter).width > maxW) parts.push(''); parts[parts.length - 1] += letter; }
+    return parts;
+  });
+  ctx.fillStyle = color; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  lines.forEach((line, i) => ctx.fillText(line, TEX_W / 2, TEX_H / 2 + (i - (lines.length - 1) / 2) * size * 1.12));
+}
+
 function drawCardCanvas(canvas, card, palette, img) {
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, TEX_W, TEX_H);
@@ -132,6 +157,8 @@ function drawCardCanvas(canvas, card, palette, img) {
   roundRectPath(ctx, 0, 0, TEX_W, TEX_H, 26);
   ctx.fillStyle = palette.surfaceHex;
   ctx.fill();
+
+  if (!card.image) { drawName(ctx, card.name, palette.inkHex); return; }
 
   // Retrato cuadrado en la parte superior
   const sidePad = 24;
