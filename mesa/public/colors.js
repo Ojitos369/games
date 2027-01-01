@@ -20,12 +20,12 @@ export function render(el, g, ctx) {
   const winner = ctx.players.find((player) => player.id === g.winner);
   const mine = organizer(el, { key: `${ctx.id}-${ctx.deal}`, items: g.hand, suit: (card) => (card.color ? COLORS.indexOf(card.color) : 9), rank: (card) => (card.kind === 'number' ? card.value : 20 + KINDS.indexOf(card.kind)), redraw: () => render(el, g, ctx), className: 'hand',
     card: (card, edit) => { const ok = Boolean(edit) || (ready && fits(card)); const props = cardProps(card);
-      return h('button', { ...props, type: 'button', class: `${props.class}${ok ? '' : ' dim'}`, 'data-k': card.id, 'aria-pressed': edit ? String(edit.pressed) : undefined, 'aria-disabled': ok ? undefined : 'true', onclick: edit ? edit.onclick : () => ok && ctx.send({ type: 'play', cardId: card.id }) }, h('b', {}, corner(card))); } });
+      return h('button', { ...props, type: 'button', class: `${props.class}${ok ? '' : ' dim'}`, 'data-k': card.id, 'data-m': card.id, 'data-from': '[data-k=deck]', 'aria-pressed': edit ? String(edit.pressed) : undefined, 'aria-disabled': ok ? undefined : 'true', onclick: edit ? edit.onclick : () => ok && ctx.send({ type: 'play', cardId: card.id }) }, h('b', {}, corner(card))); } });
   mount(el,
     playersBar(ctx.players, { me: ctx.id, turn: over ? null : turn, winner: over ? g.winner : null, meta: (player) => String(g.hands[player.id] ?? 0) }),
     h('div', { class: 'cards-table' },
       h('button', { type: 'button', class: 'card back', 'data-k': 'deck', tip: 'Robar una carta', 'aria-disabled': ready ? undefined : 'true', onclick: () => ready && ctx.send({ type: 'draw' }) }, h('b', {}, String(g.deckCount))),
-      h('div', { class: 'discard', 'data-c': g.color }, h('div', { ...cardProps(g.discardTop), role: 'img' }, h('b', {}, corner(g.discardTop))))),
+      h('div', { class: 'discard', 'data-c': g.color }, h('div', { ...cardProps(g.discardTop), 'data-m': g.discardTop.id, role: 'img' }, h('b', {}, corner(g.discardTop))))),
     pending && myTurn ? h('div', { class: 'swatches' }, pending.kind === 'color'
       ? COLORS.map((color) => h('button', { type: 'button', class: 'swatch', 'data-c': color, tip: `Cambiar a ${color}`, 'aria-label': color, onclick: () => ctx.send({ type: 'effect', color }) }))
       : h('button', { type: 'button', class: 'btn primary', 'data-k': 'effect', html: pending.kind === 'roba2' ? '+2' : skip, onclick: () => ctx.send({ type: 'effect' }) }, h('span', {}, pending.kind === 'roba2' ? 'Dar dos cartas' : 'Saltar turno'))) : '',

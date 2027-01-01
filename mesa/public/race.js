@@ -29,7 +29,7 @@ export function render(el, g, ctx) {
     if (sel && !pool.some((piece) => same(piece, sel))) return to === null ? undefined : move(sel, to);
     const next = pool.findIndex((piece) => same(piece, sel)) + 1; if (pool.length) choose(next < pool.length ? pool[next] : null);
   };
-  const pawn = ([x, y], piece, size = 1) => s('g', { class: `pawn${same(piece, sel) ? ' selected' : ''}`, style: `--p:var(--p${piece.player % 8})`, transform: `translate(${x} ${y}) scale(${size})` }, s('circle', { r: 36 }), s('circle', { r: 15, class: 'pawn-top' }));
+  const pawn = ([x, y], piece, size = 1) => s('g', { 'data-m': `${piece.player}-${piece.piece}` }, s('g', { class: `pawn${same(piece, sel) ? ' selected' : ''}`, style: `--p:var(--p${piece.player % 8})`, transform: `translate(${x} ${y}) scale(${size})` }, s('circle', { r: 36 }), s('circle', { r: 15, class: 'pawn-top' })));
   const text = ([x, y], value, name) => s('text', { x, y, class: name }, String(value));
   const stack = ([x, y], list) => { const shown = list.length > 4 ? list.slice(0, 3) : list; const places = SPREAD[list.length > 4 ? 4 : list.length] || [];
     return [...shown.map((piece, index) => pawn([x + places[index][0], y + places[index][1]], piece, [1, 1, 0.62, 0.56, 0.54][Math.min(4, list.length)])), list.length > 4 ? text([x + 21, y + 22], `+${list.length - 3}`, 'race-more') : null]; };
