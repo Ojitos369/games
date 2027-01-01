@@ -16,10 +16,10 @@ export function layout(arms, bottom = 0) {
 const SPREAD = { 1: [[0, 0]], 2: [[-21, 0], [21, 0]], 3: [[-20, -18], [20, -18], [0, 20]], 4: [[-20, -20], [20, -20], [-20, 20], [20, 20]] };
 
 export function render(el, g, ctx) {
-  const st = local.get(el) || {}; local.set(el, st);
+  const st = local.get(el) || {}; local.set(el, st); if (ctx.watch) st.sel = null;
   const own = g.players.findIndex((player) => player.id === ctx.id); const map = layout(g.arms, g.players[own]?.arm);
   const sel = st.sel; const at = sel ? g.pieces[sel.player]?.[sel.piece] : null;
-  const choose = (next) => { st.sel = next; render(el, g, ctx); };
+  const choose = (next) => { if (ctx.watch) return; st.sel = next; render(el, g, ctx); };
   const same = (a, b) => a && b && a.player === b.player && a.piece === b.piece;
   const all = g.pieces.flatMap((list, player) => list.map((pos, piece) => ({ player, piece, pos }))).sort((a, b) => (b.player === own) - (a.player === own));
   const first = (player) => g.players[player].arm * (g.ring / g.arms) + 5; // su salida dentro del circuito
@@ -86,11 +86,11 @@ export function render(el, g, ctx) {
   mount(el,
     playersBar(g.players, { me: ctx.id, winner: winner?.id, meta: (player, index) => `${g.pieces[index].filter((pos) => pos === g.max).length}/4` }),
     ctx.tres ? board3d(el, 'race', { g, map, sel, same, cellOf, zones, tap, choose, move }, 'Tablero') : flat(),
-    h('div', { class: 'paw-controls' }, die(g.die, 'Tirar dado', () => ctx.send({ type: 'roll' })),
-      toolbar(iconButton('enter', tipNext, () => move(actor, next), { disabled: next === null }),
+    h('div', { class: 'paw-controls' }, die(g.die, ctx.watch ? 'Dado' : 'Tirar dado', () => ctx.send({ type: 'roll' }), ctx.watch),
+      ctx.watch ? null : toolbar(iconButton('enter', tipNext, () => move(actor, next), { disabled: next === null }),
         iconButton('send', g.die ? `Avanzar ${g.die}` : 'Avanzar lo que salga', () => move(sel, goal), { disabled: none || !g.die || at >= g.max, primary: !none && Boolean(g.die), label: !none && g.die ? String(g.die) : undefined }),
         iconButton('left', 'Retroceder una', () => step(-1), { disabled: none || at < 0 }), iconButton('right', 'Avanzar una', () => step(1), { disabled: none || at >= g.max }),
         iconButton('home', 'Regresar a casa', () => move(sel, -1), { disabled: none || at < 0 }), iconButton('undo', 'Deshacer', () => ctx.send({ type: 'undo' }), { disabled: !g.canUndo }))),
-    status(winner ? (winner.id === ctx.id ? 'Ganaste' : `Ganó ${winner.name}`) : sel ? 'Toca a dónde va' : 'Toca una ficha'),
+    status(winner ? (winner.id === ctx.id ? 'Ganaste' : `Ganó ${winner.name}`) : ctx.watch ? '' : sel ? 'Toca a dónde va' : 'Toca una ficha'),
   );
 }

@@ -10,4 +10,6 @@ export function action(s, id, a, players) {
   if (s.free) { if (!['place', 'clear'].includes(a.type) || !validIndex(a.index)) throw Error('Casilla no válida.'); const value = a.type === 'clear' ? null : (a.value ?? a.symbol); if (value !== null && value !== 'X' && value !== 'O') throw Error('Elige X, O o borrar.'); s.board[a.index] = value; s.finished = false; s.winner = null; s.draw = false; s.message = value ? `Casilla ${value} colocada.` : 'Casilla borrada.'; return s; }
   if (a.type !== 'place' || !validIndex(a.index)) throw Error('Casilla no válida.'); if (s.finished) throw Error('La partida ya terminó.'); if (s.turn !== id) throw Error('No es tu turno.'); if (s.board[a.index]) throw Error('Esa casilla ya está ocupada.'); s.board[a.index] = s.symbols[id]; finish(s); if (!s.finished) s.turn = next(s); s.message = s.finished ? (s.draw ? 'Empate: tablero completo.' : `${s.players.find((p) => s.symbols[p.id] === s.winner)?.name || 'Alguien'} ganó.`) : 'Movimiento realizado.'; return s;
 }
+/** En modo guiado, quien se retira cede la partida. */
+export function retire(s, id) { if (s.free || s.finished) return; s.finished = true; s.winner = s.symbols[next({ ...s, turn: id })]; s.message = 'El rival pasó a mirar.'; }
 export function view(s, id) { return { ...s, you: id, board: [...s.board], players: s.players.map((p) => ({ ...p })) }; }

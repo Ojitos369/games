@@ -15,8 +15,9 @@ function requireTurn(state, id) {
   return index;
 }
 function advance(state, message) {
-  const next = (indexOf(state, state.current) + 1) % state.players.length;
-  if (next === 0) state.round += 1;
+  const from = indexOf(state, state.current); let next = from;
+  do next = (next + 1) % state.players.length; while (next !== from && state.out?.includes(state.players[next].id));
+  if (next <= from) state.round += 1;
   state.current = state.players[next].id;
   state.rolls = 0; state.pending = null; state.message = message;
 }
@@ -100,6 +101,19 @@ export function action(state, id, a, players) {
     advance(state, `${state.players[turn].name} decidió pasar.`); return state;
   }
   throw new Error('Acción desconocida.');
+}
+/** Mientras se eligen piezas todavía se puede entrar. */
+export function join(state, { id, name }) {
+  if (state.phase !== 'setup') return false;
+  state.players.push({ id, name: name.slice(0, 40), character: null, hand: 0, placed: 0, eaten: 0 });
+  state.initialPieces = Math.min(20, Math.floor(60 / state.players.length)); return true;
+}
+/** id deja de jugar y se queda mirando; sus piezas siguen en el tablero. */
+export function retire(state, id) {
+  state.out = [...(state.out || []), id]; if (state.phase !== 'playing') return;
+  const text = `${state.players[indexOf(state, id)].name} pasó a mirar.`; const left = state.players.filter((player) => !state.out.includes(player.id));
+  if (left.length === 1) { state.phase = 'finished'; state.winner = left[0].id; state.pending = null; state.message = text; }
+  else if (state.current === id) advance(state, text); else state.message = text;
 }
 export function view(state, id) {
   const me = state.players.find((player) => player.id === id);

@@ -14,7 +14,7 @@ const corner = (card) => card.kind === 'number' ? String(card.value) : '';
 const describe = (card) => (card.kind === 'number' ? card.label : `${card.label}${card.color ? ` ${card.color}` : ''}`);
 const cardProps = (card) => ({ class: `card${card.color ? '' : ' wild'}`, 'data-c': card.color, html: face(card), 'aria-label': describe(card) });
 export function render(el, g, ctx) {
-  const turn = ctx.players[g.turn]?.id; const over = Boolean(g.winner) && !g.free; const myTurn = !over && (g.free || turn === ctx.id); const pending = g.pending; const ready = myTurn && (g.free || !pending);
+  const turn = ctx.players[g.turn]?.id; const over = Boolean(g.winner) && !g.free; const myTurn = !over && !ctx.watch && (g.free || turn === ctx.id); const pending = g.pending; const ready = myTurn && (g.free || !pending);
   const fits = (card) => g.free || !card.color || card.color === g.color || (card.kind === 'number' && card.value === g.value);
   const does = (action, disabled = !ready) => ({ run: () => ctx.send(action), options: { disabled } });
   const tool = (name, tip, action, disabled) => { const item = does(action, disabled); return iconButton(name, tip, item.run, item.options); };
@@ -31,9 +31,9 @@ export function render(el, g, ctx) {
     pending && myTurn ? h('div', { class: 'swatches' }, pending.kind === 'color'
       ? COLORS.map((color) => h('button', { type: 'button', class: 'swatch', 'data-c': color, tip: `Cambiar a ${color}`, 'aria-label': color, onclick: () => ctx.send({ type: 'effect', color }) }))
       : h('button', { type: 'button', class: 'btn primary', 'data-k': 'effect', html: pending.kind === 'roba2' ? '+2' : skip, onclick: () => ctx.send({ type: 'effect' }) }, h('span', {}, pending.kind === 'roba2' ? 'Dar dos cartas' : 'Saltar turno'))) : '',
-    mine.hand,
-    mine.editing ? '' : toolbar(tool('draw3', 'Robar tres', { type: 'draw', amount: 3 }), tool('collect', 'Recoger el descarte', { type: 'collect' }, !ready || !g.discardCount), tool('shuffle', 'Revolver el descarte en la pila', { type: 'reshuffle' }, !ready || !g.discardCount), tool('skip', 'Pasar', { type: 'pass' }), tool('undo', 'Deshacer', { type: 'undo' }, !g.canUndo || !myTurn), iconButton('history', 'Movimientos', () => showHistory([...g.history].reverse()))),
-    mine.bar,
+    ctx.watch ? '' : mine.hand,
+    ctx.watch ? toolbar(iconButton('history', 'Movimientos', () => showHistory([...g.history].reverse()))) : mine.editing ? '' : toolbar(tool('draw3', 'Robar tres', { type: 'draw', amount: 3 }), tool('collect', 'Recoger el descarte', { type: 'collect' }, !ready || !g.discardCount), tool('shuffle', 'Revolver el descarte en la pila', { type: 'reshuffle' }, !ready || !g.discardCount), tool('skip', 'Pasar', { type: 'pass' }), tool('undo', 'Deshacer', { type: 'undo' }, !g.canUndo || !myTurn), iconButton('history', 'Movimientos', () => showHistory([...g.history].reverse()))),
+    ctx.watch ? '' : mine.bar,
     status(over ? (winner?.id === ctx.id ? 'Ganaste' : `Ganó ${winner?.name}`) : g.message),
   );
 }

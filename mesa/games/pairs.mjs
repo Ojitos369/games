@@ -18,4 +18,6 @@ export function action(s, id, a, players) {
   if (s.first === null) { s.first = a.index; s.message = 'Elige la segunda carta.'; return s; }
   const first = s.cards[s.first]; if (first.value === card.value) { first.found = card.found = true; s.first = null; s.players.find((p) => p.id === id).pairs += 1; s.message = '¡Pareja encontrada! Sigue jugando.'; if (s.cards.filter((c) => !c.removed).every((c) => c.found)) { s.finished = true; s.winner = s.players.filter((p) => p.pairs === Math.max(...s.players.map((x) => x.pairs))).map((p) => p.id); s.message = '¡Se terminaron las cartas!'; } } else { s.mismatch = [s.first, a.index]; s.first = null; s.message = 'No coinciden. Pulsa continuar para pasar el turno.'; } return s;
 }
+/** En modo guiado, quien se retira cede la partida. */
+export function retire(s, id) { if (s.free || s.finished) return; s.finished = true; s.winner = [next({ ...s, turn: id })]; s.message = 'El rival pasó a mirar.'; }
 export function view(s, id) { return { ...s, you: id, cards: s.cards.map((c) => ({ index: c.index, value: c.removed || (!c.open && !c.found) ? null : c.value, open: c.open, found: c.found, removed: c.removed })), players: s.players.map((p) => ({ ...p })) }; }

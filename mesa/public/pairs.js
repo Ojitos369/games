@@ -9,16 +9,16 @@ const NAMES = { A: 'círculo', B: 'cuadro', C: 'estrella', D: 'triángulo', E: '
 const shape = (value) => `<svg viewBox="0 0 24 24" fill="${SHAPES[value][0]}" aria-hidden="true">${SHAPES[value][1]}</svg>`;
 const tools = new WeakMap();
 export function render(el, g, ctx) {
-  const tool = tools.get(el) || 'flip'; const mine = g.turn === ctx.id; const blocked = g.mismatch.length > 0;
+  const tool = tools.get(el) || 'flip'; const free = g.free && !ctx.watch; const mine = g.turn === ctx.id && !ctx.watch; const blocked = g.mismatch.length > 0;
   const step = (player, delta) => h('button', { type: 'button', class: 'step', html: icon(delta > 0 ? 'plus' : 'minus'), tip: `${delta > 0 ? 'Sumar' : 'Restar'} un punto`, 'aria-label': `${delta > 0 ? 'Sumar' : 'Restar'} un punto a ${player.name}`, 'data-k': `${player.id}${delta}`, onclick: () => ctx.send({ type: 'score', playerId: player.id, delta }) });
   mount(el,
-    playersBar(g.players, { me: ctx.id, turn: g.free || g.finished ? null : g.turn, winner: g.winner || [], meta: (player) => (g.free ? [step(player, -1), String(player.score), step(player, 1)] : String(player.pairs)) }),
-    ctx.tres ? board3d(el, 'pairs', { deal: ctx.deal, cards: g.cards.map((card) => ({ index: card.index, value: card.value, open: card.open, found: card.found, removed: card.removed, label: `Carta ${card.index + 1}${card.value ? `: ${NAMES[card.value]}` : ''}`, disabled: card.removed || (!g.free && (card.found || card.open || !mine || blocked || g.finished)) })), pick: (index) => ctx.send({ type: g.free ? tool : 'flip', index }) }, 'Tablero')
+    playersBar(g.players, { me: ctx.id, turn: g.free || g.finished ? null : g.turn, winner: g.winner || [], meta: (player) => (free ? [step(player, -1), String(player.score), step(player, 1)] : String(g.free ? player.score : player.pairs)) }),
+    ctx.tres ? board3d(el, 'pairs', { deal: ctx.deal, cards: g.cards.map((card) => ({ index: card.index, value: card.value, open: card.open, found: card.found, removed: card.removed, label: `Carta ${card.index + 1}${card.value ? `: ${NAMES[card.value]}` : ''}`, disabled: card.removed || (!free && (card.found || card.open || !mine || blocked || g.finished)) })), pick: (index) => ctx.send({ type: free ? tool : 'flip', index }) }, 'Tablero')
       : h('div', { class: 'pairs-board' }, g.cards.map((card) => h('button', {
         type: 'button', 'data-k': `c${card.index}`, 'data-m': `c${card.index}${card.value || ''}`, 'data-enter': 'flip', class: `pair${card.value ? ' open' : ''}${card.found ? ' found' : ''}${card.removed ? ' removed' : ''}`, html: card.value ? shape(card.value) : '', 'aria-label': `Carta ${card.index + 1}${card.value ? `: ${NAMES[card.value]}` : ''}`,
-        disabled: card.removed || (!g.free && (card.found || card.open || !mine || blocked || g.finished)), onclick: () => ctx.send({ type: g.free ? tool : 'flip', index: card.index }),
+        disabled: card.removed || (!free && (card.found || card.open || !mine || blocked || g.finished)), onclick: () => ctx.send({ type: free ? tool : 'flip', index: card.index }),
       }))),
-    g.free ? toolbar(segmented('Al tocar', [{ value: 'flip', icon: 'eye', tip: 'Tocar voltea la carta' }, { value: 'remove', icon: 'trash', tip: 'Tocar retira la carta' }], tool, (value) => { tools.set(el, value); render(el, g, ctx); }), iconButton('hide', 'Ocultar todas', () => ctx.send({ type: 'hide' })))
+    free ? toolbar(segmented('Al tocar', [{ value: 'flip', icon: 'eye', tip: 'Tocar voltea la carta' }, { value: 'remove', icon: 'trash', tip: 'Tocar retira la carta' }], tool, (value) => { tools.set(el, value); render(el, g, ctx); }), iconButton('hide', 'Ocultar todas', () => ctx.send({ type: 'hide' })))
       : blocked && mine ? h('button', { type: 'button', class: 'btn primary', 'data-k': 'next', html: icon('right'), onclick: () => ctx.send({ type: 'continue' }) }, h('span', {}, 'Seguir')) : '',
     g.finished ? status(g.winner.length > 1 ? 'Empate' : g.winner[0] === ctx.id ? 'Ganaste' : `Ganó ${g.players.find((player) => player.id === g.winner[0])?.name}`) : '',
   );

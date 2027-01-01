@@ -40,6 +40,7 @@ function startRound(s, players) {
     [cards[i], cards[j]] = [cards[j], cards[i]];
   }
   s.order = players.map((p) => p.id);
+  s.seats = [...s.order];
   s.names = Object.fromEntries(players.map((p) => [p.id, cleanText(p.name, 40)]));
   s.secret = s.free ? {} : Object.fromEntries(s.order.map((id, i) => [id, cards[i].id]));
   s.discarded = {};
@@ -118,13 +119,28 @@ export function action(s, id, a = {}, players) {
   throw new Error('Acción desconocida.');
 }
 
+/** Mientras se prepara el mazo todavía se puede entrar. */
+export const join = (s) => s.phase === 'config';
+/** id deja de jugar y se queda mirando. */
+export function retire(s, id) {
+  if (s.phase !== 'playing') return;
+  if (s.turn === id) nextTurn(s);
+  s.order = s.order.filter((playerId) => playerId !== id);
+  s.questions = s.questions.filter((item) => item.by !== id && item.to !== id);
+  addLog(s, s.names[id], 'Pasó a mirar.');
+  if (!s.free && s.order.length === 1) {
+    const [last] = s.order; s.phase = 'won';
+    s.winner = { id: last, name: s.names[last], card: cardView(s.deck.find((card) => card.id === s.secret[id])), rival: id };
+  }
+}
+
 export function view(s, id) {
   const pending = s.questions.filter((item) => item.to === id && !item.answer);
   const visibleQuestion = s.free ? pending[0] : s.questions.find((item) => !item.answer);
   const rival = s.free ? null : rivalOf(s, id);
   return { phase: s.phase, free: s.free, host: s.host, round: s.round, turn: s.turn, winner: s.winner, lastGuess: s.lastGuess,
     deck: s.deck.map(cardView), secret: s.secret[id] ?? null, rival, rivalName: s.names[rival] ?? null,
-    players: s.order.map((playerId) => ({ id: playerId, name: s.names[playerId] })), discarded: [...(s.discarded[id] ?? [])],
+    players: (s.seats ?? s.order).map((playerId) => ({ id: playerId, name: s.names[playerId] })), discarded: [...(s.discarded[id] ?? [])],
     question: visibleQuestion ?? null, questions: pending.map((item) => ({ id: item.id, by: item.by, to: item.to, text: item.text })),
     log: s.log.map((entry) => ({ ...entry })) };
 }

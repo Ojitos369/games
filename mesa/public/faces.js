@@ -1,4 +1,4 @@
-import { h, icon, iconButton, mount, playersBar, segmented, showHistory, status, toast, toolbar } from './ui.js';
+import { benched, h, icon, iconButton, mount, playersBar, segmented, showHistory, status, toast, toolbar } from './ui.js';
 import { board3d } from './tres.js';
 const local = new WeakMap(); const MAX_CARDS = 24;
 const JPEG = /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/;
@@ -52,13 +52,14 @@ function setup(st) {
 
 function playing(st) {
   const { el, g, ctx } = st; const active = g.phase === 'playing'; const mine = g.turn === ctx.id; const nameOf = (id) => g.players.find((player) => player.id === id)?.name || '';
-  const rivals = g.players.filter((player) => player.id !== ctx.id);
+  const rivals = g.players.filter((player) => player.id !== ctx.id && !benched.has(player.id));
   const rival = g.free ? (rivals.find((player) => player.id === st.rival) || rivals[0])?.id : g.rival;
-  const choosing = g.free && active && (!g.secret || st.tool === 'mine'); const tool = choosing ? 'mine' : st.tool;
-  const asked = g.question; const secret = g.deck.find((card) => card.id === g.secret); const canAsk = active && !choosing && !asked && (g.free || mine);
+  const choosing = !ctx.watch && g.free && active && (!g.secret || st.tool === 'mine'); const tool = choosing ? 'mine' : st.tool;
+  const asked = g.question; const secret = g.deck.find((card) => card.id === g.secret); const canAsk = active && !ctx.watch && rival && !choosing && !asked && (g.free || mine);
   const guess = tool === 'guess' ? g.deck.find((card) => card.id === st.choice) : null;
   const setTool = (value) => { st.tool = value; st.choice = null; draw(st); };
   const tap = (card) => {
+    if (ctx.watch) return;
     if (tool === 'mine') { st.tool = 'discard'; ctx.send({ type: 'choose-secret', cardId: card.id }); }
     else if (tool === 'guess') { st.choice = st.choice === card.id ? null : card.id; draw(st); }
     else ctx.send({ type: 'discard', cardId: card.id });
@@ -69,7 +70,7 @@ function playing(st) {
     h('div', { class: 'faces-top' }, playersBar(g.players, { me: ctx.id, turn: g.free || !active ? null : g.turn, winner: winner?.id }),
       secret ? h('div', { class: 'face secret', role: 'img', 'aria-label': `Tu personaje: ${secret.name}`, 'data-tip': `Tu personaje: ${secret.name}` }, picture(secret)) : null),
     asked ? h('div', { class: 'question' }, h('p', {}, h('b', {}, `${nameOf(asked.by)}: `), asked.text),
-      h('div', { class: 'answers' }, ['Sí', 'No', 'Tal vez'].map((answer) => h('button', { type: 'button', class: 'btn', 'data-k': answer, onclick: () => ctx.send({ type: 'answer', questionId: asked.id, answer }) }, answer)))) : '',
+      ctx.watch ? null : h('div', { class: 'answers' }, ['Sí', 'No', 'Tal vez'].map((answer) => h('button', { type: 'button', class: 'btn', 'data-k': answer, onclick: () => ctx.send({ type: 'answer', questionId: asked.id, answer }) }, answer)))) : '',
     ctx.tres ? board3d(el, 'faces', {
       cards: g.deck.map((card) => ({
         id: card.id, name: card.name, image: card.image,
@@ -82,8 +83,8 @@ function playing(st) {
     guess ? h('button', { type: 'button', class: 'btn primary', 'data-k': 'guess', html: icon('target'), onclick: () => { setTool('discard'); ctx.send({ type: 'guess', cardId: guess.id, rivalId: rival }); } }, h('span', {}, `${nameOf(rival)} es ${guess.name}`)) : '',
     canAsk && g.free && rivals.length > 1 ? segmented('Rival', rivals.map((player) => ({ value: player.id, label: player.name, html: ' ', tip: `Preguntar a ${player.name}` })), rival, (value) => { st.rival = value; draw(st); }) : '',
     canAsk && !guess ? h('form', { class: 'ask', onsubmit: ask }, h('input', { value: st.question, maxlength: 120, 'data-k': 'ask', placeholder: `Pregunta a ${nameOf(rival)}`, 'aria-label': `Pregunta a ${nameOf(rival)}`, oninput: (event) => { st.question = event.target.value; } }), h('button', { type: 'submit', class: 'icon-btn primary', tip: 'Preguntar', html: icon('send') })) : '',
-    toolbar(active && !choosing ? segmented('Al tocar', [{ value: 'discard', icon: 'hide', tip: 'Tocar descarta la carta' }, { value: 'guess', icon: 'target', tip: 'Tocar elige a quién adivinar' }], tool, (value) => { if (value === 'guess' && !g.free && (!mine || asked)) toast('Espera tu turno'); else setTool(value); }) : null,
-      g.free && active && secret ? iconButton('person', 'Cambiar tu personaje', () => setTool(st.tool === 'mine' ? 'discard' : 'mine'), { pressed: tool === 'mine' }) : null,
+    toolbar(active && !choosing && !ctx.watch ? segmented('Al tocar', [{ value: 'discard', icon: 'hide', tip: 'Tocar descarta la carta' }, { value: 'guess', icon: 'target', tip: 'Tocar elige a quién adivinar' }], tool, (value) => { if (value === 'guess' && !g.free && (!mine || asked)) toast('Espera tu turno'); else setTool(value); }) : null,
+      g.free && active && secret && !ctx.watch ? iconButton('person', 'Cambiar tu personaje', () => setTool(st.tool === 'mine' ? 'discard' : 'mine'), { pressed: tool === 'mine' }) : null,
       iconButton('history', 'Preguntas y respuestas', () => showHistory((g.log || []).map((item) => `${item.by}: ${item.text}`))), g.host === ctx.id ? iconButton('restart', 'Nueva ronda', () => ctx.send({ type: 'next' }), { primary: g.phase === 'won' }) : null),
     status(winner ? `${winner.id === ctx.id ? 'Ganaste' : `Ganó ${winner.name}`}: era ${winner.card.name}` : choosing ? 'Elige tu personaje' : last ? `${last.by}: ${last.text}` : ''),
   );

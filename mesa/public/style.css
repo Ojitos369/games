@@ -164,3 +164,11 @@ input::placeholder { color: var(--muted); } input:focus { outline: 2.5px solid v
 .card:not(.back) b {font-size:.78rem;top:6px;left:7px}
 .card:not(.back) {box-shadow:inset 0 0 0 2px #ffffff80,0 2px 3px #0002}
 .card .color-wheel {display:block;width:56%;aspect-ratio:1;border-radius:50%;background:conic-gradient(#d92e3d 25%,#ffcf24 0 50%,#078449 0 75%,#1764d7 0);border:2px solid white}
+
+.people { display: grid; gap: 8px; } .people li { display: flex; align-items: center; gap: 12px; min-height: 44px; } .people li > span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.seats li { position: relative; } .seat-kick { position: absolute; top: -12px; right: -8px; width: 36px; height: 36px; display: grid; place-items: center; color: var(--muted); } .seat-kick .ico { width: 20px; height: 20px; padding: 3px; border-radius: 50%; background: var(--surface); box-shadow: var(--shadow); } .seat-kick:hover { color: var(--danger); }
+
+/* Quien mira la partida */
+.watchers { display: flex; align-items: center; justify-content: center; gap: 7px; margin: 0 auto; max-width: 100%; font-size: .86rem; color: var(--muted); } .watchers[hidden] { display: none; }
+.watchers .ico { width: 17px; height: 17px; flex: none; } .watchers span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.player.out { opacity: .5; } .player.out .player-name { text-decoration: line-through; }

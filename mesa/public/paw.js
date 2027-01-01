@@ -3,7 +3,7 @@ import { animalPicker, die, pawBoard } from './pawboard.js';
 const picked = new WeakMap();
 export function render(el, g, ctx) {
   const index = new Map(g.players.map((player, i) => [player.id, i]));
-  const pieces = g.pieces.map((piece) => ({ ...piece, mine: piece.owner === ctx.id, owner: index.get(piece.owner) }));
+  const pieces = g.pieces.map((piece) => ({ ...piece, mine: piece.owner === ctx.id && !ctx.watch, owner: index.get(piece.owner) }));
   const inHand = (id) => g.pieces.filter((piece) => piece.owner === id && piece.spot === 'hand').length;
   const chosen = pieces.find((piece) => piece.id === picked.get(el) && piece.mine && piece.spot !== 'hand');
   const pick = (id) => { picked.set(el, id); render(el, g, ctx); };
@@ -26,13 +26,13 @@ export function render(el, g, ctx) {
   };
   mount(el,
     playersBar(g.players, { me: ctx.id, meta: (player) => String(inHand(player.id)) }),
-    pawBoard({ el, tres: ctx.tres, pieces, players: g.players, selected: chosen?.id, active: chosen || hand ? [1, 2, 3, 4, 5, 6] : [], onZone: (spot) => (chosen ? drop(spot) : ctx.send({ type: 'place', spot })), onPiece: (piece) => pick(piece.id === chosen?.id ? null : piece.id) }),
+    pawBoard({ el, tres: ctx.tres, pieces, players: g.players, selected: chosen?.id, active: !ctx.watch && (chosen || hand) ? [1, 2, 3, 4, 5, 6] : [], onZone: (spot) => (chosen ? drop(spot) : ctx.send({ type: 'place', spot })), onPiece: (piece) => pick(piece.id === chosen?.id ? null : piece.id) }),
     h('div', { class: 'paw-controls' },
-      die(g.die?.value, 'Tirar dado', () => ctx.send({ type: 'roll' })),
-      toolbar(iconButton('hand', 'Devolver la ficha elegida a tu mano', () => drop('hand'), { disabled: !chosen }),
+      die(g.die?.value, ctx.watch ? 'Dado' : 'Tirar dado', () => ctx.send({ type: 'roll' }), ctx.watch),
+      ctx.watch ? null : toolbar(iconButton('hand', 'Devolver la ficha elegida a tu mano', () => drop('hand'), { disabled: !chosen }),
         iconButton('collect', 'Recoger todas tus fichas', () => ctx.send({ type: 'collect' }), { disabled: !pieces.some((piece) => piece.mine && piece.spot !== 'hand') }),
         iconButton('eat', 'Comer por número o todo el tablero', eat, { disabled: !onBoard }),
         iconButton('undo', 'Deshacer', () => ctx.send({ type: 'undo' }), { disabled: !g.canUndo }))),
-    h('div', { class: 'paw-controls' }, animalPicker(g.selected[ctx.id], (animal) => ctx.send({ type: 'select_animal', animal })), stepper('tus fichas', me.count, 0, 100, (count) => ctx.send({ type: 'set_pieces', playerId: ctx.id, count }))),
+    ctx.watch ? null : h('div', { class: 'paw-controls' }, animalPicker(g.selected[ctx.id], (animal) => ctx.send({ type: 'select_animal', animal })), stepper('tus fichas', me.count, 0, 100, (count) => ctx.send({ type: 'set_pieces', playerId: ctx.id, count }))),
   );
 }

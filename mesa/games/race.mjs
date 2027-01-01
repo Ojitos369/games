@@ -98,7 +98,6 @@ export function action(s, id, a) {
 }
 
 export function view(s, id) {
-  actor(s, id);
   return {
     title: s.title,
     subtitle: s.subtitle,

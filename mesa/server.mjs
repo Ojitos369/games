@@ -9,7 +9,9 @@ const ROOT = fileURLToPath(new URL('.', import.meta.url));
 const PUBLIC = resolve(ROOT, 'public');
 const PORT = Number(process.env.PORT || 8080);
 const MAX_BODY = 5 * 1024 * 1024;
-const MAX_PLAYERS = 8;
+const MAX_PLAYERS = 8; // en una partida; el resto de la sala mira
+const MAX_PEOPLE = 16;
+const SEATS = { trio: 2, pairs: 2 };
 const IDLE_MS = 15 * 60 * 1000;
 const MAX_ROOMS = 1000;
 const MAX_SOCKETS = 2000;
@@ -103,6 +105,7 @@ function resetLobby(room) {
   room.game = null;
   room.roll = null;
   room.roster = null;
+  room.out = [];
   room.free = true;
 }
 function setState(room, state) {
@@ -121,8 +124,9 @@ function removePlayer(room, player) {
     ws.close(1000, 'Sesión terminada');
   }
   player.sockets.clear();
-  if (room.game) resetLobby(room);
+  if (room.game && plays(room, player.id)) resetLobby(room); // quien solo mira no interrumpe la partida
   room.host = room.players[0]?.id || null;
+  if (room.state?.host) room.state.host = room.host;
   room.rev++;
 }
 function cleanRoom(room) {
@@ -141,9 +145,21 @@ async function cleanAndNotify(room) {
 function playersOf(room) {
   return (room.roster || room.players).map(({ id, name }) => ({ id, name }));
 }
+const plays = (room, id) => Boolean(room.roster?.some((p) => p.id === id)) && !room.out.includes(id);
+const won = (state, id) => [state?.winner].flat().some((w) => w && (w === id || w.id === id || w === state.symbols?.[id]));
+/** Quién juega la siguiente ronda. Si no caben todos entra primero quien lleva más tiempo mirando y, entre iguales, quien ganó. */
+function nextRoster(room, max, keep) {
+  const rank = (p) => (p.id === keep ? -1 : p.played || 0);
+  const chosen = new Set([...room.players].sort((a, b) => rank(a) - rank(b) || won(room.state, b.id) - won(room.state, a.id)).slice(0, max));
+  return room.players.filter((p) => chosen.has(p)).map(({ id, name }) => ({ id, name }));
+}
+function seat(room, roster, round) {
+  room.roster = roster; room.out = [];
+  for (const p of room.players) if (roster.some((r) => r.id === p.id)) p.played = round;
+}
 async function snapshot(room, id) {
   const g = room.game ? (await gameModule(room.game, room.free)).view(room.state, id) : null;
-  return { id, room: room.name, host: room.host, players: playersOf(room), game: room.game, deal: room.deal, roll: room.roll, free: room.free, g, rev: room.rev };
+  return { id, room: room.name, host: room.host, players: playersOf(room), out: room.out, watchers: room.game ? room.players.filter((p) => !plays(room, p.id)).map(({ id, name }) => ({ id, name })) : [], game: room.game, deal: room.deal, roll: room.roll, free: room.free, g, rev: room.rev };
 }
 function send(ws, value) {
   if (ws.readyState !== WebSocket.OPEN) return;
@@ -172,15 +188,25 @@ async function joinRoom(input) {
   }
   if (!room) {
     if (rooms.size >= MAX_ROOMS) fail('No hay espacio para más salas');
-    room = { name: roomName, players: [], host: null, game: null, state: null, roster: null, free: true, rev: 0 };
+    room = { name: roomName, players: [], host: null, game: null, state: null, roster: null, out: [], free: true, rev: 0 };
     rooms.set(roomName, room);
   }
-  if (room.game) fail('La partida ya comenzó');
-  if (room.players.length >= MAX_PLAYERS) fail('La sala está llena');
-  const player = { id: `p_${randomBytes(12).toString('base64url')}`, token: token(), name, seen: Date.now(), sockets: new Set() };
+  const same = room.players.find((p) => p.name === name);
+  if (same) { // cerró la ventana y volvió: recupera su lugar; el código de la sala es lo que da acceso
+    if (same.sockets.size || Date.now() - same.polled < 4000) fail('Ese nombre ya está en la sala');
+    sessions.delete(same.token); same.token = token(); same.seen = same.polled = Date.now();
+    sessions.set(same.token, { room, player: same });
+    return { ...await snapshot(room, same.id), token: same.token };
+  }
+  if (room.players.length >= MAX_PEOPLE) fail('La sala está llena');
+  const player = { id: `p_${randomBytes(12).toString('base64url')}`, token: token(), name, seen: Date.now(), polled: Date.now(), sockets: new Set() };
   room.players.push(player);
   sessions.set(player.token, { room, player });
   room.host ||= player.id;
+  // Con la partida en marcha entra a mirar, salvo que el juego aún se esté preparando.
+  if (room.game && room.roster.length < MAX_PLAYERS && (await gameModule(room.game, room.free)).join?.(room.state, { id: player.id, name })) {
+    room.roster.push({ id: player.id, name }); player.played = room.deal; setState(room, room.state);
+  }
   room.rev++;
   await broadcast(room);
   return { ...await snapshot(room, player.id), token: player.token };
@@ -203,6 +229,20 @@ async function perform(input) {
     else await broadcast(room);
     return result;
   }
+  if (a.type === 'kick') {
+    if (room.host !== player.id) fail('Solo la persona anfitriona puede sacar a alguien');
+    const target = room.players.find((p) => p.id === a.playerId && p !== player);
+    if (!target) fail('Esa persona ya no está en la sala');
+    if (room.game && plays(room, target.id) && !['setup', 'config'].includes(room.state.phase)) { // la partida sigue sin esa persona
+      const state = structuredClone(room.state);
+      (await gameModule(room.game, room.free)).retire?.(state, target.id, playersOf(room));
+      setState(room, state); room.out.push(target.id);
+    }
+    for (const ws of target.sockets) send(ws, { kicked: true });
+    removePlayer(room, target);
+    await broadcast(room);
+    return snapshot(room, player.id);
+  }
   if ((a.type === 'start' && a.game) || a.type === 'lobby' || a.type === 'restart') {
     if (room.host !== player.id) fail('Solo la persona anfitriona puede cambiar la partida');
     if (a.type === 'lobby' || (a.type === 'start' && a.game === 'lobby')) {
@@ -213,23 +253,33 @@ async function perform(input) {
       const free = a.type === 'restart' ? room.free : (a.free ?? true);
       if (typeof free !== 'boolean') fail('La opción libre debe ser booleana');
       const mod = await gameModule(game, free);
-      const roster = playersOf(room);
+      const roster = nextRoster(room, SEATS[game] || MAX_PLAYERS, game === 'faces' ? room.host : null);
       const state = mod.init(roster, free);
       setState(room, state);
       room.game = game;
       room.deal = room.rev + 1;
       room.free = free;
-      room.roster = roster;
+      seat(room, roster, room.deal);
     }
   } else {
     if (!room.game) fail('La sala está en el lobby');
     const mod = await gameModule(room.game, room.free);
     const state = structuredClone(room.state);
-    mod.action(state, player.id, a, playersOf(room));
+    const round = room.game === 'faces' && a.type === 'next'; // otra ronda sin reiniciar: entran quienes esperaban
+    if (!round && !plays(room, player.id)) fail('Estás mirando: juegas en la siguiente ronda');
+    if (a.type === 'watch') {
+      if (['setup', 'config'].includes(state.phase)) fail('La partida todavía no empieza');
+      mod.retire?.(state, player.id, playersOf(room));
+      setState(room, state); room.out.push(player.id);
+      room.rev++; await broadcast(room); return snapshot(room, player.id);
+    }
+    const roster = round ? nextRoster(room, Math.min(MAX_PLAYERS, state.deck.length), room.host) : playersOf(room);
+    mod.action(state, player.id, a, roster);
     if (a.type === 'roll') { const value = state.die?.value ?? state.die ?? state.lastDie; if (Number.isInteger(value)) room.roll = { n: room.rev + 1, by: player.id, value }; }
     if (Array.isArray(state.history)) state.history = state.history.slice(-100);
     if (Array.isArray(state.log)) state.log = state.log.slice(0, 100);
     setState(room, state);
+    if (round) seat(room, roster, room.rev + 1);
   }
   room.rev++;
   await broadcast(room);
@@ -266,7 +316,7 @@ const server = createServer(async (req, res) => {
       const { room, player } = findPlayer(input.token);
       await cleanAndNotify(room);
       if (!sessions.has(player.token)) fail('Sesión no encontrada');
-      player.seen = Date.now();
+      player.seen = player.polled = Date.now();
       return snapshot(room, player.id);
     });
     json(res, 200, result);
@@ -320,6 +370,7 @@ server.on('upgrade', (req, socket, head) => {
           if (ws.readyState !== WebSocket.OPEN) return;
           ws.player = player;
           player.sockets.add(ws);
+          player.polled = 0; // desde aquí su presencia la dice el socket
           player.seen = Date.now();
           clearTimeout(authTimeout);
           send(ws, await snapshot(room, player.id));

@@ -1,4 +1,4 @@
-import { h, icon, iconButton, segmented, avatar, toast, dialog, confirmAction, hideTip, settled } from './ui.js';
+import { h, icon, iconButton, segmented, avatar, toast, dialog, confirmAction, hideTip, settled, benched } from './ui.js';
 import { art } from './art.js';
 import { wants3d, set3d, close3d } from './tres.js';
 
@@ -110,6 +110,7 @@ function connectSocket() {
     if (socket !== current) return;
     try {
       const data = JSON.parse(event.data);
+      if (data.kicked) { resetSession(); toast('Te sacaron de la sala', true); return; }
       if (/sesión no encontrada|token inválido/i.test(data.error || '')) return resetSession();
       if (data.error) throw new Error(data.error);
       snapshot(data);
@@ -150,7 +151,29 @@ const inviteButton = () => (navigator.share && matchMedia('(pointer: coarse)').m
   ? iconButton('share', 'Invitar', () => navigator.share({ title: 'Sobremesa', url: invitation() }).catch(() => {}))
   : iconButton('link', 'Copiar enlace', copyInvite));
 const act = (action) => sendAction(action).catch(showError);
-const leaveButton = () => iconButton('leave', 'Salir', () => confirmAction('¿Salir de la sala?', 'leave', 'Salir', async () => { try { await sendAction({ type: 'leave' }); } catch { /* la sesión local se cierra igual */ } resetSession(); }), { danger: true });
+const leave = async () => { try { await sendAction({ type: 'leave' }); } catch { /* la sesión local se cierra igual */ } resetSession(); };
+const watching = () => Boolean(roomState?.watchers?.some((player) => player.id === roomState.id));
+/** Quien juega puede retirarse y quedarse mirando, o salir del todo. */
+const leaveButton = () => iconButton('leave', 'Salir', () => {
+  if (!roomState?.game || watching() || ['setup', 'config'].includes(roomState.g?.phase)) { confirmAction('¿Salir de la sala?', 'leave', 'Salir', leave); return; }
+  const option = (name, label, look, run) => h('button', { type: 'button', class: `btn${look}`, 'data-k': `leave-${name}`, html: icon(name), onclick: () => { box.close(); run(); } }, h('span', {}, label));
+  const box = dialog('¿Dejas la partida?', h('div', { class: 'access' }, option('eye', 'Quedarme mirando', ' primary', () => act({ type: 'watch' })), option('leave', 'Salir de la sala', ' danger', leave)));
+}, { danger: true });
+const kick = (player) => confirmAction(`¿Sacar a ${player.name}?`, 'leave', 'Sacar', () => act({ type: 'kick', playerId: player.id }));
+/** Todas las personas de la sala, con la opción de sacarlas. */
+function openPeople() {
+  const { players, watchers, out, id } = roomState; const people = [...players.filter((player) => !out.includes(player.id)), ...watchers];
+  const box = dialog('Jugadores', h('ul', { class: 'people' }, people.map((player) => h('li', {}, avatar(player, Math.max(0, players.findIndex((item) => item.id === player.id))), h('span', {}, player.id === id ? 'Tú' : player.name),
+    player.id === id ? null : iconButton('close', `Sacar a ${player.name}`, () => { box.close(); kick(player); }, { danger: true })))));
+}
+/** Quién mira la partida; juegan en la siguiente ronda. */
+function paintWatchers() {
+  const strip = root.querySelector('#watchers'); const { watchers = [], out = [], id } = roomState; if (!strip) return;
+  benched.clear(); out.forEach((player) => benched.add(player));
+  const others = watchers.filter((player) => player.id !== id).map((player) => player.name);
+  strip.hidden = !watchers.length; strip.setAttribute('aria-label', `Mirando: ${watchers.map((player) => player.name).join(', ')}`);
+  strip.innerHTML = icon('eye'); strip.append(h('span', {}, [watching() ? 'Miras; juegas en la siguiente ronda' : null, ...others].filter(Boolean).join(' · ')));
+}
 
 function renderRoom() {
   const state = roomState; const host = state.host === state.id; const game = byId[state.game];
@@ -159,10 +182,11 @@ function renderRoom() {
   root.replaceChildren(
     h('header', { class: 'topbar' }, brand(), h('h1', { class: 'bar-title' }, game.title), h('span', { class: 'spacer' }),
       iconButton('cube', wants3d() ? 'Vista plana' : 'Vista 3D', () => { set3d(!wants3d()); renderRoom(); }, { pressed: wants3d() }),
+      host ? iconButton('users', 'Jugadores', openPeople) : null,
       host ? iconButton('restart', 'Reiniciar', () => confirmAction('¿Empezar de nuevo?', 'restart', 'Reiniciar', () => act({ type: 'restart' }))) : null,
       host ? iconButton('games', 'Cambiar juego', () => confirmAction('¿Cambiar de juego?', 'games', 'Cambiar', () => act({ type: 'lobby' }))) : null,
       leaveButton()),
-    h('main', { class: 'room playing' }, h('div', { id: 'game-mount', class: 'game', 'data-g': game.id })),
+    h('main', { class: 'room playing' }, h('p', { id: 'watchers', class: 'watchers', hidden: true }), h('div', { id: 'game-mount', class: 'game', 'data-g': game.id })),
   );
   loadGame();
 }
@@ -170,17 +194,18 @@ function renderRoom() {
 function renderLobby(state, host) {
   const count = state.players.length; const game = byId[selected];
   const free = game.onlyFree || sessionStorage.getItem(`mode-${selected}`) !== 'false';
-  const fits = count >= game.min && count <= game.max;
+  const fits = count >= game.min; // si sobran, miran y entran en la siguiente ronda
   const hostName = state.players.find((player) => player.id === state.host)?.name || '';
-  const start = h('button', { type: 'button', 'data-k': 'start', class: 'btn primary play', html: icon('play'), 'aria-disabled': fits ? undefined : 'true', 'data-tip': fits ? undefined : `Se juega entre ${range(game)}`,
-    onclick: () => (fits ? act({ type: 'start', game: selected, free }) : toast(game.min === game.max ? `Se juega entre ${game.min}` : count < game.min ? `Faltan jugadores: mínimo ${game.min}` : `Máximo ${game.max} jugadores`, true)) }, h('span', {}, 'Jugar'));
+  const start = h('button', { type: 'button', 'data-k': 'start', class: 'btn primary play', html: icon('play'), 'aria-disabled': fits ? undefined : 'true', 'data-tip': fits ? undefined : `Mínimo ${game.min} jugadores`,
+    onclick: () => (fits ? act({ type: 'start', game: selected, free }) : toast(`Faltan jugadores: mínimo ${game.min}`, true)) }, h('span', {}, 'Jugar'));
   root.replaceChildren(
     h('header', { class: 'topbar' }, brand(), h('span', { class: 'spacer' }), leaveButton()),
     h('main', { class: 'room lobby' },
       h('div', { class: 'invite' }, h('strong', { class: 'room-code', 'aria-label': `Sala ${state.room.toUpperCase()}` }, state.room.toUpperCase()), inviteButton()),
-      h('ul', { class: 'seats', 'aria-label': 'Jugadores' }, state.players.map((player, index) => h('li', { class: player.id === state.id ? 'me' : '' }, avatar(player, index), h('span', {}, player.id === state.id ? 'Tú' : player.name)))),
+      h('ul', { class: 'seats', 'aria-label': 'Jugadores' }, state.players.map((player, index) => h('li', { class: player.id === state.id ? 'me' : '' }, avatar(player, index), h('span', {}, player.id === state.id ? 'Tú' : player.name),
+        host && player.id !== state.id ? h('button', { type: 'button', class: 'seat-kick', 'data-k': `kick-${player.id}`, html: icon('close'), tip: 'Sacar', 'aria-label': `Sacar a ${player.name}`, onclick: () => kick(player) }) : null))),
       host ? [
-        h('div', { class: 'picker', role: 'radiogroup', 'aria-label': 'Juego' }, games.map((item) => h('button', { type: 'button', role: 'radio', 'data-k': `g-${item.id}`, 'data-g': item.id, 'aria-checked': String(item.id === selected), class: `pick${count < item.min || count > item.max ? ' unfit' : ''}`, 'data-tip': count < item.min || count > item.max ? `Para ${range(item)}` : undefined,
+        h('div', { class: 'picker', role: 'radiogroup', 'aria-label': 'Juego' }, games.map((item) => h('button', { type: 'button', role: 'radio', 'data-k': `g-${item.id}`, 'data-g': item.id, 'aria-checked': String(item.id === selected), class: `pick${count < item.min ? ' unfit' : ''}`, 'data-tip': count < item.min ? `Para ${range(item)}` : count > item.max ? `Juegan ${item.max}; los demás miran` : undefined,
           onclick: () => { selected = item.id; renderRoom(); root.querySelector(`[data-k="g-${item.id}"]`)?.focus({ preventScroll: true }); } },
         h('span', { class: 'game-art', html: art(item.id) }), h('span', { class: 'game-title' }, item.title)))),
         h('div', { class: 'launch' }, game.onlyFree ? null : segmented('Modo', [
@@ -191,11 +216,11 @@ function renderLobby(state, host) {
   );
 }
 function loadGame() {
-  const mountPoint = root.querySelector('#game-mount'); const state = roomState;
+  const mountPoint = root.querySelector('#game-mount'); const state = roomState; const watch = watching(); paintWatchers();
   const id = state.game === 'pigs' && state.free ? 'paw' : state.game;
   import(`./${id}.js`).then((module) => {
     if (roomState !== state || !mountPoint?.isConnected) return; // llegó otro estado mientras cargaba
-    module.render(mountPoint, state.g, { id: state.id, deal: state.deal, players: state.players, free: Boolean(state.free), tres: wants3d(), send: act });
+    module.render(mountPoint, state.g, { id: state.id, deal: state.deal, players: state.players, free: Boolean(state.free), tres: wants3d(), watch, send: watch && !(state.game === 'faces' && state.host === state.id) ? () => {} : act });
   }).catch((reason) => { console.error(reason); toast('No se pudo abrir el juego', true); });
 }
 

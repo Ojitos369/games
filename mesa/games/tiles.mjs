@@ -189,14 +189,15 @@ export function action(state, id, a, players) {
 }
 
 export function view(state, id) {
-  const ownIds = new Set(handOf(state, id));
+  const own = state.hands[id] ?? []; // quien mira no tiene mano
+  const ownIds = new Set(own);
   const tableIds = new Set(state.groups.flatMap((group) => group.tileIds));
   const visibleIds = new Set([...ownIds, ...tableIds]);
   return {
     title: state.title,
     bagCount: state.bag.length,
     canUndo: Array.isArray(state.history) && state.history.length > 0,
-    hand: state.hands[id].map((tileId) => publicTile(tileOf(state, tileId))),
+    hand: own.map((tileId) => publicTile(tileOf(state, tileId))),
     tiles: state.tiles.filter((tile) => visibleIds.has(tile.id)).map(publicTile),
     groups: state.groups.map((group) => ({ id: group.id, tileIds: [...group.tileIds] })),
     players: Object.keys(state.hands).map((playerId) => ({ id: playerId, handCount: state.hands[playerId].length }))

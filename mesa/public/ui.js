@@ -89,11 +89,13 @@ export function stepper(label, value, min, max, onset) {
   return h('span', { class: 'stepper', role: 'group', 'aria-label': label }, step(-1), h('b', {}, String(value)), step(1));
 }
 /** Barra de jugadores común. meta(player,index) devuelve texto o nodo; turn es un id o null. */
+/** Jugadores que pasaron a mirar: salen atenuados en la barra. */
+export const benched = new Set();
 export function playersBar(players, { me, turn = null, meta, winner = null } = {}) {
   return h('ul', { class: 'players', 'aria-label': 'Jugadores' }, players.map((player, index) => {
     const active = player.id === turn;
     const extra = meta?.(player, index);
-    return h('li', { class: `player${active ? ' active' : ''}${player.id === me ? ' me' : ''}${[winner].flat().includes(player.id) ? ' winner' : ''}`, 'aria-current': active ? 'true' : undefined },
+    return h('li', { class: `player${active ? ' active' : ''}${player.id === me ? ' me' : ''}${[winner].flat().includes(player.id) ? ' winner' : ''}${benched.has(player.id) ? ' out' : ''}`, 'aria-current': active ? 'true' : undefined },
       avatar(player, index), h('span', { class: 'player-name' }, player.id === me ? 'Tú' : player.name), extra !== undefined && extra !== null ? h('span', { class: 'player-meta' }, extra) : null);
   }));
 }

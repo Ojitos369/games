@@ -2,7 +2,12 @@ const COLORS = ['rojo', 'amarillo', 'verde', 'azul'];
 const SAFE_ID = /^[a-zA-Z0-9_-]{1,64}$/;
 const clone = value => JSON.parse(JSON.stringify(value));
 const playerOf = (players, id) => players.find(player => player.id === id);
-const nextIndex = (s, players, step = 1) => (s.turn + step * s.direction + players.length * 10) % players.length;
+const nextIndex = (s, players, step = 1) => { // salta a quienes pasaron a mirar
+  if (players.every(player => s.out?.includes(player.id))) return s.turn;
+  let index = s.turn;
+  for (let i = 0; i < step; i += 1) do index = (index + s.direction + players.length) % players.length; while (s.out?.includes(players[index].id));
+  return index;
+};
 const cardLabel = card => card.kind === 'number' ? `${card.value} ${card.color}` : ({ roba2: 'roba dos', salta: 'salta turno', cambia: 'elige color' }[card.kind]);
 
 function buildDeck() {
@@ -86,6 +91,15 @@ export function action(s, id, a, players) {
     s.pending = null; if (!s.free && !hand.length) {s.winner=id; s.status='terminada';} s.history.push(s.message); if (s.free !== (effect === 'color')) advance(s, players); return s;
   }
   throw new Error('Tipo de acción desconocido.');
+}
+
+/** id deja de jugar y se queda mirando. */
+export function retire(s, id, players) {
+  s.out = [...(s.out || []), id]; if (s.winner) return;
+  s.message = `${playerOf(players, id).name} pasó a mirar.`; s.history.push(s.message);
+  if (players[s.turn]?.id === id) { if (!s.free) s.pending = null; advance(s, players); }
+  const left = players.filter(player => !s.out.includes(player.id));
+  if (!s.free && left.length === 1) { s.winner = left[0].id; s.status = 'terminada'; s.pending = null; }
 }
 
 export function view(s, id) {
