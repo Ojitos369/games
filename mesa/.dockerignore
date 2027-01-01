@@ -2,3 +2,4 @@
 !public/**
 !games/**
 !server.mjs
+!package*.json
