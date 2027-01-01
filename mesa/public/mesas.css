@@ -1,1 +1,13 @@
 /* Mesas de Gato y Memorama. */
+.mesa-options { display: grid; gap: 14px; }
+.mesa-options label { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mesa-options select { width: 65%; height: 44px; padding: 0 10px; background: var(--raised); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; font: inherit; }
+.mesa-options .icon-btn { justify-self: end; }
+.trio-board { width: min(100%, calc(120px * var(--size)), 520px); grid-template-columns: repeat(var(--size), minmax(0, 1fr)); gap: calc(24px / var(--size)); }
+.trio-cell, .pair { border-radius: 16%; padding: 0; min-width: 0; }
+.trio-cell { width: 100%; grid-template: 100% / 100%; }
+.mark { stroke-linejoin: round; }
+[data-g=trio] .toolbar .segmented { flex-wrap: wrap; justify-content: center; max-width: 100%; }
+.pairs-board { display: block; position: relative; width: min(100%, 520px); }
+.pair { position: absolute; width: var(--side); container-type: inline-size; }
+.pair span { font-size: 60cqw; line-height: 1; }
