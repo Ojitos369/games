@@ -9,7 +9,7 @@ function setup(s, pairs, theme, layout) {
   const { values } = THEMES.find((item) => item.id === theme) || {};
   if (!values || !LAYOUTS.some((item) => item.id === layout) || !Number.isInteger(pairs) || pairs < PAIRS[0] || pairs > Math.min(PAIRS[1], values.length)) throw Error('Ese tablero no es válido.');
   const chosen = shuffle([...values]).slice(0, pairs);
-  Object.assign(s, { pairs, theme, layout, cards: shuffle([...chosen, ...chosen]).map((value, index) => ({ index, value, open: false, found: false, removed: false })), first: null, mismatch: [], finished: false, winner: null, hand: (s.hand || 0) + 1 });
+  Object.assign(s, { pairs, theme, layout, cards: shuffle([...chosen, ...chosen]).map((value, index) => ({ index, value, open: false, found: false, removed: false })), attempts: 0, first: null, mismatch: [], finished: false, winner: null, hand: (s.hand || 0) + 1 });
   for (const player of s.players) player.pairs = 0;
 }
 export function init(players, free = true, previous) {
@@ -34,6 +34,7 @@ export function action(s, id, a, players) {
   if (s.mismatch.length) throw Error('Pulsa continuar antes de voltear otra carta.');
   if (a.type !== 'flip') throw Error('Acción no válida.'); const card = cardAt(s, a.index); if (card.open || card.found) throw Error('Carta no válida.'); card.open = true;
   if (s.first === null) { s.first = a.index; s.message = 'Elige la segunda carta.'; return s; }
+  if (s.players.length === 1) s.attempts += 1;
   const first = s.cards[s.first]; if (first.value === card.value) { first.found = card.found = true; s.first = null; s.players.find((p) => p.id === id).pairs += 1; s.message = '¡Pareja encontrada! Sigue jugando.'; if (s.cards.filter((c) => !c.removed).every((c) => c.found)) { s.finished = true; s.winner = s.players.filter((p) => p.pairs === Math.max(...s.players.map((x) => x.pairs))).map((p) => p.id); s.message = '¡Se terminaron las cartas!'; } } else { s.mismatch = [s.first, a.index]; s.first = null; s.message = 'No coinciden. Pulsa continuar para pasar el turno.'; } return s;
 }
 /** En modo guiado, quien se retira deja su turno; si queda una sola persona, gana. */
