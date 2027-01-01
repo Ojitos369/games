@@ -48,11 +48,15 @@ export function action(s, id, a, players) {
 /** En modo guiado, quien se retira deja su turno; si queda una sola persona, gana. */
 export function retire(s, id) {
   if (s.free || s.out.includes(id)) return; s.out.push(id);
-  for (const index of [...s.mismatch, ...(s.first === null ? [] : [s.first])]) s.cards[index].open = false;
-  s.mismatch = []; s.first = null;
-  if (s.finished) return; const left = s.players.filter((p) => !s.out.includes(p.id));
-  if (left.length < 2) { s.finished = true; s.winner = left.map((p) => p.id); s.message = 'Los demás pasaron a mirar.'; return; }
+  if (s.finished) return;
+  const clearPending = () => {
+    for (const index of [...s.mismatch, ...(s.first === null ? [] : [s.first])]) s.cards[index].open = false;
+    s.mismatch = []; s.first = null;
+  };
+  const left = s.players.filter((p) => !s.out.includes(p.id));
+  if (left.length < 2) { clearPending(); s.finished = true; s.winner = left.map((p) => p.id); s.message = 'Los demás pasaron a mirar.'; return; }
   if (s.turn !== id) return;
+  clearPending();
   s.turn = next(s);
 }
 export function view(s, id) { return { ...s, you: id, cards: s.cards.map((c) => ({ index: c.index, value: c.removed || (!c.open && !c.found) ? null : c.value, open: c.open, found: c.found, removed: c.removed })), players: s.players.map((p) => ({ ...p })) }; }

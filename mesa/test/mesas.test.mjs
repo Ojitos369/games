@@ -82,6 +82,33 @@ test('Memorama al abandonar cierra cartas pendientes, fija ganador y conserva el
   assert.deepEqual(s.winner, ['b']);
 });
 
+test('Memorama guiado conserva la jugada pendiente si se retira alguien fuera de turno', () => {
+  const players = [{ id: 'a', name: 'Ana' }, { id: 'b', name: 'Beto' }, { id: 'c', name: 'Cata' }];
+  const s = init(players, false);
+  action(s, 'a', { type: 'flip', index: 0 });
+  retirePairs(s, 'c');
+  assert.equal(s.turn, 'a');
+  assert.equal(s.first, 0);
+  assert.equal(s.cards[0].open, true);
+  assert.deepEqual(s.mismatch, []);
+
+  const mismatch = init(players, false);
+  const second = mismatch.cards.find((card) => card.index !== 0 && card.value !== mismatch.cards[0].value).index;
+  action(mismatch, 'a', { type: 'flip', index: 0 });
+  action(mismatch, 'a', { type: 'flip', index: second });
+  assert.deepEqual(mismatch.mismatch, [0, second]);
+  retirePairs(mismatch, 'c');
+  assert.equal(mismatch.turn, 'a');
+  assert.deepEqual(mismatch.mismatch, [0, second]);
+  assert.equal(mismatch.cards[0].open, true);
+  assert.equal(mismatch.cards[second].open, true);
+  action(mismatch, 'a', { type: 'continue' });
+  assert.equal(mismatch.turn, 'b');
+  assert.deepEqual(mismatch.mismatch, []);
+  assert.equal(mismatch.cards[0].open, false);
+  assert.equal(mismatch.cards[second].open, false);
+});
+
 test('Ocultar todas ignora retiradas y los índices inválidos no mutan cartas', () => {
   const s = init(solo);
   action(s, 'a', { type: 'flip', index: 0 });
