@@ -1,9 +1,9 @@
 import { benched, confirmAction, dialog, h, icon, iconButton, mount, playersBar, segmented, showHistory, status, toast, toolbar } from './ui.js';
 import { board3d } from './tres.js';
-import { checkDeck, cleanText, JPEG, listDecks, MAX_CARDS, MAX_IMAGE, ORIGINALS, removeDeck, saveDeck } from './mazos-guardados.js';
+import { checkDeck, cleanText, isPicture, listDecks, MAX_CARDS, MAX_IMAGE, ORIGINALS, removeDeck, saveDeck } from './mazos-guardados.js';
 import { DECKS } from './temas.js';
 const local = new WeakMap();
-const picture = (card) => h('span', { class: 'face-picture' }, JPEG.test(card.image) ? h('img', { src: card.image, alt: '' }) : card.image);
+const picture = (card) => h('span', { class: 'face-picture' }, isPicture(card.image) ? h('img', { src: card.image, alt: '' }) : card.image);
 /** Imagen y nombre; sin imagen, el nombre ocupa la carta. */
 const front = (card) => (card.image ? [picture(card), h('span', { class: 'face-name' }, card.name)] : h('span', { class: 'face-word' }, card.name));
 const faceClass = (card) => `face${card.image ? '' : ' word'}`;

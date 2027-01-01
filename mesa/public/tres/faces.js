@@ -1,7 +1,7 @@
 // Vista 3D de Adivina quién: tablero escalonado con tarjetas abatibles hacia atrás.
 import { THREE, slab } from './escena.js';
 
-const JPEG = /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/;
+import { isPicture } from '../mazos-guardados.js';
 
 const CW = 1.70;
 const CH = 2.02;
@@ -176,7 +176,7 @@ function drawCardCanvas(canvas, card, palette, img) {
     const dw = img.naturalWidth * scale;
     const dh = img.naturalHeight * scale;
     ctx.drawImage(img, sidePad + (box - dw) / 2, topPad + (box - dh) / 2, dw, dh);
-  } else if (!JPEG.test(card.image)) {
+  } else if (!isPicture(card.image)) {
     const cx = TEX_W / 2;
     const cy = topPad + box * 0.48;
     const grad = ctx.createRadialGradient(cx, cy, 12, cx, cy, box * 0.56);
@@ -468,7 +468,7 @@ export function create(stage) {
     if (!forceRedraw && entry.contentSig === sig) return;
     entry.contentSig = sig;
 
-    if (JPEG.test(card.image)) {
+    if (isPicture(card.image)) {
       if (entry.imgSrc !== card.image) {
         entry.imgSrc = card.image;
         const img = new Image();

@@ -1,17 +1,18 @@
 // Cartas de Adivina quién: mazo inicial, validación (la usan cliente y servidor) y mazos guardados en este dispositivo.
 export const MAX_CARDS = 24;
 export const MAX_IMAGE = 80_000;
-export const ORIGINALS = [
-  ['Lola', '🌼'], ['Bruno', '🧢'], ['Mina', '🦊'], ['Teo', '🎈'],
-  ['Nora', '🌙'], ['Paco', '🍀'], ['Vera', '⭐'], ['Simón', '🎒'],
-];
+/** Dibujo de una carta de los catálogos base. */
+export const drawing = (id, index) => `./catalogos/${id}-${String(index + 1).padStart(2, '0')}.webp`;
+export const ORIGINALS = ['Lola', 'Bruno', 'Mina', 'Teo', 'Nora', 'Paco', 'Vera', 'Simón'].map((name, index) => [name, drawing('originales', index)]);
 const EMOJI = /^(?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|\p{Regional_Indicator}|\u200d|\ufe0f)+$/u;
-export const JPEG = /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/;
+const JPEG = /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/; const DRAWING = /^\.\/catalogos\/[a-z]{1,20}-\d{2}\.webp$/;
+/** La imagen es una foto o un dibujo, no un emoji. */
+export const isPicture = (image) => JPEG.test(image) || DRAWING.test(image);
 export const cleanText = (value, max) => typeof value === 'string'
   ? value.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max) : '';
-/** Sin imagen (''), un emoji corto o un JPEG comprimido. */
+/** Sin imagen (''), un emoji corto, un dibujo de catálogo o un JPEG comprimido. */
 const validImage = (image) => typeof image === 'string' && (image === ''
-  || (image.length <= 16 && EMOJI.test(image)) || (image.length <= MAX_IMAGE && JPEG.test(image)));
+  || (image.length <= 16 && EMOJI.test(image)) || (image.length <= MAX_IMAGE && isPicture(image)));
 
 /** Devuelve las cartas limpias o lanza el motivo por el que el mazo no sirve. */
 export function checkDeck(cards) {
