@@ -1,0 +1,19 @@
+[data-g=domino] { --domino-ink: var(--ink, #edf4ef); --domino-surface: var(--surface, #202a27); }
+.domino-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.domino-head h2 { margin: 0; }
+.help-btn { border: 1px solid var(--line); border-radius: 999px; padding: 8px 12px; background: var(--domino-surface); color: var(--domino-ink); font: inherit; }
+.domino-help { margin: 8px 0; color: var(--muted, #9fb1aa); }
+.domino-board { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 116px; margin: 16px 0 6px; padding: 14px; overflow-x: auto; border: 1px solid var(--line); border-radius: 18px; background: color-mix(in srgb, var(--domino-surface) 86%, #12634c); }
+.empty-board { color: var(--muted, #9fb1aa); }
+.domino-tile { flex: 0 0 auto; display: inline-grid; grid-template-columns: 1fr; grid-template-rows: 1fr 2px 1fr; place-items: center; width: 48px; height: 76px; padding: 3px; border: 2px solid #d2aa5a; border-radius: 8px; background: #f3e6c4; color: #17221d; font: 700 20px/1 sans-serif; box-shadow: 0 2px 5px #0005; }
+.domino-tile:hover, .domino-tile.selected { outline: 3px solid var(--accent, #65d6a3); outline-offset: 2px; }
+.domino-tile.on-table { cursor: pointer; }
+.half { display: grid; place-items: center; min-height: 28px; width: 100%; }
+.divider { width: 90%; height: 2px; background: #17221d; }
+.domino-ends { display: flex; justify-content: space-between; color: var(--muted, #9fb1aa); font-size: .85rem; }
+.domino-actions { margin: 14px 0; }
+.domino-actions .toolbar { flex-wrap: wrap; justify-content: center; }
+.domino-actions .icon-btn.labeled { min-width: 90px; }
+.domino-hand { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; padding: 10px 0; }
+.domino-hand .domino-tile { width: 54px; height: 86px; }
+@media (max-width: 480px) { .domino-board { justify-content: flex-start; min-height: 100px; } .domino-actions .icon-btn.labeled { min-width: 0; } .domino-actions .icon-btn.labeled span { display: none; } .domino-tile { width: 42px; height: 68px; font-size: 17px; } .domino-hand { gap: 7px; } }
