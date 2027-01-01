@@ -41,10 +41,10 @@ export function cocker(add) {
     ball(lightGold, [side * 0.34, 0.4, 0.2], [0.095, 0.15, 0.065], [0, 0, side * -0.4]);
   }
 
-  // Lazo rosa en el cuello.
-  ball(pink, [-0.075, 0.55, 0.32], [0.09, 0.06, 0.025]);
-  ball(pink, [0.075, 0.55, 0.32], [0.09, 0.06, 0.025]);
-  ball('#d95782', [0, 0.55, 0.345], [0.035, 0.04, 0.025]);
+  // Lazo rosa junto a la oreja.
+  ball(pink, [0.14, 0.945, 0.235], [0.09, 0.06, 0.025]);
+  ball(pink, [0.29, 0.945, 0.235], [0.09, 0.06, 0.025]);
+  ball('#d95782', [0.215, 0.945, 0.26], [0.035, 0.04, 0.025]);
 
   // Colita juguetona detrás, sin salir del ancho máximo.
   add(new THREE.TorusGeometry(0.08, 0.025, 10, 18, Math.PI * 1.4), lightGold, [0, 0.5, -0.3], [1, 1, 1], [Math.PI / 2]);

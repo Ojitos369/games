@@ -5,6 +5,8 @@ export const ANIMALS = [
   { id: 'casco', name: 'Casco de moto', src: './huella/casco.png' }, { id: 'compu', name: 'Compu', src: './huella/compu.png' },
   { id: 'moto', name: 'Moto', src: './huella/moto.png' },
   { id: 'carrito', name: 'Carrito rojo', src: './huella/carrito.png' },
+  { id: 'colibri', name: 'Colibrí', src: './huella/colibri.png' },
+  { id: 'cocker', name: 'Perrita cocker', src: './huella/cocker.png' },
 ];
 const EMOJI = 'emoji:';
 /** Cualquier emoji sirve de ficha: se guarda como "emoji:🦊". */
