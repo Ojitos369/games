@@ -32,7 +32,13 @@ const models = new Map();
 export function loadModel(name) {
   if (!models.has(name)) models.set(name, fetch(new URL(`./modelos/${name}.bin`, import.meta.url)).then((response) => { if (!response.ok) throw new Error(`Modelo ${name}`); return response.arrayBuffer(); }).then((data) => {
     const [points, faces] = new Uint32Array(data, 0, 2); const positions = Float32Array.from(new Int16Array(data, 8, points * 3), (value) => value / 32767);
-    const geometry = new THREE.BufferGeometry(); geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3)); geometry.setIndex(new THREE.BufferAttribute(new Uint16Array(data.slice(8 + points * 6)), 1).clone().setUsage(THREE.StaticDrawUsage));
+    const geometry = new THREE.BufferGeometry(); geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3)); geometry.setIndex(new THREE.BufferAttribute(new Uint16Array(data, 8 + points * 6, faces * 3), 1).clone().setUsage(THREE.StaticDrawUsage));
+    // Los modelos multicolor guardan RGB por vértice después de los índices.
+    const offset = 8 + (points + faces) * 6;
+    if (data.byteLength === offset + points * 3) {
+      const rgb = Float32Array.from(new Uint8Array(data, offset), value => value <= 10 ? value / 3294.6 : ((value / 255 + 0.055) / 1.055) ** 2.4);
+      geometry.setAttribute('color', new THREE.BufferAttribute(rgb, 3));
+    }
     geometry.setDrawRange(0, faces * 3); geometry.rotateX(-Math.PI / 2); geometry.computeVertexNormals(); return geometry;
   }));
   return models.get(name);
