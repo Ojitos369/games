@@ -2,7 +2,7 @@
 import { THREE, canvasTexture, loadModel } from './escena.js';
 import { emojiOf } from '../fichas.js';
 // Los modelos del usuario (gato, perro) miran a +X; turn los gira hacia el jugador. Las demás ya miran a +Z y traen su color por vértice.
-export const FIGURES = { gato: { color: '#f0923c', size: 1.2, turn: -1.5 }, perro: { color: '#96593a', size: 0.8, turn: -0.85 }, cerdito: { size: 1, turn: 0 }, casco: { size: 1, turn: 0.5 }, compu: { size: 1, turn: 0.35 } };
+export const FIGURES = { gato: { color: '#f0923c', size: 1.2, turn: -1.5 }, perro: { color: '#96593a', size: 0.8, turn: -0.85 }, cerdito: { size: 1, turn: 0 }, eevee: { size: .84, turn: -.35 }, casco: { size: 1, turn: 0.5 }, compu: { size: 1, turn: 0.35 } };
 const ball = (r, ...cut) => new THREE.SphereGeometry(r, 24, 16, ...cut); const box = (x, y, z) => new THREE.BoxGeometry(x, y, z); const tube = (top, bottom, height, sides = 20) => new THREE.CylinderGeometry(top, bottom, height, sides);
 const FRONT = Math.PI / 2; // en una esfera, el ángulo que mira a +Z
 /** Une primitivas en una sola malla con color por vértice. add(geometría, color, lugar, escala, [giroX, giroZ, giroY]). */
@@ -25,6 +25,28 @@ const SHAPES = {
       for (const z of [-0.26, 0.14]) add(tube(0.1, 0.09, 0.26, 14), deep, [side * 0.19, 0.13, z]);
     }
     add(new THREE.TorusGeometry(0.07, 0.025, 8, 16), deep, [0, 0.5, -0.49]);
+  },
+  eevee(add) {
+    const fur = '#bf844f', light = '#dfab74', cream = '#ffebc5', dark = '#49332a';
+    const oval = (color, at, size, rotation) => add(new THREE.SphereGeometry(1,16,12), color, at, size, rotation);
+    oval(fur, [0,.37,-.09], [.25,.27,.34]);
+    for (const x of [-.16,.16]) for (const z of [-.27,.12]) {
+      oval(fur,[x,.19,z],[.10,.19,.11]); oval(light,[x,.08,z+.025],[.105,.08,.13]);
+    }
+    oval(cream,[0,.51,.16],[.35,.18,.29]);
+    for (const x of [-.23,0,.23]) add(new THREE.ConeGeometry(.12,.23,12),cream,[x,.43,.30],undefined,[Math.PI]);
+    oval(fur,[0,.69,.23],[.30,.25,.25]); oval(light,[0,.61,.43],[.17,.12,.13]);
+    oval(dark,[0,.65,.545],[.032,.021,.025]);
+    for (const side of [-1,1]) {
+      oval('#30262b',[side*.15,.73,.435],[.064,.087,.041]);
+      oval('#fff3df',[side*.15-.015,.76,.468],[.018,.022,.013]);
+      oval(fur,[side*.30,.99,.17],[.106,.32,.075],[-.15,side*-.65]);
+      oval(dark,[side*.315,1.01,.221],[.071,.25,.038],[-.15,side*-.65]);
+    }
+    for (const x of [-.07,0,.07]) add(new THREE.ConeGeometry(.058,.13,10),fur,[x,.94,.23],undefined,[.15,.3]);
+    oval(fur,[0,.39,-.43],[.17,.20,.25],[-.55]);
+    oval(fur,[.16,.53,-.48],[.21,.31,.20],[-.5,-.45]);
+    oval(cream,[.27,.76,-.60],[.15,.20,.16],[-.5,-.45]);
   },
   casco(add) {
     const shell = '#d8302f'; const dark = '#1b2026'; const white = '#f7f7f5'; const size = [0.92, 0.94, 1.04]; const mid = [0, 0.55, 0];
