@@ -12,6 +12,10 @@ const games = [
   { id: 'race', title: 'No te enojes', min: 1, max: 12, onlyFree: true },
   { id: 'trio', title: 'Gato', min: 1, max: 8 },
   { id: 'pairs', title: 'Memorama', min: 1, max: 8 },
+  { id: 'domino', title: 'Dominó', min: 1, max: 8, onlyFree: true, flat: true },
+  { id: 'barrios', title: 'Barrios', min: 1, max: 8, onlyFree: true, flat: true },
+  { id: 'islas', title: 'Islas', min: 1, max: 8, onlyFree: true, flat: true },
+  { id: 'botiquin', title: 'Botiquín', min: 1, max: 8, onlyFree: true, flat: true },
 ];
 const byId = Object.fromEntries(games.map((game) => [game.id, game]));
 const range = (game) => (game.min === game.max ? `${game.min}` : `${game.min}–${game.max}`);
@@ -191,7 +195,7 @@ function renderRoom() {
   if (!game) { renderLobby(state, host); return; }
   root.replaceChildren(
     h('header', { class: 'topbar' }, brand(), h('h1', { class: 'bar-title' }, game.title), h('span', { class: 'spacer' }),
-      iconButton('cube', wants3d() ? 'Vista plana' : 'Vista 3D', () => { set3d(!wants3d()); renderRoom(); }, { pressed: wants3d() }),
+      game.flat ? null : iconButton('cube', wants3d() ? 'Vista plana' : 'Vista 3D', () => { set3d(!wants3d()); renderRoom(); }, { pressed: wants3d() }),
       host ? iconButton('users', 'Jugadores', openPeople) : null,
       host ? iconButton('restart', 'Reiniciar', () => confirmAction('¿Empezar de nuevo?', 'restart', 'Reiniciar', () => act({ type: 'restart' }))) : null,
       host ? iconButton('games', 'Cambiar juego', () => confirmAction('¿Cambiar de juego?', 'games', 'Cambiar', () => act({ type: 'lobby' }))) : null,
