@@ -121,8 +121,8 @@ export function create(stage) {
       }
       // En la meta caben todos: cada jugador junta los suyos frente a su camino, de dos en dos.
       const reach = map.inner / 100; const gap = reach < 2 ? 0.19 : 0.3; const size = reach < 2 ? 0.5 : 0.74;
-      const ranks = new Map(); // se ven cuatro por color; las demás van en el contador
-      for (const piece of zones.goal.list) { const rank = ranks.get(piece.player) || 0; ranks.set(piece.player, rank + 1); const turn = map.turns[g.players[piece.player].arm]; const side = (rank % 2 ? 1 : -1) * gap; const out = reach - 0.3 - gap - size * SIZE + (rank % 4 < 2 ? 1 : -1) * gap; place(model, piece, new THREE.Vector3(out * Math.sin(turn) + side * Math.cos(turn), TOP.goal, side * Math.sin(turn) - out * Math.cos(turn)), size, rank < 4); }
+      const ranks = new Map(); // se ven cuatro por color, primero las elegidas; las demás van en el contador
+      for (const piece of [...zones.goal.list].sort((a, b) => picked(b) - picked(a))) { const rank = ranks.get(piece.player) || 0; ranks.set(piece.player, rank + 1); const turn = map.turns[g.players[piece.player].arm]; const side = (rank % 2 ? 1 : -1) * gap; const out = reach - 0.3 - gap - size * SIZE + (rank % 4 < 2 ? 1 : -1) * gap; place(model, piece, new THREE.Vector3(out * Math.sin(turn) + side * Math.cos(turn), TOP.goal, side * Math.sin(turn) - out * Math.cos(turn)), size, rank < 4); }
       g.players.forEach((player, index) => badge(`goal${index}`, map.goals[player.arm], Math.max(0, (ranks.get(index) || 0) - 4)));
       board.goalTarget.visible = zones.goal.target; touch(board.goal, zones.goal);
     },
