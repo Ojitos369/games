@@ -31,10 +31,11 @@ function configure(g, ctx) {
     const mine = saved.map((deck) => ({ value: `s:${deck.name}`, name: deck.name, cards: deck.cards }));
     const known = [...base, ...mine].find((deck) => deck.name === g.catalog?.name);
     const prev = theme.value; sent.clear();
-    theme.replaceChildren(
+    theme.replaceChildren(...[
       h('optgroup', { label: 'Temas' }, THEMES.map((t) => option(t.id, `${t.icon} ${t.name}`, t.values.length, { theme: t.id }))),
       h('optgroup', { label: 'Catálogos' }, g.catalog && !known ? option('mazo', `${g.catalog.name} (en uso)`, g.catalog.size, { theme: 'mazo' }) : null, base.map(deckOption)),
-      mine.length ? h('optgroup', { label: 'Guardados' }, mine.map(deckOption)) : null);
+      mine.length ? h('optgroup', { label: 'Guardados' }, mine.map(deckOption)) : null,
+    ].filter(Boolean));
     theme.value = sent.has(prev) ? prev : (known?.value ?? (g.catalog ? 'mazo' : g.theme));
     limits();
   }
