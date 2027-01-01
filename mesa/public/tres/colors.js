@@ -1,5 +1,7 @@
 // Vista 3D de la mesa de Uno: mazo con grosor real, descarte con color activo y vuelos de cartas.
 import { THREE, slab, canvasTexture } from './escena.js';
+import { COLORS, colorOf, paletteKey } from '../colores.js';
+import { inkOn } from '../ui.js';
 
 const CARD_W = 2.6;
 const CARD_D = 3.74;
@@ -11,15 +13,7 @@ const TABLE_H = 0.24;
 const DECK_X = -1.85;
 const DISCARD_X = 1.85;
 
-const PALETTE = {
-  rojo: { bg: '#d92e3d', fg: '#ffffff' },
-  amarillo: { bg: '#ffcf24', fg: '#302504' },
-  verde: { bg: '#078449', fg: '#ffffff' },
-  azul: { bg: '#1764d7', fg: '#ffffff' },
-  rosa: { bg: '#d92b86', fg: '#ffffff' },
-  turquesa: { bg: '#047f8c', fg: '#ffffff' },
-  naranja: { bg: '#ff8a1f', fg: '#2b1600' },
-  morado: { bg: '#7437cf', fg: '#ffffff' },
+const PALETTE = { // los colores de las cartas se agregan al armar la mesa: cada quien puede cambiarlos
   none: { bg: '#37423d', fg: '#ffffff' },
   wild: { bg: '#20242b', fg: '#ffffff' },
   back: { bg: '#2a3a34', fg: '#ffffff' },
@@ -90,7 +84,7 @@ const SIGNS = { // los mismos trazos del tablero plano, en una caja de 40
   flip: ['M8 8h9a3 3 0 0 1 3 3v16a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V11a3 3 0 0 1 3-3z', 'M26 11h6a3 3 0 0 1 3 3v15a3 3 0 0 1-3 3H19m5-5-5 5 5 5'],
 };
 const TEXT = { mas1: '+1', mas2: '+2', mas5: '+5' };
-const faceKey = (card) => `${card.color || 'wild'}|${card.kind}|${card.value ?? ''}|${card.side || ''}`;
+const faceKey = (card) => `${card.color || 'wild'}|${card.kind}|${card.value ?? ''}|${card.side || ''}|${paletteKey()}`;
 /** count: número del mazo sobre la cara que se ve por detrás en Uno Flip. */
 function cardFaceTexture(card, count) {
   return canvasTexture(count === undefined ? `uno-f|${faceKey(card)}` : null, 256, 368, (ctx, w, h) => {
@@ -232,6 +226,7 @@ function seatOffset(model, playerId) {
 }
 
 export function create(stage) {
+  for (const name of COLORS) PALETTE[name] = { bg: colorOf(name), fg: inkOn(colorOf(name)) };
   const root = new THREE.Group();
   stage.scene.add(root);
 

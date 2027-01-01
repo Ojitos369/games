@@ -1,9 +1,9 @@
 // Sistema de interfaz compartido: iconos, tooltips, avisos, diálogos y piezas comunes de los juegos.
+import { ANIMALS, emojiOf } from './fichas.js';
 const PATHS = {
   plus: '<path d="M12 5v14M5 12h14"/>',
   minus: '<path d="M5 12h14"/>',
   figure: '<circle cx="12" cy="7" r="3.5"/><path d="M9.5 10.5h5L16 18H8zM6 21h12"/>',
-  scene: '<path d="m3 19 6-10 4 6 2.5-3.500L21 19z"/><circle cx="16.5" cy="6.5" r="2.2"/>',
   board: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 12h16M12 4v16"/>',
   zoomin: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5M10.5 7.5v6M7.5 10.5h6"/>',
   zoomout: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5M7.5 10.5h6"/>',
@@ -99,7 +99,13 @@ export function paintPlayers(players = []) {
   const { style } = document.documentElement;
   for (let index = 0; index < 12; index++) { const color = players[index]?.color; style.setProperty(`--p${index}`, color || ''); style.setProperty(`--q${index}`, color ? inkOn(color) : ''); }
 }
-export const avatar = (player, index) => h('span', { class: `avatar a${index % 12}`, style: tint(index), 'aria-hidden': 'true' }, initials(player.name));
+export const animalOf = (id) => emojiOf(id) ? { id, name: emojiOf(id), emoji: emojiOf(id) } : ANIMALS.find((animal) => animal.id === id) || ANIMALS[2];
+export const animalIcon = (id) => { const animal = animalOf(id); return animal.src ? h('img', { class: 'animal', src: animal.src, alt: animal.name }) : h('span', { class: 'animal', role: 'img', 'aria-label': animal.name }, animal.emoji); };
+/** Imagen de perfil que eligió cada quien en la sala: id de la persona → modelo o emoji. */
+export const portraits = new Map();
+export const avatar = (player, index) => h('span', { class: `avatar a${index % 12}${portraits.has(player.id) ? ' pic' : ''}`, style: tint(index), 'aria-hidden': 'true' }, portraits.has(player.id) ? animalIcon(portraits.get(player.id)) : initials(player.name));
+/** La propia se toca para cambiarla; app.js abre el selector. */
+export const ownAvatar = (player, index) => h('button', { type: 'button', class: 'avatar-btn', 'data-k': 'avatar', tip: 'Cambiar tu imagen', onclick: () => dispatchEvent(new Event('sobremesa-perfil')) }, avatar(player, index));
 /** Número con menos y más; onset recibe el valor ya acotado. */
 export function stepper(label, value, min, max, onset, by = 1) {
   const step = (delta) => h('button', { type: 'button', class: 'step', html: icon(delta > 0 ? 'plus' : 'minus'), 'aria-label': `${delta > 0 ? 'Más' : 'Menos'} ${label}`, 'data-k': `${label}${delta}`,
@@ -115,7 +121,7 @@ export function playersBar(players, { me, turn = null, meta, winner = null, hide
     const active = player.id === turn;
     const extra = meta?.(player, index);
     return h('li', { class: `player${active ? ' active' : ''}${player.id === me ? ' me' : ''}${[winner].flat().includes(player.id) ? ' winner' : ''}${benched.has(player.id) ? ' out' : ''}`, 'aria-current': active ? 'true' : undefined },
-      avatar(player, index), h('span', { class: 'player-name' }, player.id === me ? 'Tú' : player.name), extra !== undefined && extra !== null ? h('span', { class: 'player-meta' }, extra) : null);
+      (player.id === me ? ownAvatar : avatar)(player, index), h('span', { class: 'player-name' }, player.id === me ? 'Tú' : player.name), extra !== undefined && extra !== null ? h('span', { class: 'player-meta' }, extra) : null);
   }));
 }
 export const status = (text) => h('p', { class: 'status', role: 'status' }, text || '');

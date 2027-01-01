@@ -9,7 +9,6 @@ import { findLine } from '../public/marcas.js';
 import { LAYOUTS, THEMES, places } from '../public/memorama.js';
 import { emojiId, isAnimal } from '../public/fichas.js';
 import { EMOJI_CATS } from '../public/emojis.js';
-import { SCENES } from '../public/escenarios.js';
 const people = (n) => Array.from({ length: n }, (_, i) => ({ id: `u${i}`, name: `U${i}` }));
 
 test('emojis: todo el catálogo vale como ficha; texto, código o dos emojis no', () => {
@@ -49,11 +48,6 @@ test('no te enojes: brazos cortos y largos conservan casa y meta, y se deshacen'
 test('cerditos: cualquiera de los tableros, en libre y guiado', () => {
   const list = people(2); const free = paw.init(list); paw.action(free, 'u1', { type: 'board', board: 'flor' }, list); assert.equal(paw.view(free, 'u0').board, 'flor'); assert.equal(paw.init(list, true, free).board, 'flor');
   const guided = pigs.init(list); pigs.action(guided, 'u1', { type: 'board', board: 'granja' }, list); assert.equal(pigs.view(guided, 'u0').board, 'granja'); assert.throws(() => pigs.action(guided, 'u0', { type: 'board', board: 'x' }, list));
-});
-test('escenarios: el texto se lee sobre todas sus superficies', () => {
-  const light = (hex) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
-  const contrast = (a, b) => { const [x, y] = [light(a), light(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
-  for (const { id, colors } of SCENES.slice(1)) { const [bg, surface, raised, , ink, muted, accent, on, soft] = colors.split(' '); for (const [a, b] of [[ink, bg], [ink, surface], [ink, raised], [ink, soft], [muted, bg], [muted, surface], [on, accent]]) assert.ok(contrast(a, b) >= 4.5, `${id}: ${a} sobre ${b} = ${contrast(a, b).toFixed(2)}`); assert.ok(contrast(accent, bg) >= 3, `${id} acento`); }
 });
 test('gato guiado: reabrir el tablero no deja el turno en quien se retiró', () => {
   const s = trio.init(people(3), false); trio.action(s, 'u0', { type: 'setup', size: 3, need: 3 }); for (const [id, index] of [['u0', 0], ['u1', 3], ['u2', 6], ['u0', 1], ['u1', 4], ['u2', 8], ['u0', 2]]) trio.action(s, id, { type: 'place', index });

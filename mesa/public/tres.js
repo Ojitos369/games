@@ -1,7 +1,7 @@
-// Vista 3D opcional. Este módulo es ligero: el motor solo se descarga al activarla.
+// Vista 3D: la de entrada; quien la apaga conserva la plana. Este módulo es ligero: el motor solo se descarga al activarla.
 import { h, toast } from './ui.js';
 const KEY = 'sobremesa-3d';
-export const wants3d = () => localStorage.getItem(KEY) === '1';
+export const wants3d = () => localStorage.getItem(KEY) !== '0';
 export const set3d = (value) => localStorage.setItem(KEY, value ? '1' : '0');
 let current = null;
 /** Cierra la escena abierta y libera la tarjeta gráfica. */

@@ -19,6 +19,9 @@ export function create(stage) {
   const mark = new THREE.MeshBasicMaterial(); // elegido y destino: color de la tinta, que contrasta con los doce
   const mesh = (geometry, material, position) => { const node = new THREE.Mesh(geometry, material); if (position) node.position.copy(position); node.receiveShadow = true; scene.add(node); return node; };
   const many = (geometry, places, y, material = matte()) => { const node = new THREE.InstancedMesh(geometry, material, places.length); const at = new THREE.Matrix4(); places.forEach((place, index) => node.setMatrixAt(index, at.setPosition(spot(place, y)))); node.receiveShadow = true; scene.add(node); return node; };
+  /** Une cada casilla con la siguiente, aunque estén separadas. */
+  const ribbon = (places, material) => { const node = new THREE.InstancedMesh(new THREE.BoxGeometry(1.24, 0.05, 1).translate(0, 0.02, 0), material, places.length); const at = new THREE.Object3D();
+    places.forEach(([x, z], index) => { const [u, v] = places[(index + 1) % places.length]; at.position.set((x + u) / 200, 0, (z + v) / 200); at.rotation.y = Math.atan2(u - x, v - z); at.scale.z = Math.hypot(u - x, v - z) / 100; at.updateMatrix(); node.setMatrixAt(index, at.matrix); }); node.receiveShadow = true; scene.add(node); };
   const ring = (radius, tube) => { const node = mesh(new THREE.TorusGeometry(radius, tube, 10, 64).rotateX(Math.PI / 2), mark); node.visible = false; return node; };
 
   // Lo que se toca: volúmenes sin dibujar. Una casilla ocupada responde también en el cuerpo de sus peones.
@@ -30,13 +33,13 @@ export function create(stage) {
     const half = map.half / 100; const inner = map.inner / 100; const radius = inner - 0.22; const homeSize = 1.18 * map.scale;
     const body = mesh(map.square ? slab(half * 2, 0.4, half * 2, 1.3) : new THREE.CylinderGeometry(half, half - 0.12, 0.4, 96).translate(0, 0.2, 0), matte(), new THREE.Vector3(0, -0.4, 0));
     const track = matte(); const arm = slab(3.16, 0.06, g.side + 0.2, 0.5);
-    if (g.track !== 'cruz') many(new THREE.CylinderGeometry(0.62, 0.62, 0.05, 32).translate(0, 0.025, 0), [...map.ring, ...map.lanes.flat()], 0, track); // la cinta sigue la forma de la pista
+    if (g.track !== 'cruz') many(new THREE.CylinderGeometry(0.62, 0.62, 0.05, 32).translate(0, 0.025, 0), [...map.ring, ...map.lanes.flat()], 0, track), ribbon(map.ring, track); // la cinta sigue la forma de la pista
     else map.turns.forEach((turn) => { const out = (inner + g.side / 2 - 0.02) * 100; mesh(arm, track, spot([out * Math.sin(turn), -out * Math.cos(turn)], 0)).rotation.y = -turn; });
     const coin = new THREE.CylinderGeometry(0.42, 0.45, 0.12, 40).translate(0, 0.06, 0);
     const cells = many(coin, [...map.ring, ...g.players.flatMap((player) => map.lanes[player.arm])], TOP.cell - 0.12);
     const plate = new THREE.CylinderGeometry(homeSize, homeSize + 0.04, 0.1, 64).translate(0, 0.05, 0); const tray = new THREE.CylinderGeometry(homeSize - 0.09, homeSize - 0.09, 0.02, 64).translate(0, 0.11, 0);
     const homes = g.players.map((player) => { const at = spot(map.homes[player.arm].center, 0); return { plate: mesh(plate, matte(), at), tray: mesh(tray, matte(), at) }; });
-    const slots = many(new THREE.CylinderGeometry(0.38, 0.38, 0.03, 40), g.players.flatMap((player) => map.homes[player.arm].slots), TOP.home - 0.015);
+    const slots = many(new THREE.CylinderGeometry(map.slot / 110, map.slot / 110, 0.03, 40), g.players.flatMap((player) => map.homes[player.arm].slots), TOP.home - 0.015);
     const arrowShape = polygon([[-0.05, -0.22], [0.05, -0.22], [0.05, 0.04], [0.19, 0.04], [0, 0.25], [-0.19, 0.04], [-0.05, 0.04]]);
     const arrows = g.players.map((player) => { const node = mesh(arrowShape, new THREE.MeshBasicMaterial(), spot(map.ring[player.arm * (g.ring / g.arms) + g.side + 1], TOP.cell + 0.012)); node.rotation.y = -map.heads[player.arm]; return node; });
     const goal = mesh(new THREE.CylinderGeometry(radius - 0.05, radius, TOP.goal, 72).translate(0, TOP.goal / 2, 0), matte()); goal.castShadow = true;
@@ -55,7 +58,7 @@ export function create(stage) {
     for (let cell = 0; cell < g.ring; cell++) board.cells.setColorAt(cell, coin);
     g.players.forEach((player, index) => {
       board.cells.setColorAt(player.arm * (g.ring / g.arms) + g.side + 1, tone[index]); for (let step = 0; step < g.side - 1; step++) board.cells.setColorAt(g.ring + index * (g.side - 1) + step, mix(coin, tone[index], 0.9));
-      board.homes[index].plate.material.color.copy(tone[index]); board.homes[index].tray.material.color.copy(mix(base, tone[index], 0.8)); for (let slot = 0; slot < 4; slot++) board.slots.setColorAt(index * 4 + slot, mix(coin, tone[index], 0.14));
+      board.homes[index].plate.material.color.copy(tone[index]); board.homes[index].tray.material.color.copy(mix(base, tone[index], 0.8)); const count = g.pieces[index].length; for (let slot = 0; slot < count; slot++) board.slots.setColorAt(index * count + slot, mix(coin, tone[index], 0.14));
       board.paints[index].color.copy(tone[index]); board.arrows[index].material.color.set(player.color ? inkOn(player.color) : '#ffffff');
     });
     board.cells.instanceColor.needsUpdate = true; board.slots.instanceColor.needsUpdate = true;
@@ -107,7 +110,7 @@ export function create(stage) {
       const { g, map, picked, zones } = model; if (!board) build(model); paint(model);
       const touch = (object, { key, label, run }) => stage.button(object, { key, label, run });
       g.players.forEach((player, index) => { if (zones.open[index]) touch(board.homes[index].plate, zones.open[index]); });
-      for (const item of zones.homes) touch(place(model, item.piece, spot(map.homes[g.players[item.piece.player].arm].slots[item.piece.piece], TOP.home), 1), item);
+      for (const item of zones.homes) touch(place(model, item.piece, spot(map.homes[g.players[item.piece.player].arm].slots[item.piece.piece], TOP.home), map.slot / 42), item);
       let aimed = 0; for (const { ring: node, ghost } of board.targets) node.visible = ghost.visible = false;
       for (const item of [...zones.ring, ...zones.lanes]) {
         const many = item.list.length > 4; const list = many ? [...item.list].sort((a, b) => picked(b) - picked(a)) : item.list; const [size, places] = STACK[many ? 4 : list.length] || [0, []];
@@ -118,7 +121,9 @@ export function create(stage) {
       }
       // En la meta caben todos: cada jugador junta los suyos frente a su camino, de dos en dos.
       const reach = map.inner / 100; const gap = reach < 2 ? 0.19 : 0.3; const size = reach < 2 ? 0.5 : 0.74;
-      for (const piece of zones.goal.list) { const turn = map.turns[g.players[piece.player].arm]; const side = (piece.piece % 2 ? 1 : -1) * gap; const out = reach - 0.3 - gap - size * SIZE + (piece.piece < 2 ? 1 : -1) * gap; place(model, piece, new THREE.Vector3(out * Math.sin(turn) + side * Math.cos(turn), TOP.goal, side * Math.sin(turn) - out * Math.cos(turn)), size); }
+      const ranks = new Map(); // se ven cuatro por color; las demás van en el contador
+      for (const piece of zones.goal.list) { const rank = ranks.get(piece.player) || 0; ranks.set(piece.player, rank + 1); const turn = map.turns[g.players[piece.player].arm]; const side = (rank % 2 ? 1 : -1) * gap; const out = reach - 0.3 - gap - size * SIZE + (rank % 4 < 2 ? 1 : -1) * gap; place(model, piece, new THREE.Vector3(out * Math.sin(turn) + side * Math.cos(turn), TOP.goal, side * Math.sin(turn) - out * Math.cos(turn)), size, rank < 4); }
+      g.players.forEach((player, index) => badge(`goal${index}`, map.goals[player.arm], Math.max(0, (ranks.get(index) || 0) - 4)));
       board.goalTarget.visible = zones.goal.target; touch(board.goal, zones.goal);
     },
   };

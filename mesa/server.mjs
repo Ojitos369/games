@@ -4,7 +4,7 @@ import { resolve, join, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
 import { WebSocket, WebSocketServer } from 'ws';
-import { isScene } from './public/escenarios.js';
+import { isAnimal } from './public/fichas.js';
 
 const ROOT = fileURLToPath(new URL('.', import.meta.url));
 const PUBLIC = resolve(ROOT, 'public');
@@ -175,7 +175,7 @@ function seat(room, roster, round) {
 }
 async function snapshot(room, id) {
   const g = room.game ? (await gameModule(room.game, room.free)).view(room.state, id) : null;
-  return { id, room: room.name, host: room.host, players: playersOf(room), out: room.out, watchers: room.game ? room.players.filter((p) => !plays(room, p.id)).map(({ id, name }) => ({ id, name })) : [], game: room.game, deal: room.deal, roll: room.roll, free: room.free, scene: room.scene, g, rev: room.rev };
+  return { id, room: room.name, host: room.host, players: playersOf(room), out: room.out, watchers: room.game ? room.players.filter((p) => !plays(room, p.id)).map(({ id, name }) => ({ id, name })) : [], game: room.game, deal: room.deal, roll: room.roll, free: room.free, avatars: Object.fromEntries(room.players.filter((p) => p.avatar).map((p) => [p.id, p.avatar])), g, rev: room.rev };
 }
 function send(ws, value) {
   if (ws.readyState !== WebSocket.OPEN) return;
@@ -215,7 +215,7 @@ async function joinRoom(input) {
   }
   if (!room) {
     if (rooms.size >= MAX_ROOMS) fail('No hay espacio para más salas');
-    room = { name: roomName, players: [], host: null, game: null, state: null, roster: null, out: [], free: true, scene: 'clasico', rev: 0 };
+    room = { name: roomName, players: [], host: null, game: null, state: null, roster: null, out: [], free: true, rev: 0 };
     rooms.set(roomName, room);
   }
   const same = room.players.find((p) => p.name === name);
@@ -223,12 +223,13 @@ async function joinRoom(input) {
     if (input.take !== true && (same.sockets.size || Date.now() - same.polled < 4000)) fail('Ese nombre está en uso');
     for (const ws of same.sockets) { send(ws, { kicked: true, moved: true }); ws.player = null; ws.close(1000, 'Abierta en otra ventana'); }
     same.sockets.clear();
+    if (isAnimal(input.avatar) && input.avatar !== same.avatar) { same.avatar = input.avatar; room.rev++; await broadcast(room); }
     sessions.delete(same.token); same.token = token(); same.seen = same.polled = Date.now();
     sessions.set(same.token, { room, player: same });
     return { ...await snapshot(room, same.id), token: same.token };
   }
   if (room.players.length >= MAX_PEOPLE) fail('La sala está llena');
-  const player = { id: `p_${randomBytes(12).toString('base64url')}`, token: token(), name, seen: Date.now(), polled: Date.now(), sockets: new Set() };
+  const player = { id: `p_${randomBytes(12).toString('base64url')}`, token: token(), name, seen: Date.now(), polled: Date.now(), sockets: new Set(), avatar: isAnimal(input.avatar) ? input.avatar : null };
   room.players.push(player);
   sessions.set(player.token, { room, player });
   room.host ||= player.id;
@@ -269,11 +270,9 @@ async function perform(input) {
     await broadcast(room);
     return snapshot(room, player.id);
   }
-  if (a.type === 'scene') { // la ambientación es de toda la sala: la cambia cualquiera, juegue o mire
-    if (!isScene(a.scene)) fail('Ese escenario no existe');
-    room.scene = a.scene; room.rev++;
-    await broadcast(room);
-    return snapshot(room, player.id);
+  if (a.type === 'avatar') { // también quien mira puede cambiar su imagen
+    if (a.avatar !== null && !isAnimal(a.avatar)) fail('Elige un modelo o un emoji');
+    player.avatar = a.avatar; room.rev++; await broadcast(room); return snapshot(room, player.id);
   }
   if ((a.type === 'start' && a.game) || a.type === 'lobby' || a.type === 'restart') {
     if (room.host !== player.id) fail('Solo la persona anfitriona puede cambiar la partida');

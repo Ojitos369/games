@@ -1,11 +1,10 @@
 // Tablero plano de Cerditos y piezas comunes de sus fichas. La disposición de cada tablero vive en tableros.js.
-import { dialog, h, dieFace, icon } from './ui.js';
+import { animalIcon, animalOf, dialog, h, dieFace, icon } from './ui.js';
 import { board3d } from './tres.js';
 import { ANIMALS, emojiId, emojiOf } from './fichas.js';
 import { emojiDialog } from './emojipicker.js';
 import { BOARDS } from './corrales.js';
 import { boardOf } from './tableros.js';
-const animalOf = (id) => emojiOf(id) ? { id, name: emojiOf(id), emoji: emojiOf(id) } : ANIMALS.find((animal) => animal.id === id) || ANIMALS[2];
 const NS = 'http://www.w3.org/2000/svg';
 export const s = (tag, attrs = {}, ...children) => { const node = document.createElementNS(NS, tag); for (const [key, value] of Object.entries(attrs)) if (value !== undefined) node.setAttribute(key, value); node.append(...children.filter(Boolean)); return node; };
 export const press = (node, run) => { node.addEventListener('click', (event) => { event.stopPropagation(); run(); }); node.addEventListener('keydown', (event) => { if (event.target === node && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); event.stopPropagation(); run(); } }); };
@@ -50,9 +49,8 @@ export function pawBoard({ el, tres, ...model }) {
   return board;
 }
 export const die = (value, tip, onclick, disabled) => h('button', { type: 'button', class: `die${value ? '' : ' idle'}`, 'data-k': 'die', tip, 'aria-label': value ? `${tip}. Salió ${value}` : tip, html: dieFace(value), 'aria-disabled': disabled ? 'true' : undefined, onclick: disabled ? undefined : onclick });
-export const animalIcon = (id) => { const animal = animalOf(id); return animal.src ? h('img', { class: 'animal', src: animal.src, alt: animal.name }) : h('span', { class: 'animal', role: 'img', 'aria-label': animal.name }, animal.emoji); };
-/** plain: agrega el peón clásico (null) al principio. */
-export const animalPicker = (value, onpick, plain = false) => h('div', { class: 'animals', role: 'group', 'aria-label': 'Tu ficha' }, [...(plain ? [{ id: null, name: 'Peón' }] : []), ...ANIMALS, ...(emojiOf(value) ? [animalOf(value)] : [])].map((animal) => h('button', { type: 'button', tip: animal.name, 'data-k': animal.id || 'peon', 'aria-pressed': String((value ?? null) === animal.id), onclick: () => onpick(animal.id) }, animal.id ? animalIcon(animal.id) : h('i', { class: 'race-dot' }))),
+/** plain: nombre de la opción sin figura (null), que va al principio. */
+export const animalPicker = (value, onpick, plain) => h('div', { class: 'animals', role: 'group', 'aria-label': 'Tu ficha' }, [...(plain ? [{ id: null, name: plain }] : []), ...ANIMALS, ...(emojiOf(value) ? [animalOf(value)] : [])].map((animal) => h('button', { type: 'button', tip: animal.name, 'data-k': animal.id || 'peon', 'aria-pressed': String((value ?? null) === animal.id), onclick: () => onpick(animal.id) }, animal.id ? animalIcon(animal.id) : h('i', { class: 'race-dot' }))),
   h('button', { type: 'button', tip: 'Elegir un emoji', 'data-k': 'emoji', class: 'more-emoji', onclick: () => emojiDialog((emoji) => onpick(emojiId(emoji))) }, '😀', h('i', { html: icon('plus') })));
 /** Dibujo de la figura centrado en (0,0), para un tablero plano. */
 export const figureArt = (id, size) => { const animal = animalOf(id); return animal.src ? s('image', { href: animal.src, x: -size / 2, y: -size / 2, width: size, height: size }) : s('text', { y: size * 0.04, class: 'figure-emoji', style: `font-size:${size * 0.78}px` }, animal.emoji); };

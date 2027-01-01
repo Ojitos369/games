@@ -1,6 +1,8 @@
 // Vista 3D de la mesa de Rummi: fichas gruesas de color con número blanco grande, filas autoacomodables (1 a 40 grupos),
 // huecos + para añadir o crear jugada y ficha elegida levantada.
 import { THREE, slab, canvasTexture } from './escena.js';
+import { colorOf } from '../colores.js';
+import { inkOn } from '../ui.js';
 
 const TILE_W = 0.94;
 const TILE_D = 1.24;
@@ -23,13 +25,7 @@ const TILE_Y = TABLE_H + TRAY_H;
 const LIFT_Y = 0.36;
 const TILT_DEG = 58;
 
-const TILE_COLORS = {
-  coral: 0xc93a2c,
-  azul: 0x2558c4,
-  menta: 0x1d7a48,
-  uva: 0x7433b8,
-  joker: 0xf5bd32,
-};
+const TILE_COLORS = ['amarillo', 'rojo', 'verde', 'azul'];
 
 /** Dibuja una estrella de 5 puntas para el comodín. */
 function drawStar(ctx, cx, cy, outerR, innerR) {
@@ -46,13 +42,14 @@ function drawStar(ctx, cx, cy, outerR, innerR) {
   ctx.fill();
 }
 
-/** Textura nítida de número grande blanco (o estrella oscura en comodín). */
+/** Textura nítida de número grande, en la tinta que se lee sobre su color, o estrella en el comodín. */
+const inkFor = (tile) => (tile.joker ? '#ffffff' : inkOn(colorOf(tile.color)));
 function tileFaceTexture(tile) {
-  const key = tile.joker ? 'rummi-face-joker' : `rummi-face-${tile.number}`;
+  const ink = inkFor(tile); const key = `rummi-face-${tile.joker ? 'joker' : tile.number}-${ink}`;
   return canvasTexture(key, 192, 256, (ctx, w, h) => {
     ctx.clearRect(0, 0, w, h);
     if (tile.joker) {
-      ctx.fillStyle = '#352408';
+      ctx.fillStyle = ink;
       drawStar(ctx, w / 2, h / 2, 68, 30);
       return;
     }
@@ -61,10 +58,10 @@ function tileFaceTexture(tile) {
     ctx.font = `900 ${fontSize}px system-ui, -apple-system, "Segoe UI", sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.28)';
+    ctx.shadowColor = ink === '#ffffff' ? 'rgba(0, 0, 0, 0.28)' : 'transparent';
     ctx.shadowBlur = 8;
     ctx.shadowOffsetY = 4;
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = ink;
     ctx.fillText(text, w / 2, h / 2 - (text === '6' || text === '9' ? 8 : 2));
     // Pequeña marca bajo el 6 y el 9 para distinguirlos aunque el jugador gire la mesa
     if (text === '6' || text === '9') {
@@ -187,12 +184,12 @@ export function create(stage) {
   const newIconMat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false });
 
   const tileBodyMats = Object.fromEntries(
-    Object.entries(TILE_COLORS).map(([name, hex]) => [name, stage.material(hex, { roughness: 0.44, metalness: 0.03 })]),
+    [...TILE_COLORS.map((name) => [name, colorOf(name)]), ['joker', '#20242b']].map(([name, hex]) => [name, stage.material(hex, { roughness: 0.44, metalness: 0.03 })]),
   );
   const faceMats = new Map();
 
   function faceMaterialFor(tile) {
-    const key = tile.joker ? 'joker' : String(tile.number);
+    const key = `${tile.joker ? 'joker' : tile.number}-${inkFor(tile)}`;
     if (!faceMats.has(key)) {
       faceMats.set(key, new THREE.MeshBasicMaterial({ map: tileFaceTexture(tile), transparent: true, depthWrite: false }));
     }
@@ -276,7 +273,7 @@ export function create(stage) {
 
   function createTileObject(tile) {
     const group = new THREE.Group();
-    const colorKey = tile.joker ? 'joker' : (TILE_COLORS[tile.color] ? tile.color : 'azul');
+    const colorKey = tile.joker ? 'joker' : tile.color;
 
     const body = new THREE.Mesh(tileGeo, tileBodyMats[colorKey]);
     body.userData.shared = true;

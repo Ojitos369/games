@@ -3,6 +3,8 @@
 // Todas las pistas tienen las mismas casillas por color, así que cambiar de pista no mueve ninguna ficha de su avance.
 export const TRACKS = { cruz: 'Cruz', rueda: 'Rueda', flor: 'Flor', estrella: 'Estrella', molino: 'Molino', serpiente: 'Serpiente' };
 export const isTrack = (id) => typeof id === 'string' && Object.hasOwn(TRACKS, id);
+/** Fichas por color: cuatro y, desde largo 5, una por casilla de largo. */
+export const piecesFor = (side) => Math.max(4, side);
 const CELL = 100; const EDGE = 44; // separación entre centros y radio dibujado
 const spin = ([x, y], turn) => [x * Math.cos(turn) - y * Math.sin(turn), x * Math.sin(turn) + y * Math.cos(turn)];
 const gap = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -69,11 +71,14 @@ function shape(track, arms, side) {
 export function layout(arms, bottom = 0, side = 4, track = 'cruz') {
   const angle = (arm) => Math.PI - ((arm - bottom) * 2 * Math.PI) / arms; const all = Array.from({ length: arms }, (_, arm) => angle(arm)); const scale = houseScale(arms);
   const at = (turn, side, out) => [out * Math.sin(turn) - side * Math.cos(turn), -side * Math.sin(turn) - out * Math.cos(turn)];
-  const slots = (turn, [x, y]) => [[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([dx, dy]) => { const [sx, sy] = at(turn, dx * 50 * scale, dy * 50 * scale); return [x + sx, y + sy]; });
+  const count = piecesFor(side); const slot = count > 4 ? Math.min(42, 118 * scale * 0.31) : 42; // radio de cada lugar en la casa
+  const around = Math.min(count, 6) - (count === 6 ? 1 : 0); // 5 en corona; 6 y 7, corona con una al centro
+  const spots = count === 4 ? [[-1, 1], [1, 1], [-1, -1], [1, -1]].map((spot) => spot.map((v) => v * 50 * scale)) : [...(count > 5 ? [[0, 0]] : []), ...Array.from({ length: around }, (_, i) => [Math.sin((i * 2 * Math.PI) / around), Math.cos((i * 2 * Math.PI) / around)].map((v) => v * 118 * scale * 0.63))];
+  const slots = (turn, [x, y]) => spots.map(([dx, dy]) => { const [sx, sy] = at(turn, dx, dy); return [x + sx, y + sy]; });
   const head = (ring) => all.map((_, arm) => { const first = arm * (side * 2 + 1) + side + 1; const [a, b] = [ring[first], ring[first + 1]]; return Math.atan2(b[0] - a[0], a[1] - b[1]); }); // rumbo de cada salida, 0 hacia arriba
   if (track !== 'cruz') {
     const { ring, lane, home, inner, house, half } = shape(track, arms, side); const cells = all.flatMap((turn) => ring.map((cell) => spin(cell, turn))); const last = lane.at(-1); const lean = Math.atan2(last[0], -last[1]);
-    return { half, inner, scale, house, square: false, ring: cells, heads: head(cells), lanes: all.map((turn) => lane.map((cell) => spin(cell, turn))), goals: all.map((turn) => at(turn + lean, 0, inner - 78)), turns: all.map((turn) => turn + lean),
+    return { half, inner, scale, house, slot, square: false, ring: cells, heads: head(cells), lanes: all.map((turn) => lane.map((cell) => spin(cell, turn))), goals: all.map((turn) => at(turn + lean, 0, inner - 78)), turns: all.map((turn) => turn + lean),
       homes: all.map((turn) => { const center = spin(home, turn); return { center, slots: slots(Math.atan2(center[0], -center[1]), center) }; }) };
   }
   const inner = 150 / Math.tan(Math.PI / arms);
@@ -82,6 +87,6 @@ export function layout(arms, bottom = 0, side = 4, track = 'cruz') {
   const half = arms === 4 ? Math.max(inner + side * 100 + 12, home / Math.SQRT2 + house + 18) : Math.max(home + house, Math.hypot(inner + side * 100 - 6, 144)) + 18; // con 4 el tablero es cuadrado; con más, redondo
   const rows = Array.from({ length: side }, (_, row) => 50 + row * 100);
   const ring = all.flatMap((turn) => [...rows.map((row) => at(turn, -100, inner + row)), at(turn, 0, inner + rows.at(-1)), ...rows.toReversed().map((row) => at(turn, 100, inner + row))]);
-  return { half, inner, scale, house, square: arms === 4, ring, heads: head(ring), lanes: all.map((turn) => rows.slice(0, -1).toReversed().map((row) => at(turn, 0, inner + row))), goals: all.map((turn) => at(turn, 0, inner - 78)), turns: all,
+  return { half, inner, scale, house, slot, square: arms === 4, ring, heads: head(ring), lanes: all.map((turn) => rows.slice(0, -1).toReversed().map((row) => at(turn, 0, inner + row))), goals: all.map((turn) => at(turn, 0, inner - 78)), turns: all,
     homes: all.map((turn) => { const mid = turn - Math.PI / arms; const center = at(mid, 0, home); return { center, slots: slots(mid, center) }; }) };
 }

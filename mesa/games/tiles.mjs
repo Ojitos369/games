@@ -1,8 +1,8 @@
 const COLORS = [
-  { name: 'coral', hex: '#ef6f61' },
-  { name: 'azul', hex: '#4f82e8' },
-  { name: 'menta', hex: '#54b982' },
-  { name: 'uva', hex: '#8d64d8' }
+  { name: 'amarillo', hex: '#ffcf24' },
+  { name: 'rojo', hex: '#d92e3d' },
+  { name: 'verde', hex: '#078449' },
+  { name: 'azul', hex: '#1764d7' }
 ];
 const HAND_SIZE = 14;
 const MAX_HISTORY = 20;

@@ -1,5 +1,5 @@
-import { h, icon, iconButton, mount, playersBar, status, stepper, toolbar } from './ui.js';
-import { animalIcon, animalPicker, boardDialog, die, pawBoard } from './pawboard.js';
+import { animalIcon, h, icon, iconButton, mount, playersBar, status, stepper, toolbar } from './ui.js';
+import { animalPicker, boardDialog, die, pawBoard } from './pawboard.js';
 const local = new WeakMap();
 export function render(el, g, ctx) {
   const st = local.get(el) || { count: null, real: false }; local.set(el, st);

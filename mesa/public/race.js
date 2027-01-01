@@ -16,12 +16,12 @@ function colorsDialog(g, ctx) {
     const pick = h('input', { type: 'color', value: base(), 'data-k': `pick${index}`, 'aria-label': `${name}: elegir`, onchange: () => put(pick.value) });
     const text = h('input', { value: base().toUpperCase(), maxlength: 7, spellcheck: 'false', autocomplete: 'off', 'data-k': `hex${index}`, 'aria-label': `${name}: hex`, onchange: () => put(text.value) });
     return h('li', {}, pick, h('span', {}, name), text, iconButton('restart', 'Color original', () => { ctx.send({ type: 'color', player: index, color: null }); box.close(); })); };
-  const box = dialog('Colores', h('ul', { class: 'race-colors' }, g.players.map((player, index) => ({ player, index })).filter(({ player }) => player.id === ctx.id || player.vacant).sort((a, b) => (b.player.id === ctx.id) - (a.player.id === ctx.id)).map(({ player, index }) => row(player, index))));
+  const box = dialog('Colores', h('ul', { class: 'color-list' }, g.players.map((player, index) => ({ player, index })).filter(({ player }) => player.id === ctx.id || player.vacant).sort((a, b) => (b.player.id === ctx.id) - (a.player.id === ctx.id)).map(({ player, index }) => row(player, index))));
 }
 /** Modelo de las fichas: el tuyo y los de colores sin dueño. */
 function figuresDialog(g, ctx) {
   const box = dialog('Fichas', h('ul', { class: 'race-figures' }, g.players.map((player, index) => ({ player, index })).filter(({ player }) => player.id === ctx.id || player.vacant).sort((a, b) => (b.player.id === ctx.id) - (a.player.id === ctx.id)).map(({ player, index }) =>
-    h('li', { style: tint(index), 'data-k': `fig${index}` }, h('b', {}, player.id === ctx.id ? 'Tú' : player.name), animalPicker(player.figure, (figure) => { box.close(); ctx.send({ type: 'figure', player: index, figure }); }, true)))));
+    h('li', { style: tint(index), 'data-k': `fig${index}` }, h('b', {}, player.id === ctx.id ? 'Tú' : player.name), animalPicker(player.figure, (figure) => { box.close(); ctx.send({ type: 'figure', player: index, figure }); }, 'Peón')))));
 }
 /** Pistas disponibles, dibujadas con los colores y el largo de esta mesa. */
 function tracksDialog(g, ctx) {
@@ -82,8 +82,8 @@ export function render(el, g, ctx) {
       const { center: [cx, cy], slots } = map.homes[player.arm];
       const home = s('g', { class: 'race-home', style: tint(index) }, s('circle', { cx, cy, r: map.house }));
       if (zones.open[index]) { home.setAttribute('class', 'race-home open'); press(home, zones.open[index].run); }
-      slots.forEach((slot, piece) => { const item = zones.homes.find((candidate) => candidate.key === `h${index}-${piece}`); home.append(s('circle', { cx: slot[0], cy: slot[1], r: 42, class: 'race-slot' }));
-        if (item) home.append(button(item.key, 'race-piece', item.label, item.run, pawn(slot, item.piece))); });
+      slots.forEach((slot, piece) => { const item = zones.homes.find((candidate) => candidate.key === `h${index}-${piece}`); home.append(s('circle', { cx: slot[0], cy: slot[1], r: map.slot, class: 'race-slot' }));
+        if (item) home.append(button(item.key, 'race-piece', item.label, item.run, pawn(slot, item.piece, map.slot / 42))); });
       board.append(home);
     });
     for (const { key, at: [cx, cy], list, start, aims: here, label, run } of zones.ring) {
@@ -119,7 +119,7 @@ export function render(el, g, ctx) {
   const board = ctx.tres ? board3d(el, 'race', { g, map, sel, same, picked, cellOf, zones, tap, choose, move }, 'Tablero') : flat();
   if (st.frame.firstElementChild !== board) st.frame.replaceChildren(board); magnify();
   mount(el,
-    playersBar(g.players, { me: ctx.id, winner: winner?.id, hide: (player, index) => player.vacant && g.pieces[index].every((pos) => pos < 0), meta: (player, index) => `${g.pieces[index].filter((pos) => pos === g.max).length}/4` }),
+    playersBar(g.players, { me: ctx.id, winner: winner?.id, hide: (player, index) => player.vacant && g.pieces[index].every((pos) => pos < 0), meta: (player, index) => `${g.pieces[index].filter((pos) => pos === g.max).length}/${g.pieces[index].length}` }),
     st.frame,
     h('div', { class: 'paw-controls' }, die(g.die, ctx.watch ? 'Dado' : 'Tirar dado', () => ctx.send({ type: 'roll' }), ctx.watch),
       ctx.watch ? null : toolbar(iconButton('enter', tipNext, () => move(actor, next), { disabled: next === null }),

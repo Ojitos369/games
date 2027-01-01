@@ -61,10 +61,6 @@ test('gato con tres: juegan todos y, si se retiran, gana quien queda', async () 
   s = await r.ANA.act('watch'); assert.equal(s.g.finished, false); assert.equal(s.g.turn, r.BETO.id);
   s = await r.BETO.act('watch'); assert.equal(s.g.symbols[r.CARLA.id], s.g.winner);
 });
-test('el escenario lo cambia cualquiera, también mirando, y sobrevive al cambio de juego', async () => {
-  const r = await room('ANA', 'BETO'); assert.equal((await r.ANA.see()).scene, 'clasico'); await r.BETO.act('scene', { scene: 'playa' }); await r.ANA.act('start', { game: 'race', free: true });
-  const C = await r.join('CARLA'); await C.act('scene', { scene: 'espacio' }); const s = await r.ANA.act('lobby'); assert.equal(s.scene, 'espacio'); await assert.rejects(r.ANA.act('scene', { scene: 'otro' }), /no existe/);
-});
 test('memorama guiado: quien se retira cede; la mano ajena nunca se envía a quien mira', async () => {
   const r = await room('ANA', 'BETO'); await r.ANA.act('start', { game: 'pairs', free: false }); const s = await r.ANA.act('watch'); assert.deepEqual(s.g.winner, [r.BETO.id]);
   const u = await room('ANA', 'BETO'); await u.ANA.act('start', { game: 'colors', free: true }); const C = await u.join('CARLA'); const own = (await u.ANA.see()).g.hand.map((c) => c.id); const text = JSON.stringify(await C.see());

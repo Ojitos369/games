@@ -2,6 +2,7 @@ import { avatar, benched, dialog, h, icon, iconButton, mount, playersBar, showHi
 import { DECKS, MAX_DECKS, MAX_TRAP, NAMES, WILD, normalize, sizeOf } from './mazos.js';
 import { organizer } from './mano.js';
 import { board3d } from './tres.js';
+import { paletteDialog, paletteKey } from './colores.js';
 const skip = '<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="4.5" aria-hidden="true"><circle cx="20" cy="20" r="16"/><path d="M9 31 31 9"/></svg>';
 const line = (path) => `<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
 const SIGNS = { reversa: line('<path d="M12 30V11m-7 7 7-7 7 7M28 10v19m-7-7 7 7 7-7"/>'), saltatodos: line('<path d="M33 14A15 15 0 1 0 35 22M34 5v10H24M12 28 28 14"/>'), flip: line('<rect x="5" y="8" width="15" height="22" rx="3"/><path d="M26 11h6a3 3 0 0 1 3 3v15a3 3 0 0 1-3 3H19m5-5-5 5 5 5"/>') };
@@ -63,7 +64,7 @@ export function render(el, g, ctx) {
   const showBacks = () => dialog('Reverso de las manos', h('div', { class: 'uno-backs' }, ctx.players.map((player, index) => h('section', {}, h('p', {}, avatar(player, index), player.id === ctx.id ? 'Tú' : player.name), h('div', {}, g.backs[player.id].map((card) => h('div', { ...cardProps(sided(card, behind)), role: 'img' }, h('b', {}, corner(card)))))))));
   const openMore = () => { const item = (key, name, text, run) => h('button', { type: 'button', class: 'btn', 'data-k': key, html: icon(name), onclick: () => { box.close(); run(); } }, h('span', {}, text));
     const box = dialog('Opciones', h('div', { class: 'access' }, g.canUndo && !ctx.watch ? item('undo', 'undo', 'Deshacer', () => ctx.send({ type: 'undo' })) : null, g.free && !ctx.watch && !over && !pending && !chain && g.discardCount ? item('shuffle', 'shuffle', 'Revolver el descarte en la pila', () => ctx.send({ type: 'reshuffle' })) : null,
-      flip ? item('backs', 'eye', 'Ver el reverso de las manos', showBacks) : null, item('history', 'history', 'Movimientos', () => showHistory([...g.history].reverse())),
+      flip ? item('backs', 'eye', 'Ver el reverso de las manos', showBacks) : null, item('palette', 'palette', 'Colores', () => paletteDialog(Object.values(DECKS[flip ? 'flip' : 'colors'].sides).flatMap((each) => each.colors), () => { if (el.isConnected) render(el, g, ctx); })), item('history', 'history', 'Movimientos', () => showHistory([...g.history].reverse())),
       ctx.host === ctx.id && !ctx.watch ? item('deck-setup', 'settings', 'Mazo y trampas', () => deckDialog(flip ? 'flip' : 'colors', g.config, 'Repartir de nuevo', (config) => ctx.send({ type: 'restart', config }))) : null)); };
   const again = over && flip && ctx.host === ctx.id ? act('next-round', champion ? 'Partida nueva' : 'Siguiente ronda', { type: 'restart' }) : null;
   const back = g.deckBack ? cardProps(sided(g.deckBack, behind)) : null; const eat = () => canDraw && ctx.send({ type: 'draw' });
@@ -72,7 +73,7 @@ export function render(el, g, ctx) {
     own || silent.length ? h('div', { class: 'uno-calls' }, own ? act('uno', '¡Uno!', { type: 'uno' }, { primary: g.hand.length === 1 }) : null,
       silent.map((player) => h('button', { type: 'button', class: 'btn danger', 'data-k': `catch-${player.id}`, onclick: () => ctx.send({ type: 'catch', playerId: player.id }) }, `${player.name} no dijo uno: +2`))) : '',
     h('div', { class: `uno-table${flip && g.side === 'oscuro' ? ' dark' : ''}${turned ? ' turned' : ''}${!over && !ctx.watch && turn === ctx.id ? ' mine' : ''}${over ? ' over' : ''}`, 'data-c': g.color || undefined }, h('div', { class: 'uno-more' }, iconButton('settings', 'Opciones', openMore)), head, score, again,
-      ctx.tres ? board3d(el, 'colors', { side: g.side, deckBack: g.deckBack, deckCount: g.deckCount, discardCount: g.discardCount, discardTop: g.discardTop, color: g.color, ready: canDraw, hands: g.hands, me: ctx.id, players: ctx.players, deal: ctx.deal, draw: eat }, 'Tablero')
+      ctx.tres ? board3d(el, 'colors', { variant: paletteKey(), side: g.side, deckBack: g.deckBack, deckCount: g.deckCount, discardCount: g.discardCount, discardTop: g.discardTop, color: g.color, ready: canDraw, hands: g.hands, me: ctx.id, players: ctx.players, deal: ctx.deal, draw: eat }, 'Tablero')
         : h('div', { class: 'cards-table' },
           h('button', { ...back, type: 'button', class: back ? `${back.class} deck` : 'card back', 'aria-label': undefined, 'data-k': 'deck', tip: eatText, 'aria-disabled': canDraw ? undefined : 'true', onclick: eat }, h('b', { class: back ? 'deck-count' : undefined }, String(g.deckCount))),
           h('div', { class: 'discard', 'data-c': g.color }, h('div', { ...cardProps(sided(g.discardTop)), 'data-m': g.discardTop.id, role: 'img' }, h('b', {}, corner(g.discardTop)))))),

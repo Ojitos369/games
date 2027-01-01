@@ -1,7 +1,8 @@
 import { h, icon, iconButton, mount, playersBar, toolbar } from './ui.js';
 import { organizer } from './mano.js';
 import { board3d } from './tres.js';
-const ORDER = ['coral', 'azul', 'menta', 'uva', 'comodín']; const local = new WeakMap();
+import { paletteDialog, paletteKey } from './colores.js';
+const ORDER = ['amarillo', 'rojo', 'verde', 'azul', 'comodín']; const local = new WeakMap();
 const byNumber = (a, b) => (a.number ?? 99) - (b.number ?? 99) || ORDER.indexOf(a.color) - ORDER.indexOf(b.color);
 /** Ordena una jugada; en una escalera el comodín ocupa el hueco. */
 export function arrange(tiles) {
@@ -26,6 +27,7 @@ export function render(el, g, ctx) {
   mount(el,
     playersBar(ctx.players, { me: ctx.id, meta: (player) => String(counts[player.id] ?? 0) }),
     ctx.tres ? board3d(el, 'tiles', {
+      variant: paletteKey(),
       groups: g.groups.map((group) => ({ id: group.id, tileIds: group.tileIds, tiles: group.tileIds.map((id) => byId.get(id)).filter(Boolean) })),
       picked: new Set(picked.map((item) => item.id)),
       toggle,
@@ -37,7 +39,8 @@ export function render(el, g, ctx) {
     ctx.watch ? null : mine.hand,
     mine.editing || ctx.watch ? null : toolbar(iconButton('plus', `Robar una ficha. Quedan ${g.bagCount}`, () => ctx.send({ type: 'draw' }), { disabled: !g.bagCount, label: String(g.bagCount) }),
       iconButton('hand', 'Llevar a tu mano', () => { const tileIds = fromTable.map((item) => item.id); st.picked.clear(); ctx.send({ type: 'take', tileIds }); }, { disabled: !fromTable.length }),
-      iconButton('close', 'Quitar selección', () => { st.picked.clear(); redraw(); }, { disabled: !picked.length }), iconButton('undo', 'Deshacer', () => ctx.send({ type: 'undo' }), { disabled: !g.canUndo })),
+      iconButton('close', 'Quitar selección', () => { st.picked.clear(); redraw(); }, { disabled: !picked.length }), iconButton('undo', 'Deshacer', () => ctx.send({ type: 'undo' }), { disabled: !g.canUndo }),
+      iconButton('palette', 'Cambiar colores', () => paletteDialog(ORDER.slice(0, 4), () => { if (el.isConnected) redraw(); }))),
     ctx.watch ? null : mine.bar,
   );
 }

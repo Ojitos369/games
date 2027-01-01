@@ -1,5 +1,5 @@
 import { isAnimal } from '../public/fichas.js';
-import { isTrack } from '../public/race-mapa.js';
+import { isTrack, piecesFor } from '../public/race-mapa.js';
 const SIDES = [3, 7]; // casillas por lado de cada brazo; el camino final tiene una menos
 const LIMIT = 30;
 const NAMES = ['Verde', 'Rojo', 'Azul', 'Naranja', 'Morado', 'Rosa', 'Celeste', 'Lima', 'Amarillo', 'Café', 'Gris', 'Marino']; // mismo orden que --p0…--p11
@@ -15,11 +15,16 @@ function seats(people, arms) {
     ...free.map((arm, index) => ({ id: `color-${people.length + index}`, name: NAMES[people.length + index], arm, vacant: true }))];
 }
 function measure(s, arms, side = s.side) { s.arms = arms; s.side = side; s.ring = arms * (side * 2 + 1); s.max = s.ring + side - 1; }
+/** Al acortar salen las fichas menos avanzadas; las demás conservan su orden. */
+function fitPieces(list, count) {
+  const drop = new Set(list.map((pos, index) => ({ pos, index })).sort((a, b) => a.pos - b.pos || b.index - a.index).slice(0, Math.max(0, list.length - count)).map(({ index }) => index));
+  return [...list.filter((_, index) => !drop.has(index)), ...Array(Math.max(0, count - list.length)).fill(-1)];
+}
 /** Cambia los colores o el largo de los brazos; cada ficha conserva los pasos que lleva. */
 function resize(s, arms, side) {
   const { ring, max } = s; const people = s.players.filter(player => !player.vacant);
   measure(s, arms, side); s.players = seats(people, arms);
-  s.pieces = s.players.map((_, index) => (s.pieces[index] || [-1, -1, -1, -1]).map(pos => (pos === max ? s.max : pos >= ring ? Math.min(s.ring + pos - ring, s.max - 1) : Math.min(pos, s.ring - 1))));
+  s.pieces = s.players.map((_, index) => fitPieces(s.pieces[index] || [], piecesFor(side)).map(pos => (pos === max ? s.max : pos >= ring ? Math.min(s.ring + pos - ring, s.max - 1) : Math.min(pos, s.ring - 1))));
 }
 
 const copyPieces = pieces => pieces.map(group => [...group]);
@@ -54,7 +59,7 @@ export function init(players, free, previous) {
     size,
     track: previous?.track ?? 'cruz', // forma de la pista; no cambia cuántas casillas hay
     players: all,
-    pieces: all.map(() => [-1, -1, -1, -1]),
+    pieces: all.map(() => Array(piecesFor(previous?.side ?? 4)).fill(-1)),
     die: null,
     colors: Object.fromEntries(all.map(({ id }) => [id, previous?.colors?.[id]]).filter(([, color]) => color)), // colores a gusto, en #rrggbb; sobreviven al reinicio
     figures: Object.fromEntries(all.map(({ id }) => [id, previous?.figures?.[id]]).filter(([, figure]) => figure)), // modelo elegido; sin él, peón
@@ -72,7 +77,7 @@ export function action(s, id, a) {
   if (!a || typeof a.type !== 'string') throw new Error('La acción no es válida.');
   if (a.type === 'pick') {
     if (a.player === null) { delete s.picks[id]; return; }
-    if (!s.pieces[a.player] || !Number.isInteger(a.player) || ![0, 1, 2, 3].includes(a.piece)) throw new Error('Elige una ficha válida.');
+    if (!Number.isInteger(a.player) || !s.pieces[a.player] || !Number.isInteger(a.piece) || a.piece < 0 || a.piece >= s.pieces[a.player].length) throw new Error('Elige una ficha válida.');
     s.picks[id] = { player: a.player, piece: a.piece };
     return;
   }
@@ -121,7 +126,7 @@ export function action(s, id, a) {
   if (a.type !== 'move') throw new Error('Tipo de acción desconocido.');
   const owner = a.player === undefined ? s.players.findIndex(p => p.id === id) : a.player;
   if (!Number.isInteger(owner) || owner < 0 || owner >= s.players.length ||
-      !Number.isInteger(a.piece) || a.piece < 0 || a.piece > 3) {
+      !Number.isInteger(a.piece) || a.piece < 0 || a.piece >= s.pieces[owner].length) {
     throw new Error('Elige una ficha válida.');
   }
   const current = s.pieces[owner][a.piece];
