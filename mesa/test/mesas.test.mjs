@@ -14,6 +14,8 @@ test('Memorama individual cuenta cada segundo giro válido y reinicia al reparti
   play(setup);
   const groups = Object.values(Object.groupBy(s.cards, (card) => card.value));
   flip(0);
+  assert.equal(s.started, true);
+  assert.throws(() => play(setup), /Termina la partida/);
   assert.throws(() => flip(0));
   assert.equal(attempts(), 0);
   flip(groups[1][0].index);
@@ -26,6 +28,29 @@ test('Memorama individual cuenta cada segundo giro válido y reinicia al reparti
   play(setup);
   assert.equal(attempts(), 0);
 });
+
+test('Memorama multijugador bloquea configurar desde el primer giro hasta terminar', () => {
+  const s = init([...solo, { id: 'b', name: 'Beto' }], false);
+  play(s, 'a', { type: 'flip', index: 0 });
+  assert.equal(s.started, true);
+  assert.throws(() => play(s, 'a', setup), /Termina la partida/);
+  const groups = Object.values(Object.groupBy(s.cards, (card) => card.value));
+  play(s, 'a', { type: 'flip', index: groups.find((group) => group[0].index !== 0)[0].index });
+  play(s, 'a', { type: 'continue' });
+  assert.throws(() => play(s, 'b', setup), /Termina la partida/);
+  for (const group of groups) {
+    const first = group.find((card) => !card.found);
+    if (!first) continue;
+    play(s, s.turn, { type: 'flip', index: first.index });
+    const second = group.find((card) => card.index !== first.index && !card.found);
+    play(s, s.turn, { type: 'flip', index: second.index });
+  }
+  assert.equal(s.finished, true);
+  play(s, 'a', setup);
+  assert.equal(s.started, false);
+});
+
+function play(s, id, a) { return action(s, id, a); }
 
 test('Memorama libre y multijugador conservan su puntuación sin contar intentos individuales', () => {
   for (const s of [init(solo), init([...solo, { id: 'b', name: 'Beto' }], false)]) {
