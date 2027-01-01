@@ -19,7 +19,7 @@ const PLAIN = { traps: { claro: Object.fromEntries(['mas1', 'mas2', 'reversa', '
 const skip = async (person) => { const s = await person.act('draw'); return s.g.canPass ? person.act('pass') : s; };
 const names = (list) => list.map((p) => p.name).join();
 
-for (const [game, free] of [['pigs', true], ['colors', true], ['colors', false], ['flip', true], ['flip', false], ['tiles', true], ['race', true], ['trio', true], ['trio', false], ['pairs', true], ['pairs', false]]) test(`${game} ${free ? 'libre' : 'guiado'}: llega tarde, mira y juega después`, async () => {
+for (const [game, free] of [['pigs', true], ['colors', true], ['colors', false], ['flip', true], ['flip', false], ['tiles', true], ['race', true], ['domino', true], ['barrios', true], ['islas', true], ['botiquin', true], ['trio', true], ['trio', false], ['pairs', true], ['pairs', false]]) test(`${game} ${free ? 'libre' : 'guiado'}: llega tarde, mira y juega después`, async () => {
   const r = await room('ANA', 'BETO'); await r.ANA.act('start', { game, free });
   const C = await r.join('CARLA'); let s = await C.see();
   assert.equal(names(s.players), 'ANA,BETO'); assert.equal(names(s.watchers), 'CARLA'); assert.ok(s.g);
@@ -118,7 +118,7 @@ test('una ausencia larga retira a la persona y la partida sigue', async () => {
     assert.equal(s.game, 'colors'); assert.equal(s.out.length, 1); assert.equal(s.players.length, 3);
   } finally { slow.kill(); }
 });
-for (const [game, free] of [['pigs', true], ['pigs', false], ['colors', true], ['colors', false], ['flip', true], ['flip', false], ['tiles', true], ['race', true], ['trio', true], ['trio', false], ['pairs', true], ['pairs', false], ['faces', true], ['faces', false]]) test(`${game} ${free ? 'libre' : 'guiado'}: sale el anfitrión y la partida sigue`, async () => {
+for (const [game, free] of [['pigs', true], ['pigs', false], ['colors', true], ['colors', false], ['flip', true], ['flip', false], ['tiles', true], ['race', true], ['domino', true], ['barrios', true], ['islas', true], ['botiquin', true], ['trio', true], ['trio', false], ['pairs', true], ['pairs', false], ['faces', true], ['faces', false]]) test(`${game} ${free ? 'libre' : 'guiado'}: sale el anfitrión y la partida sigue`, async () => {
   for (const begun of ['pigs', 'faces'].includes(game) && !(game === 'pigs' && free) ? [false, true] : [true]) {
     const r = await room('ANA', 'BETO', 'CARLA'); await r.ANA.act('start', { game, free });
     if (begun && game === 'pigs' && !free) for (const p of [r.ANA, r.BETO, r.CARLA]) await p.act('character', { character: 'gato' });
