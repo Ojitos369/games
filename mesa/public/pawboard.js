@@ -1,19 +1,11 @@
-// Tablero Huella: silueta del tablero físico (huella/tablero.png), con los corrales en orden de izquierda a derecha.
-import { h, dieFace, icon } from './ui.js';
+// Tablero plano de Cerditos y piezas comunes de sus fichas. La disposición de cada tablero vive en tableros.js.
+import { dialog, h, dieFace, icon } from './ui.js';
 import { board3d } from './tres.js';
 import { ANIMALS, emojiId, emojiOf } from './fichas.js';
 import { emojiDialog } from './emojipicker.js';
+import { BOARDS } from './corrales.js';
+import { boardOf } from './tableros.js';
 const animalOf = (id) => emojiOf(id) ? { id, name: emojiOf(id), emoji: emojiOf(id) } : ANIMALS.find((animal) => animal.id === id) || ANIMALS[2];
-const PAD = 'M456 388Q550 322 644 388L716 458Q750 492 738 540L712 640Q704 672 674 686L588 716Q550 728 512 716L426 686Q396 672 388 640L362 540Q350 492 384 458Z';
-export const FRAME = 'M235 302a118 118 0 0 0 0 236c40 0 78-8 100 30l34 84c10 26 26 40 52 50l96 32q33 10 66 0l96-32c26-10 42-24 52-50l34-84c22-38 60-30 100-30a118 118 0 0 0 0-236c-40 0-58-10-58-48a130 130 0 0 0-257-62 130 130 0 0 0-257 62c0 38-18 48-58 48z';
-export const ZONES = {
-  1: { shape: '<circle cx="235" cy="420" r="102"/>', slots: [[235, 420]], label: [235, 350] },
-  2: { shape: '<circle cx="424" cy="255" r="118"/>', slots: [[373, 268], [475, 268]], label: [424, 192] },
-  3: { shape: '<circle cx="677" cy="255" r="118"/>', slots: [[677, 198], [627, 284], [728, 284]], label: [751, 205] },
-  4: { shape: '<circle cx="865" cy="420" r="102"/>', slots: [[822, 377], [908, 377], [822, 463], [908, 463]], label: [865, 421] },
-  5: { shape: `<path d="${PAD}"/>`, slots: [[415, 516], [451, 617], [550, 661], [649, 617], [685, 516]], label: [550, 400] },
-  6: { shape: '<circle class="paw-collar" cx="550" cy="530" r="86"/><circle cx="550" cy="530" r="62"/>', slots: [[550, 530]] }, // hueco sin número, separado del 5 por un aro del marco
-};
 const NS = 'http://www.w3.org/2000/svg';
 export const s = (tag, attrs = {}, ...children) => { const node = document.createElementNS(NS, tag); for (const [key, value] of Object.entries(attrs)) if (value !== undefined) node.setAttribute(key, value); node.append(...children.filter(Boolean)); return node; };
 export const press = (node, run) => { node.addEventListener('click', (event) => { event.stopPropagation(); run(); }); node.addEventListener('keydown', (event) => { if (event.target === node && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); event.stopPropagation(); run(); } }); };
@@ -23,16 +15,24 @@ function token([x, y], piece, selected, key) {
   const body = animal.src ? s('image', { href: animal.src, x: x - 44, y: y - 44, width: 88, height: 88 }) : s('text', { x, y: y + 2, class: 'paw-emoji' }, animal.emoji);
   return s('g', { class: `paw-token${selected ? ' selected' : ''}`, 'data-m': piece.id ?? key, style: `--p:var(--p${piece.owner % 8})` }, s('circle', { cx: x, cy: y, r: 42 }), body);
 }
-/** pieces: [{id, spot, owner (índice), animal, mine}] · active: zonas que responden · highlight: resaltarlas todas · onPiece opcional · tres: vista 3D dentro de el. */
+/** Marco, adornos y forma de cada corral: lo que comparten el tablero y su miniatura. */
+const frameArt = ({ frame, stones = [] }) => [s('path', { class: 'paw-frame', d: frame }), ...stones.map(([cx, cy]) => s('circle', { class: 'paw-stone', cx, cy, r: 9 }))];
+const shapeArt = ({ shape, pit }) => { const group = s('g'); group.innerHTML = pit ? shape + pit : shape; if (pit) group.firstChild.setAttribute('class', 'paw-collar'); return group; };
+const mini = (id) => { const board = boardOf(id); return s('svg', { viewBox: board.view, class: 'paw-board mini', 'aria-hidden': 'true' }, ...frameArt(board), ...Object.entries(board.zones).map(([spot, zone]) => s('g', { class: `paw-zone z${spot}` }, shapeArt(zone), ...(zone.pit ? [] : zone.slots.map(([cx, cy]) => s('circle', { cx, cy, r: 41, class: 'paw-slot' })))))); };
+/** Elegir el tablero de la mesa: lo cambia para todos. */
+export function boardDialog(current, onpick) {
+  const box = dialog('Tablero', h('div', { class: 'boards' }, BOARDS.map(({ id, name }) => h('button', { type: 'button', tip: name, 'data-k': `board-${id}`, 'aria-pressed': String(id === current), onclick: () => { box.close(); if (id !== current) onpick(id); } }, mini(id)))));
+}
+/** variant: id del tablero · pieces: [{id, spot, owner (índice), animal, mine}] · active: zonas que responden · highlight: resaltarlas todas · onPiece opcional · tres: vista 3D dentro de el. */
 export function pawBoard({ el, tres, ...model }) {
   if (tres) return board3d(el, 'huella', model, 'Tablero');
-  const { pieces, active, onZone, onPiece, selected, players, highlight } = model;
-  const board = s('svg', { viewBox: '118 118 864 622', class: 'paw-board', role: 'group', 'aria-label': 'Tablero' });
-  board.append(s('path', { class: 'paw-frame', d: FRAME }));
-  for (const [key, zone] of Object.entries(ZONES)) {
+  const layout = boardOf(model.variant); const { pieces, active, onZone, onPiece, selected, players, highlight } = model;
+  const board = s('svg', { viewBox: layout.view, class: `paw-board board-${model.variant}`, role: 'group', 'aria-label': 'Tablero' });
+  board.append(...frameArt(layout));
+  for (const [key, zone] of Object.entries(layout.zones)) {
     const spot = Number(key); const here = pieces.filter((piece) => piece.spot === spot); const on = active.includes(spot);
     const group = s('g', { class: `paw-zone z${spot}${on ? ' on' : ''}${on && (highlight || active.length === 1) ? ' only' : ''}`, role: 'button', tabindex: on ? 0 : -1, 'data-k': `z${spot}`, 'aria-disabled': on ? undefined : 'true', 'aria-label': `${spot === 6 ? 'Salida' : `Corral ${spot}`}: ${here.length}${spot === 6 ? '' : ` de ${spot}`}` });
-    const shape = document.createElementNS(NS, 'g'); shape.innerHTML = zone.shape; group.append(shape);
+    group.append(shapeArt(zone));
     if (on) press(group, () => onZone(spot));
     if (spot !== 6) {
       zone.slots.forEach(([cx, cy]) => group.append(s('circle', { cx, cy, r: 41, class: 'paw-slot' })));

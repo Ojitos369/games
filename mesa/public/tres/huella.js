@@ -1,14 +1,11 @@
-// Vista 3D de Cerditos: la huella con corrales hundidos, tomada de las mismas curvas que el tablero plano.
+// Vista 3D de Cerditos: corrales hundidos, tomados de las mismas curvas que el tablero plano (tableros.js).
 import { THREE, canvasTexture, label } from './escena.js';
 import { figureGeometry, figureMaterial, figureSpec } from './figuras.js';
-import { FRAME, ZONES, s } from '../pawboard.js';
+import { s } from '../pawboard.js';
+import { boardOf } from '../tableros.js';
 const UNIT = 1 / 80; const at = (x, y, height = 0) => new THREE.Vector3((x - 550) * UNIT, height, (y - 429) * UNIT);
 const BASE = 0.55; const PLATE = 0.75; const RIM = 1; const GOLD = '#f2b632';
 const SPOTS = [1, 2, 3, 4, 5, 6];
-// Los números van sobre el marco, al frente de cada corral, donde ninguna ficha los tapa.
-const BADGES = { 1: [235, 524], 2: [424, 374], 3: [677, 374], 4: [865, 524], 5: [550, 402] };
-// En relieve los cuatro huecos del corral 4 necesitan separarse del borde: un poco más juntos y pequeños.
-const SLOTS = Object.fromEntries(SPOTS.map((spot) => [spot, ZONES[spot].slots.map(([x, y]) => (spot === 4 ? [865 + (x - 865) * 0.94, 420 + (y - 420) * 0.94] : [x, y]))]));
 
 const flat = (x, y) => new THREE.Vector2((x - 550) * UNIT, (429 - y) * UNIT); // Y invertida: al acostar la forma mira hacia +Z
 const ring = (x, y, r, count = 40) => Array.from({ length: count }, (_, i) => { const a = (i / count) * Math.PI * 2; return flat(x + Math.cos(a) * r, y + Math.sin(a) * r); });
@@ -21,39 +18,46 @@ function outline(markup, count) {
 const shapeOf = (points, holes = []) => { const shape = new THREE.Shape(points); shape.holes = holes.map((hole) => new THREE.Path(hole)); return shape; };
 const extrude = (shape, from, to, bevel) => new THREE.ExtrudeGeometry(shape, { depth: to - from - bevel * 2, bevelSize: bevel, bevelThickness: bevel, bevelOffset: -bevel, bevelSegments: 3 }).rotateX(-Math.PI / 2).translate(0, from + bevel, 0);
 
+/** El tablero elegido llega con el primer modelo; si cambia, tres.js arma otra escena. */
 export function create(stage) {
-  const { scene } = stage; let closed = false; let first = true;
-  stage.frame({ width: 9.7, depth: 6.9, height: 1.4, tilt: 53, y: 0.5, aspect: 1.35 });
+  let live = null;
+  return { update(model) { live ||= build(stage, boardOf(model.variant)); live.update(model); }, dispose() { live?.dispose(); } };
+}
+function build(stage, { frame: border, zones: pens, stage: view, collar: nested, hole = 41, stones = [] }) {
+  const { scene } = stage; let closed = false; let first = true; const [pitX, pitY] = pens[6].slots[0];
+  const slotsOf = (spot) => pens[spot].relief?.slots || pens[spot].slots; const badgeOf = (spot) => pens[spot].badge; // la placa va al frente de cada corral, donde ninguna ficha la tapa
+  stage.frame({ height: 1.4, tilt: 53, y: 0.5, ...view });
   const mesh = (geometry, material, parent = scene) => { const node = new THREE.Mesh(geometry, material); node.castShadow = node.receiveShadow = true; parent.add(node); return node; };
   const board = stage.material('#fff', { roughness: 0.7 }); const plate = stage.material('#fff', { roughness: 0.8 }); const badge = stage.material('#fff', { roughness: 0.7 });
   const gold = new THREE.MeshBasicMaterial({ color: GOLD }); const hidden = new THREE.MeshBasicMaterial();
 
-  const frame = outline(`<path d="${FRAME}"/>`, 260); const pit = ring(550, 530, 62, 64); const collar = ring(550, 530, 86, 64); // aro del marco que separa el hueco 6 del corral 5
-  const edges = Object.fromEntries(SPOTS.map((spot) => [spot, spot === 6 ? pit : outline(ZONES[spot].shape, spot === 5 ? 140 : 80)]));
+  const frame = outline(`<path d="${border}"/>`, 260); const pit = outline(pens[6].pit, 64); const collar = outline(pens[6].shape, 64); // zona que se toca; en la huella, también el aro que separa el hueco 6 del corral 5
+  const edges = Object.fromEntries(SPOTS.map((spot) => [spot, spot === 6 ? pit : outline(pens[spot].shape, pens[spot].shape.startsWith('<path') ? 140 : 80)]));
   mesh(extrude(shapeOf(frame, [pit]), 0, BASE, 0.04), board);
-  mesh(extrude(shapeOf(frame, [1, 2, 3, 4, 5].map((spot) => edges[spot])), BASE - 0.05, RIM, 0.06), board);
-  mesh(extrude(shapeOf(collar, [pit]), BASE - 0.05, RIM, 0.05), board);
-  const well = mesh(new THREE.CircleGeometry(1.05, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#0c1512' })); well.position.copy(at(550, 530, 0.12)); well.castShadow = false;
+  mesh(extrude(shapeOf(frame, (nested ? [1, 2, 3, 4, 5] : SPOTS).map((spot) => edges[spot])), BASE - 0.05, RIM, 0.06), board);
+  if (nested) mesh(extrude(shapeOf(collar, [pit]), BASE - 0.05, RIM, 0.05), board);
+  const well = mesh(new THREE.ShapeGeometry(shapeOf(collar)).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#0c1512' })); well.position.y = 0.12; well.castShadow = false;
   const ground = mesh(new THREE.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.2 })); ground.castShadow = false;
 
   // Fondo suave de los 15 huecos: así la base de cualquier dueño contrasta, también la verde.
-  const dish = stage.material('#fff', { roughness: 0.85 }); const spots = [1, 2, 3, 4, 5].flatMap((spot) => SLOTS[spot].map(([x, y]) => at(x, y, BASE + 0.01)));
+  const dish = stage.material('#fff', { roughness: 0.85 }); const spots = [1, 2, 3, 4, 5].flatMap((spot) => slotsOf(spot).map(([x, y]) => at(x, y, BASE + 0.01)));
   const dishes = new THREE.InstancedMesh(new THREE.CircleGeometry(0.52, 36).rotateX(-Math.PI / 2), dish, spots.length); dishes.receiveShadow = true; spots.forEach((p, i) => dishes.setMatrixAt(i, new THREE.Matrix4().setPosition(p))); scene.add(dishes);
+  if (stones.length) { const path = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.11, 0.13, 0.06, 20), plate, stones.length); path.castShadow = path.receiveShadow = true; stones.forEach(([x, y], i) => path.setMatrixAt(i, new THREE.Matrix4().setPosition(at(x, y, RIM + 0.02)))); scene.add(path); }
   const zones = {}; const disc = new THREE.CylinderGeometry(0.42, 0.44, 0.1, 36).translate(0, 0.05, 0);
   for (const spot of SPOTS) {
-    const group = new THREE.Group(); scene.add(group); const slots = SLOTS[spot];
-    if (spot !== 6) mesh(extrude(shapeOf(edges[spot], [...slots.map(([x, y]) => ring(x, y, spot === 4 ? 36 : 41)), ...(spot === 5 ? [collar] : [])]), BASE - 0.02, PLATE, 0.03), plate, group);
-    const touch = new THREE.Mesh(new THREE.ShapeGeometry(shapeOf(spot === 6 ? collar : edges[spot], spot === 5 ? [collar] : [])).rotateX(-Math.PI / 2), hidden); touch.position.y = PLATE; touch.visible = false; group.add(touch);
+    const group = new THREE.Group(); scene.add(group); const slots = slotsOf(spot); const inner = nested && spot === 5 ? [collar] : [];
+    if (spot !== 6) mesh(extrude(shapeOf(edges[spot], [...slots.map(([x, y]) => ring(x, y, pens[spot].relief?.hole || hole)), ...inner]), BASE - 0.02, PLATE, 0.03), plate, group);
+    const touch = new THREE.Mesh(new THREE.ShapeGeometry(shapeOf(spot === 6 ? collar : edges[spot], inner)).rotateX(-Math.PI / 2), hidden); touch.position.y = PLATE; touch.visible = false; group.add(touch);
     const curve = new THREE.CatmullRomCurve3(edges[spot].map((p) => new THREE.Vector3(p.x, 0, -p.y)), true);
     const halo = new THREE.Mesh(new THREE.TubeGeometry(curve, edges[spot].length, 0.07, 8, true), gold); halo.position.y = RIM; halo.visible = false; scene.add(halo);
-    if (BADGES[spot]) { const chip = mesh(disc, badge, group); chip.position.copy(at(...BADGES[spot], RIM - 0.02)); }
+    if (badgeOf(spot)) { const chip = mesh(disc, badge, group); chip.position.copy(at(...badgeOf(spot), RIM - 0.02)); }
     const more = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false })); more.scale.setScalar(0.72); more.position.copy(at(slots.at(-1)[0] + 30, slots.at(-1)[1], 2)); more.renderOrder = 5; more.visible = false; if (spot !== 6) group.add(more);
     zones[spot] = { group, halo, more, number: null, text: '' };
   }
   const number = (spot, text, color) => {
     const zone = zones[spot]; const stamp = `${text}|${color}`; if (zone.text === stamp) return;
     if (zone.number) stage.free(zone.number); zone.text = stamp; zone.number = label(text, 0.98, color);
-    zone.number.position.copy(at(...BADGES[spot], RIM + 0.09)); zone.group.add(zone.number);
+    zone.number.position.copy(at(...badgeOf(spot), RIM + 0.09)); zone.group.add(zone.number);
   };
 
   // Una base por dueño y una figura por animal: todo compartido entre fichas.
@@ -79,15 +83,15 @@ export function create(stage) {
       stage.button(zone.group, { key: `z${spot}`, label: `${spot === 6 ? 'Salida' : `Corral ${spot}`}: ${here.length}${spot === 6 ? '' : ` de ${spot}`}`, disabled: !on, run: () => onZone(spot) });
       if (spot === 6) { // Lo que sale cae por el hueco y desaparece.
         if (!first) for (const piece of here.filter(({ id }) => seen.get(id) !== 6).slice(0, 12)) {
-          const old = tokens.get(piece.id); tokens.delete(piece.id); const object = old?.object || makeToken(piece); object.remove(mark); if (!old) object.position.copy(at(550, 530, 5)); zone.group.add(object);
-          stage.tween(object, { position: at(550, 530, 1.1) }, { ms: 520, arc: old ? 1.4 : 0, delay: fall++ * 60, done: () => stage.tween(object, { position: at(550, 530, -1.8), scale: 0.7 }, { ms: 420, done: () => stage.free(object) }) });
+          const old = tokens.get(piece.id); tokens.delete(piece.id); const object = old?.object || makeToken(piece); object.remove(mark); if (!old) object.position.copy(at(pitX, pitY, 5)); zone.group.add(object);
+          stage.tween(object, { position: at(pitX, pitY, 1.1) }, { ms: 520, arc: old ? 1.4 : 0, delay: fall++ * 60, done: () => stage.tween(object, { position: at(pitX, pitY, -1.8), scale: 0.7 }, { ms: 420, done: () => stage.free(object) }) });
         }
         continue;
       }
       const extra = here.length - spot; zone.more.visible = extra > 0;
       if (extra > 0) { zone.more.material.map = canvasTexture(`mas|${extra}|${ink}|${paper}`, 128, 128, (ctx) => { ctx.fillStyle = ink; ctx.beginPath(); ctx.arc(64, 64, 62, 0, 7); ctx.fill(); ctx.fillStyle = paper; ctx.font = `800 ${extra > 9 ? 50 : 62}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(`+${extra}`, 62, 68); }); zone.more.material.needsUpdate = true; }
       here.slice(0, spot).forEach((piece, index) => {
-        const chosen = piece.id === selected; const target = at(...SLOTS[spot][index], BASE + 0.01 + (chosen ? 0.45 : 0)); const look = `${piece.owner}|${piece.animal}`; let item = tokens.get(piece.id);
+        const chosen = piece.id === selected; const target = at(...slotsOf(spot)[index], BASE + 0.01 + (chosen ? 0.45 : 0)); const look = `${piece.owner}|${piece.animal}`; let item = tokens.get(piece.id);
         if (item && item.look !== look) { remove(item); item = null; }
         if (!item) {
           item = { object: makeToken(piece), look, spot, target }; tokens.set(piece.id, item); item.object.position.copy(target);
