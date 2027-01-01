@@ -9,7 +9,9 @@ function setup(s, pairs, theme, layout) {
   const { values } = THEMES.find((item) => item.id === theme) || {};
   if (!values || !LAYOUTS.some((item) => item.id === layout) || !Number.isInteger(pairs) || pairs < PAIRS[0] || pairs > Math.min(PAIRS[1], values.length)) throw Error('Ese tablero no es válido.');
   const chosen = shuffle([...values]).slice(0, pairs);
-  Object.assign(s, { pairs, theme, layout, cards: shuffle([...chosen, ...chosen]).map((value, index) => ({ index, value, open: false, found: false, removed: false })), attempts: 0, started: false, first: null, mismatch: [], finished: false, winner: null, hand: (s.hand || 0) + 1 });
+  Object.assign(s, { pairs, theme, layout, cards: shuffle([...chosen, ...chosen]).map((value, index) => ({ index, value, open: false, found: false, removed: false })), attempts: 0, first: null, mismatch: [], started: false, finished: false, winner: null, hand: (s.hand || 0) + 1 });
+  const active = s.players.find((p) => !s.out.includes(p.id));
+  if (active && s.out.includes(s.turn)) s.turn = active.id;
   for (const player of s.players) player.pairs = 0;
 }
 export function init(players, free = true, previous) {
@@ -20,11 +22,16 @@ export function action(s, id, a, players) {
   validatePlayers(players || s.players); if (!s.players.some((p) => p.id === id)) throw Error('Jugador no válido.'); if (!a || typeof a.type !== 'string') throw Error('Acción no válida.');
   if (a.type === 'setup') {
     if (!s.free && !s.finished && s.started) throw Error('Termina la partida para cambiar el tablero.');
-    setup(s, a.pairs, a.theme, a.layout); if (s.out.includes(s.turn)) s.turn = next(s); s.message = `Mesa de ${a.pairs} parejas.`; return s;
+    setup(s, a.pairs, a.theme, a.layout); s.message = `Mesa de ${a.pairs} parejas.`; return s;
   }
   if (s.free) {
     if (a.type === 'flip') { const card = cardAt(s, a.index); card.open = !card.open; s.message = card.open ? 'Carta descubierta.' : 'Carta oculta.'; return s; }
-    if (a.type === 'hide') { const indices = Array.isArray(a.indices) ? a.indices : (a.index === undefined ? s.cards.map((c) => c.index) : [a.index]); for (const index of indices) cardAt(s, index).open = false; s.message = 'Cartas ocultas.'; return s; }
+    if (a.type === 'hide') {
+      const indices = Array.isArray(a.indices) ? a.indices : (a.index === undefined ? s.cards.filter((card) => !card.removed).map((c) => c.index) : [a.index]);
+      const cards = indices.map((index) => cardAt(s, index));
+      for (const card of cards) card.open = false;
+      s.message = 'Cartas ocultas.'; return s;
+    }
     if (a.type === 'remove') { const card = cardAt(s, a.index); card.open = false; card.removed = true; s.message = 'Carta retirada.'; return s; }
     if (a.type === 'score') { const target = a.playerId ?? a.target ?? id; const player = s.players.find((p) => p.id === target); if (!player || !Number.isInteger(a.delta)) throw Error('Puntuación no válida.'); player.score += a.delta; s.message = `Puntuación de ${player.name} actualizada.`; return s; }
     throw Error('Acción libre no válida.');
@@ -32,17 +39,24 @@ export function action(s, id, a, players) {
   if (s.finished) throw Error('La partida ya terminó.'); if (s.turn !== id) throw Error('No es tu turno.');
   if (a.type === 'continue') { if (!s.mismatch.length) throw Error('No hay una pareja que ocultar.'); for (const index of s.mismatch) s.cards[index].open = false; s.mismatch = []; s.turn = next(s); s.message = 'Nuevo turno.'; return s; }
   if (s.mismatch.length) throw Error('Pulsa continuar antes de voltear otra carta.');
-  if (a.type !== 'flip') throw Error('Acción no válida.'); const card = cardAt(s, a.index); if (card.open || card.found) throw Error('Carta no válida.'); card.open = true; s.started = true;
+  if (a.type !== 'flip') throw Error('Acción no válida.'); const card = cardAt(s, a.index); if (card.open || card.found) throw Error('Carta no válida.'); card.open = true;
+  s.started = true;
   if (s.first === null) { s.first = a.index; s.message = 'Elige la segunda carta.'; return s; }
   if (s.players.length === 1) s.attempts += 1;
   const first = s.cards[s.first]; if (first.value === card.value) { first.found = card.found = true; s.first = null; s.players.find((p) => p.id === id).pairs += 1; s.message = '¡Pareja encontrada! Sigue jugando.'; if (s.cards.filter((c) => !c.removed).every((c) => c.found)) { s.finished = true; const left = s.players.filter((p) => !s.out.includes(p.id)); const best = Math.max(...left.map((p) => p.pairs)); s.winner = left.filter((p) => p.pairs === best).map((p) => p.id); s.message = '¡Se terminaron las cartas!'; } } else { s.mismatch = [s.first, a.index]; s.first = null; s.message = 'No coinciden. Pulsa continuar para pasar el turno.'; } return s;
 }
 /** En modo guiado, quien se retira deja su turno; si queda una sola persona, gana. */
 export function retire(s, id) {
-  if (s.free) return; s.out.push(id); if (s.finished) return; const left = s.players.filter((p) => !s.out.includes(p.id));
-  if (left.length < 2) { s.finished = true; s.winner = left.map((p) => p.id); s.message = 'Los demás pasaron a mirar.'; return; }
+  if (s.free || s.out.includes(id)) return; s.out.push(id);
+  if (s.finished) return;
+  const clearPending = () => {
+    for (const index of [...s.mismatch, ...(s.first === null ? [] : [s.first])]) s.cards[index].open = false;
+    s.mismatch = []; s.first = null;
+  };
+  const left = s.players.filter((p) => !s.out.includes(p.id));
+  if (left.length < 2) { clearPending(); s.finished = true; s.winner = left.map((p) => p.id); s.message = 'Los demás pasaron a mirar.'; return; }
   if (s.turn !== id) return;
-  for (const index of [...s.mismatch, ...(s.first === null ? [] : [s.first])]) s.cards[index].open = false;
-  s.mismatch = []; s.first = null; s.turn = next(s);
+  clearPending();
+  s.turn = next(s);
 }
 export function view(s, id) { return { ...s, you: id, cards: s.cards.map((c) => ({ index: c.index, value: c.removed || (!c.open && !c.found) ? null : c.value, open: c.open, found: c.found, removed: c.removed })), players: s.players.map((p) => ({ ...p })) }; }

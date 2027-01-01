@@ -34,7 +34,7 @@ const tools = new WeakMap();
 export function render(el, g, ctx) {
   const tool = tools.get(el) || 'flip'; const free = g.free && !ctx.watch; const mine = g.turn === ctx.id && !ctx.watch; const blocked = g.mismatch.length > 0;
   const step = (player, delta) => h('button', { type: 'button', class: 'step', html: icon(delta > 0 ? 'plus' : 'minus'), tip: `${delta > 0 ? 'Sumar' : 'Restar'} un punto`, 'aria-label': `${delta > 0 ? 'Sumar' : 'Restar'} un punto a ${player.name}`, 'data-k': `${player.id}${delta}`, onclick: () => ctx.send({ type: 'score', playerId: player.id, delta }) });
-  const setup = !ctx.watch && (g.free || g.finished || !g.started);
+  const setup = !ctx.watch && (g.free || g.finished || (!g.started && !g.cards.some((card) => card.open || card.found)));
   const pick = (index) => ctx.send({ type: free ? tool : 'flip', index });
   const cards = g.cards.map((card) => ({ ...card,
     label: `Carta ${card.index + 1}${card.value ? `: ${NAMES[card.value] || card.value}` : ''}`,
@@ -57,6 +57,6 @@ export function render(el, g, ctx) {
     setup ? toolbar(free ? segmented('Al tocar', [{ value: 'flip', icon: 'eye', tip: 'Tocar voltea la carta' }, { value: 'remove', icon: 'trash', tip: 'Tocar retira la carta' }], tool, (value) => { tools.set(el, value); render(el, g, ctx); }) : null, free ? iconButton('hide', 'Ocultar todas', () => ctx.send({ type: 'hide' })) : null,
       iconButton('board', 'Configurar tablero', () => configure(g, ctx)))
       : blocked && mine ? h('button', { type: 'button', class: 'btn primary', 'data-k': 'next', html: icon('right'), onclick: () => ctx.send({ type: 'continue' }) }, h('span', {}, 'Seguir')) : '',
-    g.finished ? status(g.players.length === 1 ? `${g.attempts} intentos` : g.winner.length > 1 ? 'Empate' : g.winner[0] === ctx.id ? 'Ganaste' : `Ganó ${g.players.find((player) => player.id === g.winner[0])?.name}`) : '',
+    g.finished ? status(!g.winner?.length ? 'Partida abandonada.' : g.players.length === 1 ? `${g.attempts} intentos` : g.winner.length > 1 ? 'Empate' : g.winner[0] === ctx.id ? 'Ganaste' : `Ganó ${g.players.find((player) => player.id === g.winner[0])?.name}`) : '',
   );
 }
