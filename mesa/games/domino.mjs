@@ -32,8 +32,12 @@ function assertState(state) {
   if (located.size !== ids.size) fail('Hay fichas sin ubicación.');
 }
 
-function orientFor(state, item, side) {
-  if (state.chain.length === 0) return { a: item.flipped ? item.b : item.a, b: item.flipped ? item.a : item.b };
+function manualOrientation(item) {
+  return item.flipped ? { a: item.b, b: item.a } : { a: item.a, b: item.b };
+}
+
+function orientFor(state, item, side, free) {
+  if (state.chain.length === 0) return manualOrientation(item);
   const left = state.chain[0].a; const right = state.chain.at(-1).b;
   if (side === 'left') {
     if (item.a === left) return { a: item.b, b: item.a };
@@ -42,26 +46,20 @@ function orientFor(state, item, side) {
     if (item.a === right) return { a: item.a, b: item.b };
     if (item.b === right) return { a: item.b, b: item.a };
   }
-  return null;
+  return free ? manualOrientation(item) : null;
 }
 
 export function init(players, free = true, previous) {
   validatePlayers(players);
-  const old = previous && previous.tiles ? previous : null;
-  const tiles = old ? copy(old.tiles) : [];
-  if (!tiles.length) for (let a = 0; a <= 6; a += 1) for (let b = a; b <= 6; b += 1) tiles.push({ id: `d-${a}-${b}`, a, b });
-  const ids = new Set(players.map(({ id }) => id));
-  const state = old && old.hands ? copy(old) : { title: 'Dominó', tiles, hands: Object.fromEntries(players.map(({ id }) => [id, []])), boneyard: shuffle(tiles.map((item) => item.id)), chain: [], passes: [], history: [] };
-  state.tiles = tiles;
-  if (!state.hands || !old) {
-    const amount = Math.min(7, Math.floor(28 / players.length));
-    for (const player of players) state.hands[player.id] = state.hands[player.id] || [];
-    for (const player of players) while (state.hands[player.id].length < amount && state.boneyard.length) state.hands[player.id].push({ id: state.boneyard.shift(), flipped: false });
-  } else {
-    for (const id of Object.keys(state.hands)) if (!ids.has(id)) delete state.hands[id];
-    for (const { id } of players) state.hands[id] ||= [];
-  }
-  state.history ||= []; state.passes ||= []; state.chain ||= []; state.boneyard ||= [];
+  const tiles = [];
+  for (let a = 0; a <= 6; a += 1) for (let b = a; b <= 6; b += 1) tiles.push({ id: `d-${a}-${b}`, a, b });
+  const state = {
+    title: 'Dominó', free: Boolean(free), tiles, players: copy(players),
+    hands: Object.fromEntries(players.map(({ id }) => [id, []])),
+    boneyard: shuffle(tiles.map((item) => item.id)), chain: [], passes: [], history: [],
+  };
+  const amount = Math.min(7, Math.floor(28 / players.length));
+  for (const player of players) while (state.hands[player.id].length < amount) state.hands[player.id].push({ id: state.boneyard.shift(), flipped: false });
   assertState(state);
   return state;
 }
@@ -84,7 +82,7 @@ export function action(state, id, a, players) {
     next.passes.push({ playerId: id, at: Date.now() });
   } else if (a.type === 'play') {
     if (a.side !== 'left' && a.side !== 'right') fail('El extremo no es válido.');
-    const item = getHandTile(next, id, a.tileId); const source = tile(next, item.id); const oriented = orientFor(next, { ...source, flipped: item.flipped }, a.side);
+    const item = getHandTile(next, id, a.tileId); const source = tile(next, item.id); const oriented = orientFor(next, { ...source, flipped: item.flipped }, a.side, next.free);
     if (!oriented) fail('Esa ficha no encaja en ese extremo.');
     next.hands[id] = next.hands[id].filter((candidate) => candidate.id !== item.id);
     const placed = { id: item.id, a: oriented.a, b: oriented.b, owner: id };
@@ -102,6 +100,5 @@ export function action(state, id, a, players) {
 
 export function view(state, id) {
   const own = state.hands[id] ?? [];
-  const names = state.players || [];
-  return { title: state.title, you: id, hand: own.map((item) => ({ ...tile(state, item.id), flipped: Boolean(item.flipped) })), chain: state.chain.map(({ id: tileId, a, b, owner }) => ({ id: tileId, a, b, mine: owner === id })), boneyardCount: state.boneyard.length, passes: state.passes.map((item) => item.playerId), canUndo: state.history.length > 0, players: Object.keys(state.hands).map((playerId) => ({ id: playerId, handCount: state.hands[playerId].length })) , help: 'Coloca una ficha que coincida con el número del extremo. Puedes voltear fichas, robar del pozo, recuperar las tuyas o pasar.' };
+  return { title: state.title, free: Boolean(state.free), you: id, hand: own.map((item) => ({ ...tile(state, item.id), flipped: Boolean(item.flipped) })), chain: state.chain.map(({ id: tileId, a, b, owner }) => ({ id: tileId, a, b, mine: owner === id })), boneyardCount: state.boneyard.length, passes: state.passes.map((item) => item.playerId), canUndo: state.history.length > 0, players: state.players.map(({ id: playerId, name }) => ({ id: playerId, name, handCount: state.hands[playerId].length })), help: state.free ? 'En modo libre puedes colocar cualquier ficha. Voltéala antes para elegir su orientación.' : 'Coloca una ficha que coincida con el número del extremo. Puedes voltear fichas, robar del pozo, recuperar las tuyas o pasar.' };
 }

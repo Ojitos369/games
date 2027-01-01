@@ -1,7 +1,7 @@
 const RESOURCE_NAMES = ['grano', 'madera', 'metal', 'especia'];
 const ISLANDS = [
-  ['Nácar', 'grano', 2, '🌾'], ['Bruma', 'madera', 3, '🌲'], ['Coral', 'metal', 4, '⛏️'],
-  ['Cobalto', 'especia', 5, '🫚'], ['Faro', 'grano', 6, '🌾'], ['Marea', 'madera', 8, '🌲'], ['Duna', 'metal', 9, '⛏️'],
+  ['Nácar', 'grano', 1, '🌾'], ['Bruma', 'madera', 2, '🌲'], ['Coral', 'metal', 3, '⛏️'],
+  ['Cobalto', 'especia', 4, '🫚'], ['Faro', 'grano', 5, '🌾'], ['Marea', 'madera', 6, '🌲'], ['Duna', 'metal', 2, '⛏️'],
 ];
 const EDGES = [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,0],[1,5],[2,6]];
 const COSTS = { island: { coins: 5, metal: 1, madera: 1 }, route: { coins: 3, madera: 1 }, ship: { coins: 4, metal: 1, madera: 1 } };
@@ -29,12 +29,6 @@ export function init(players, free, previous) {
     routes: EDGES.map(([a, b]) => ({ a, b, owner: null, level: 0 })),
     bank: resources(20), dice: null, round: 0, winner: null, history: [], lastAction: 'Tira los dados o elige una acción. Es un juego sin turnos obligatorios.',
   };
-  if (previous?.players?.length === roster.length && previous?.islands) {
-    state.players = roster.map((p, i) => ({ ...p, coins: previous.players[i].coins, resources: { ...resources(), ...previous.players[i].resources }, ships: previous.players[i].ships, points: previous.players[i].points }));
-    state.islands = previous.islands.map((island, i) => ({ ...state.islands[i], owner: island.owner, level: island.level }));
-    state.routes = previous.routes?.map((route, i) => ({ ...state.routes[i], owner: route.owner, level: route.level })) || state.routes;
-    state.bank = { ...state.bank, ...previous.bank }; state.dice = previous.dice; state.round = previous.round || 0;
-  }
   return state;
 }
 
@@ -43,11 +37,24 @@ export function action(s, id, a, players) {
   if (a.type === 'roll') {
     const d = Math.floor(Math.random() * 6) + 1; s.dice = d; s.round += 1;
     const gains = [];
-    for (const island of s.islands) if (island.owner && island.number === d) { const receiver = actor(s, island.owner); const amount = island.level + 1; receiver.resources[island.resource] += amount; s.bank[island.resource] = Math.max(0, s.bank[island.resource] - amount); gains.push(`${receiver.name} +${amount} ${island.resource}`); }
+    for (const island of s.islands) if (island.owner && island.number === d) { const receiver = actor(s, island.owner); const amount = island.level + 1; receiver.resources[island.resource] += amount; gains.push(`${receiver.name} +${amount} ${island.resource}`); }
     s.lastAction = `${p.name} lanzó ${d}${gains.length ? ` · ${gains.join(', ')}` : ' · no hubo producción'}`; return;
   }
   if (a.type === 'undo') { const previous = s.history.pop(); if (!previous) throw new Error('No hay acciones para deshacer.'); restore(s, previous); s.lastAction = `${p.name} deshizo la última acción.`; return; }
-  if (a.type === 'configure') { if (!Number.isInteger(a.target) || a.target < 5 || a.target > 30) throw new Error('La meta debe estar entre 5 y 30 puntos.'); s.target = a.target; s.lastAction = `${p.name} fijó la meta en ${a.target} puntos.`; return; }
+  if (a.type === 'configure') {
+    if (a.target !== undefined) {
+      if (!Number.isInteger(a.target) || a.target < 5 || a.target > 30) throw new Error('La meta debe estar entre 5 y 30 puntos.');
+      s.target = a.target;
+    }
+    const edited = actor(s, a.playerId || a.player || p.id);
+    if (a.coins !== undefined) edited.coins = nonNegativeInteger(a.coins, 'monedas');
+    if (a.points !== undefined) edited.points = nonNegativeInteger(a.points, 'puntos');
+    if (a.resources !== undefined) {
+      if (!a.resources || typeof a.resources !== 'object') throw new Error('Los recursos no son válidos.');
+      for (const resource of RESOURCE_NAMES) if (a.resources[resource] !== undefined) edited.resources[resource] = nonNegativeInteger(a.resources[resource], resource);
+    }
+    s.lastAction = `${p.name} ajustó la partida libremente.`; if (edited.points >= s.target) s.winner = edited.id; return;
+  }
   if (a.type === 'transfer') {
     const to = actor(s, a.to); const resource = a.resource; const amount = a.amount;
     if (to.id === p.id || !RESOURCE_NAMES.includes(resource) || !Number.isInteger(amount) || amount < 1 || p.resources[resource] < amount) throw new Error('Transferencia no válida.');
