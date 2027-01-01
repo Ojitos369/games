@@ -2,7 +2,7 @@ const COLORS = ['rojo', 'amarillo', 'verde', 'azul'];
 const SAFE_ID = /^[a-zA-Z0-9_-]{1,64}$/;
 const clone = value => JSON.parse(JSON.stringify(value));
 const playerOf = (players, id) => players.find(player => player.id === id);
-const nextIndex = (s, players, step = 1) => { // salta a quienes pasaron a mirar
+export const nextIndex = (s, players, step = 1) => { // salta a quienes pasaron a mirar
   if (players.every(player => s.out?.includes(player.id))) return s.turn;
   let index = s.turn;
   for (let i = 0; i < step; i += 1) do index = (index + s.direction + players.length) % players.length; while (s.out?.includes(players[index].id));
@@ -19,8 +19,8 @@ function buildDeck() {
   for (let copy = 0; copy < 4; copy += 1) deck.push({ id: `c${serial++}`, color: null, kind: 'cambia', label: cardLabel({ kind: 'cambia' }) });
   return deck;
 }
-function shuffle(cards) { for (let i = cards.length - 1; i > 0; i -= 1) { const j = Math.floor(Math.random() * (i + 1)); [cards[i], cards[j]] = [cards[j], cards[i]]; } return cards; }
-function draw(s, amount = 1) {
+export function shuffle(cards) { for (let i = cards.length - 1; i > 0; i -= 1) { const j = Math.floor(Math.random() * (i + 1)); [cards[i], cards[j]] = [cards[j], cards[i]]; } return cards; }
+export function draw(s, amount = 1) {
   const result = [];
   for (let i = 0; i < amount; i += 1) {
     if (!s.deck.length) { if (s.discard.length <= 1) break; const top = s.discard.pop(); s.deck = shuffle(s.discard.splice(0)); s.discard = [top]; }
@@ -35,8 +35,8 @@ function requirePlayer(s, players, id, type) {
   if (!s.free && s.pending && type !== 'effect') throw new Error('Resuelve primero el efecto de la carta.');
 }
 function advance(s, players, extra = 1) { s.turn = nextIndex(s, players, extra); }
-function remember(s) {
-  s.undo.push(clone({ deck: s.deck, discard: s.discard, hands: s.hands, turn: s.turn, direction: s.direction, color: s.color, value: s.value, pending: s.pending, winner: s.winner, status: s.status, message: s.message }));
+export function remember(s) {
+  const { undo, history, uno, out, ...rest } = s; s.undo.push(clone(rest));
   if (s.undo.length > 20) s.undo.shift();
 }
 
@@ -50,9 +50,9 @@ export function init(players, free = true) {
 }
 
 /** Quien avisó «¡Uno!» pierde el aviso en cuanto su mano vuelve a crecer. */
-export function action(s, id, a, players) {
+export function action(s, id, a, players, run = move) {
   const before = Object.fromEntries(Object.entries(s.hands).map(([key, cards]) => [key, cards.length]));
-  move(s, id, a, players);
+  run(s, id, a, players);
   if (s.free) { // gana quien se queda sin cartas, ya resuelto el efecto de la última; deshacer lo revierte
     const empty = s.pending ? null : players.find(player => !s.out?.includes(player.id) && !s.hands[player.id].length);
     s.winner = empty?.id ?? null; s.status = empty ? 'terminada' : 'jugando';
@@ -60,7 +60,7 @@ export function action(s, id, a, players) {
   s.uno = (s.uno || []).filter(key => s.hands[key].length <= before[key]);
   return s;
 }
-function move(s, id, a, players) {
+export function move(s, id, a, players) {
   if (!a || typeof a.type !== 'string') throw new Error('Acción inválida.');
   if (a.type === 'uno' || a.type === 'catch') { // valen fuera de turno
     const caller = playerOf(players, id); if (!caller) throw new Error('Ese usuario no está en la sala.');

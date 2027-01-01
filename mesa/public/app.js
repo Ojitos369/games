@@ -6,6 +6,7 @@ const games = [
   { id: 'pigs', title: 'Cerditos', min: 1, max: 8 },
   { id: 'faces', title: 'Adivina quién', min: 2, max: 8 },
   { id: 'colors', title: 'Uno', min: 1, max: 8 },
+  { id: 'flip', title: 'Uno Flip', min: 1, max: 8 },
   { id: 'tiles', title: 'Rummi', min: 1, max: 8, onlyFree: true },
   { id: 'race', title: 'No te enojes', min: 1, max: 8, onlyFree: true },
   { id: 'trio', title: 'Gato', min: 2, max: 2 },
@@ -218,10 +219,10 @@ function renderLobby(state, host) {
 }
 function loadGame() {
   const mountPoint = root.querySelector('#game-mount'); const state = roomState; const watch = watching(); paintWatchers();
-  const id = state.game === 'pigs' && state.free ? 'paw' : state.game;
+  const id = state.game === 'pigs' && state.free ? 'paw' : state.game === 'flip' ? 'colors' : state.game; // Uno y Uno Flip comparten mesa
   import(`./${id}.js`).then((module) => {
     if (roomState !== state || !mountPoint?.isConnected) return; // llegó otro estado mientras cargaba
-    module.render(mountPoint, state.g, { id: state.id, deal: state.deal, players: state.players, free: Boolean(state.free), tres: wants3d(), watch, send: watch && !(state.game === 'faces' && state.host === state.id) ? () => {} : act });
+    module.render(mountPoint, state.g, { id: state.id, deal: state.deal, players: state.players, host: state.host, free: Boolean(state.free), tres: wants3d(), watch, send: watch && !(state.game === 'faces' && state.host === state.id) ? () => {} : act });
   }).catch((reason) => { console.error(reason); toast('No se pudo abrir el juego', true); });
 }
 

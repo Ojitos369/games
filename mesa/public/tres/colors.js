@@ -16,6 +16,11 @@ const PALETTE = {
   amarillo: { bg: '#ffcf24', fg: '#302504' },
   verde: { bg: '#078449', fg: '#ffffff' },
   azul: { bg: '#1764d7', fg: '#ffffff' },
+  rosa: { bg: '#d92b86', fg: '#ffffff' },
+  turquesa: { bg: '#047f8c', fg: '#ffffff' },
+  naranja: { bg: '#ff8a1f', fg: '#2b1600' },
+  morado: { bg: '#7437cf', fg: '#ffffff' },
+  none: { bg: '#37423d', fg: '#ffffff' },
   wild: { bg: '#20242b', fg: '#ffffff' },
   back: { bg: '#2a3a34', fg: '#ffffff' },
 };
@@ -80,9 +85,20 @@ function strokeRoundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-function cardFaceTexture(card) {
-  const key = `uno-f|${card.color || 'wild'}|${card.kind}|${card.value ?? ''}`;
-  return canvasTexture(key, 256, 368, (ctx, w, h) => {
+const SIGNS = { // los mismos trazos del tablero plano, en una caja de 40
+  reversa: ['M12 30V11m-7 7 7-7 7 7M28 10v19m-7-7 7 7 7-7'], saltatodos: ['M33 14A15 15 0 1 0 35 22M34 5v10H24M12 28 28 14'],
+  flip: ['M8 8h9a3 3 0 0 1 3 3v16a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V11a3 3 0 0 1 3-3z', 'M26 11h6a3 3 0 0 1 3 3v15a3 3 0 0 1-3 3H19m5-5-5 5 5 5'],
+};
+const TEXT = { roba2: '+2', mas1: '+1', mas5: '+5' };
+const faceKey = (card) => `${card.color || 'wild'}|${card.kind}|${card.value ?? ''}|${card.side || ''}`;
+/** count: número del mazo sobre la cara que se ve por detrás en Uno Flip. */
+function cardFaceTexture(card, count) {
+  return canvasTexture(count === undefined ? `uno-f|${faceKey(card)}` : null, 256, 368, (ctx, w, h) => {
+    paintFace(ctx, w, h, card);
+    if (count !== undefined) { ctx.fillStyle = '#14171c'; strokeRoundRect(ctx, w - 128, h - 92, 104, 68, 22); ctx.fill(); ctx.fillStyle = '#ffffff'; ctx.font = '800 50px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(count), w - 76, h - 56); }
+  });
+}
+function paintFace(ctx, w, h, card) {
     const tone = PALETTE[card.color] || PALETTE.wild;
     ctx.fillStyle = tone.bg;
     ctx.fillRect(0, 0, w, h);
@@ -90,18 +106,20 @@ function cardFaceTexture(card) {
     // Marco interior claro como .card:not(.back) en style.css
     ctx.strokeStyle = 'rgba(255,255,255,0.52)';
     ctx.lineWidth = 6;
+    if (card.side === 'oscuro') { ctx.strokeStyle = '#14171c'; ctx.lineWidth = 22; }
     strokeRoundRect(ctx, 8, 8, w - 16, h - 16, 40);
     ctx.stroke();
 
-    if (card.kind === 'cambia') {
+    if (!card.color) {
+      const tones = card.side === 'oscuro' ? ['rosa', 'turquesa', 'naranja', 'morado'] : ['rojo', 'amarillo', 'verde', 'azul'];
       const cx = w / 2;
       const cy = h / 2;
       const rad = 74;
       const slices = [
-        [-Math.PI / 2, 0, PALETTE.rojo.bg],
-        [0, Math.PI / 2, PALETTE.amarillo.bg],
-        [Math.PI / 2, Math.PI, PALETTE.verde.bg],
-        [Math.PI, (Math.PI * 3) / 2, PALETTE.azul.bg],
+        [-Math.PI / 2, 0, PALETTE[tones[0]].bg],
+        [0, Math.PI / 2, PALETTE[tones[1]].bg],
+        [Math.PI / 2, Math.PI, PALETTE[tones[2]].bg],
+        [Math.PI, (Math.PI * 3) / 2, PALETTE[tones[3]].bg],
       ];
       for (const [a, b, fill] of slices) {
         ctx.beginPath();
@@ -116,7 +134,14 @@ function cardFaceTexture(card) {
       ctx.lineWidth = 8;
       ctx.strokeStyle = '#ffffff';
       ctx.stroke();
+      const plus = { comodin2: '+2', tomacolor: '+?' }[card.kind];
+      if (plus) { ctx.fillStyle = '#14171c'; strokeRoundRect(ctx, cx - 52, cy - 40, 104, 80, 22); ctx.fill(); ctx.fillStyle = '#ffffff'; ctx.font = '900 64px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(plus, cx, cy + 4); }
       return;
+    }
+
+    if (SIGNS[card.kind]) {
+      ctx.save(); ctx.translate(w / 2 - 80, h / 2 - 80); ctx.scale(4, 4); ctx.strokeStyle = tone.fg; ctx.lineWidth = 4; ctx.lineCap = ctx.lineJoin = 'round';
+      for (const path of SIGNS[card.kind]) ctx.stroke(new Path2D(path)); ctx.restore(); return;
     }
 
     if (card.kind === 'salta') {
@@ -144,14 +169,13 @@ function cardFaceTexture(card) {
       ctx.textBaseline = 'top';
       ctx.fillText(String(card.value), 26, 22);
     }
-    const big = card.kind === 'roba2' ? '+2' : String(card.value);
-    ctx.font = card.kind === 'roba2'
+    const big = TEXT[card.kind] || String(card.value);
+    ctx.font = TEXT[card.kind]
       ? '900 144px system-ui, -apple-system, sans-serif'
       : '900 186px system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(big, w / 2, h / 2 + 8);
-  });
 }
 
 function cardBackTexture(countText = '') {
@@ -233,7 +257,7 @@ export function create(stage) {
   const faceMats = new Map();
 
   function faceMaterial(card) {
-    const key = `${card.color || 'wild'}|${card.kind}|${card.value ?? ''}`;
+    const key = faceKey(card);
     if (!faceMats.has(key)) {
       faceMats.set(key, new THREE.MeshStandardMaterial({ map: cardFaceTexture(card), color: 0xd6d6d6, roughness: 0.78, metalness: 0 }));
     }
@@ -360,6 +384,7 @@ export function create(stage) {
 
   function update(model) {
     if (disposed || !model) return;
+    if (model.side) model = { ...model, discardTop: { ...model.discardTop, id: `${model.discardTop.id}-${model.side}`, side: model.side } }; // la misma carta por el otro lado es otra
     applyTheme();
     stage.frame({ width: TABLE_W + 0.5, depth: TABLE_D + 0.6, height: 2.0, tilt: 56, aspect: 1.38 });
 
@@ -374,10 +399,10 @@ export function create(stage) {
     if (hasDeck) {
       deckStack.scale.set(1, Math.max(0.01, deckH), 1);
       if (stackSideMat.map) stackSideMat.map.repeat.set(1, Math.max(1, Math.min(8, Math.round(model.deckCount / 9))));
-      const nextText = String(model.deckCount);
+      const nextText = `${model.deckCount}${model.deckBack ? `|${faceKey(model.deckBack)}` : ''}`;
       if (nextText !== lastDeckText) {
         if (deckTopMat.map !== backBlankMat.map) deckTopMat.map.dispose();
-        deckTopMat.map = cardBackTexture(nextText);
+        deckTopMat.map = model.deckBack ? cardFaceTexture({ ...model.deckBack, side: model.side === 'claro' ? 'oscuro' : 'claro' }, model.deckCount) : cardBackTexture(nextText);
         deckTopMat.needsUpdate = true;
         lastDeckText = nextText;
       }
@@ -389,7 +414,7 @@ export function create(stage) {
     deckCapTop.material.transparent = !model.ready;
 
     // Toda la mesa lleva el color activo
-    tableMat.color.set((PALETTE[model.color] || PALETTE.rojo).bg);
+    tableMat.color.set((PALETTE[model.color] || PALETTE.none).bg);
     if (!first && prev.color !== model.color) {
       discardRing.scale.setScalar(1.07);
       stage.tween(discardRing, { scale: 1 }, { ms: 320 });

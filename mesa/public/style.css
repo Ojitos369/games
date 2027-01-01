@@ -187,3 +187,16 @@ input::placeholder { color: var(--muted); } input:focus { outline: 2.5px solid v
 @keyframes uno-glow { to { opacity: .25; } }
 .uno-table.over .uno-turn { font-size: 1.8rem; }
 .uno-score { display: grid; gap: 6px; width: min(340px, 100%); margin: 0; padding: 0; list-style: none; } .uno-score li { display: flex; align-items: center; gap: 10px; padding: 7px 12px 7px 8px; border-radius: 14px; background: rgb(0 0 0 / .2); } .uno-table[data-c=amarillo] .uno-score li { background: rgb(255 255 255 / .4); } .uno-score span:not(.avatar) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Uno Flip: lado oscuro con sus colores, marco negro y giro al voltear. */
+[data-g=flip] { --gb: #e6defb; --ga: #6b35c9; --gc: #c7b3f3; }
+[data-c=rosa] { --c: #d92b86 } [data-c=turquesa] { --c: #047f8c } [data-c=naranja] { --c: #ff8a1f } [data-c=morado] { --c: #7437cf }
+.card[data-c=naranja], .uno-table[data-c=naranja] { color: #2b1600; } .uno-table:not([data-c]) { --c: #37423d; } .swatch { border: 2px solid rgb(255 255 255 / .7); }
+.card.dark:not(.back) { box-shadow: inset 0 0 0 4px #14171c, 0 2px 3px #0002; } .uno-table .card.dark { box-shadow: inset 0 0 0 5px #14171c, 0 3px 10px rgb(0 0 0 / .35); } .card.wild.dark { background: #0b0d11; }
+.uno-table.dark { background: linear-gradient(rgb(0 0 0 / .18), rgb(0 0 0 / .18)), var(--c); } .uno-table.dark .discard { box-shadow: 0 0 0 4px #14171c; }
+.card .color-wheel.dark { background: conic-gradient(#d92b86 25%, #047f8c 0 50%, #ff8a1f 0 75%, #7437cf 0); } .card .color-wheel:has(i) { display: grid; place-items: center; }
+.color-wheel i { padding: 1px 5px; border-radius: 8px; background: #14171c; color: #fff; font: 900 1rem/1.2 system-ui, sans-serif; } .cards-table .color-wheel i { font-size: 1.4rem; }
+.card.deck .deck-count { inset: auto 6px 6px auto; min-width: 30px; padding: 3px 6px; border-radius: 9px; background: #14171c; color: #fff; text-align: center; font-size: 1rem; }
+.uno-table.turned .card, .uno-table.turned ~ .hand .card { animation: uno-turn .5s ease-out backwards; } @keyframes uno-turn { from { transform: perspective(500px) rotateY(180deg); filter: brightness(.3); } }
+.uno-score em { min-width: 58px; text-align: right; font-style: normal; } .uno-score strong { min-width: 44px; padding: 2px 8px; border-radius: 9px; background: rgb(0 0 0 / .3); color: #fff; text-align: center; }
+.uno-backs { display: grid; gap: 14px; } .uno-backs p { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; } .uno-backs section > div { display: flex; flex-wrap: wrap; gap: 5px; } .uno-backs .card { width: 40px; height: 58px; border-radius: 8px; } .uno-backs .card .rank { font-size: 1.6rem; } .uno-backs .card svg { width: 22px; height: 22px; } .uno-backs .card b { display: none; } .uno-backs .color-wheel i { font-size: .7rem; padding: 0 2px; }
+.uno-table .btn { color: var(--ink); background: var(--surface); }
