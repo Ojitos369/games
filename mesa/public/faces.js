@@ -38,7 +38,7 @@ function draw(st) {
 }
 export function render(el, g, ctx) {
   if (!document.getElementById('faces-style')) { const style = node('style'); style.id = 'faces-style'; style.textContent = STYLE; document.head.append(style); }
-  let st = states.get(el); if (!st || st.ctx.id !== ctx.id) { st = { ctx, g, signature: '', draft: [], guessing: false, choice: null, question: '', rivalId: null, error: '' }; states.set(el, st); }
+  let st = states.get(el); if (!st || st.ctx.id !== ctx.id) { st = { el, ctx, g, signature: '', draft: [], guessing: false, choice: null, question: '', rivalId: null, error: '' }; states.set(el, st); }
   const signature = JSON.stringify(g.deck); if (signature !== st.signature) { st.signature = signature; st.draft = g.deck.map((card) => ({ ...card })); }
   if (st.g.round !== g.round || st.g.phase !== g.phase || g.question) { st.guessing = false; st.choice = null; st.question = ''; } st.g = g; st.ctx = ctx; draw(st);
 }
