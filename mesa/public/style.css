@@ -4,6 +4,7 @@
   --bg: #f4f6f5; --surface: #fff; --raised: #e9edeb; --line: #d9dfdc; --ink: #121a17; --muted: #5a6661;
   --accent: #0b6e52; --on-accent: #fff; --soft: #dcefe7; --danger: #b3321f; --felt: #e3ebe7; --board: #0b6e52;
   --p0: #0b7a5b; --p1: #c2482e; --p2: #2f62c9; --p3: #a86408; --p4: #8440b8; --p5: #b02f6b; --p6: #47701a; --p7: #0f7386;
+  --p8: #806400; --p9: #7a4a2b; --p10: #55626e; --p11: #25317a;
   --r: 14px; --shadow: 0 1px 2px rgb(10 30 22 / .06), 0 6px 20px rgb(10 30 22 / .07);
 }
 @media (prefers-color-scheme: dark) {
@@ -19,6 +20,11 @@
 [data-g=colors] { --gb: #dbe9fb; --ga: #2f62c9; --gc: #a9c6f2; }
 [data-g=tiles] { --gb: #d9f0e5; --ga: #0b7a5b; --gc: #a2d8c2; }
 [data-g=race] { --gb: #eadffa; --ga: #7a45b5; --gc: #cdb5ec; }
+/* Colores 9 a 12 de No te enojes: los vivos, como los ocho primeros en race.css. */
+:root:has(#game-mount[data-g=race]) { --p8: #ffd60a; --p9: #8a5230; --p10: #9aa5ae; --p11: #1d2a75; }
+[data-g=race] :is(.a8, .a10) { color: #121a17; }
+/* En el teléfono, los tableros grandes aprovechan todo el ancho. */
+@media (max-width: 500px) and (pointer: coarse) { [data-g=race] .race-board:not(.arms-4) { width: 100vw; max-width: none; margin-inline: calc(50% - 50vw); } }
 [data-g=trio] { --gb: #dcecef; --ga: #0f7386; --gc: #a6d0d8; }
 [data-g=pairs] { --gb: #f9dde7; --ga: #b02f6b; --gc: #eeb0c8; }
 

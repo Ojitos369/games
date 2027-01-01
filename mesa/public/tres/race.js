@@ -14,7 +14,7 @@ export function create(stage) {
   const { scene } = stage; const pawns = new Map(); const badges = new Map(); let board = null; let dark = null;
   const spot = ([x, z], y, dx = 0, dz = 0) => new THREE.Vector3(x / 100 + dx, y, z / 100 + dz);
   const matte = () => stage.material(0xffffff, { roughness: 0.9 });
-  const mark = new THREE.MeshBasicMaterial(); // elegido y destino: color de la tinta, que contrasta con los ocho
+  const mark = new THREE.MeshBasicMaterial(); // elegido y destino: color de la tinta, que contrasta con los doce
   const mesh = (geometry, material, position) => { const node = new THREE.Mesh(geometry, material); if (position) node.position.copy(position); node.receiveShadow = true; scene.add(node); return node; };
   const many = (geometry, places, y) => { const node = new THREE.InstancedMesh(geometry, matte(), places.length); const at = new THREE.Matrix4(); places.forEach((place, index) => node.setMatrixAt(index, at.setPosition(spot(place, y)))); node.receiveShadow = true; scene.add(node); return node; };
   const ring = (radius, tube) => { const node = mesh(new THREE.TorusGeometry(radius, tube, 10, 64).rotateX(Math.PI / 2), mark); node.visible = false; return node; };
@@ -46,7 +46,7 @@ export function create(stage) {
   }
   function paint({ g }) {
     const now = matchMedia('(prefers-color-scheme: dark)').matches; if (now === dark) return; dark = now;
-    const mix = (from, to, amount) => from.clone().lerp(to, amount); const surface = stage.css('--surface'); const ink = stage.css('--ink'); mark.color.copy(ink); const tone = g.players.map((_, index) => stage.css(`--p${index % 8}`));
+    const mix = (from, to, amount) => from.clone().lerp(to, amount); const surface = stage.css('--surface'); const ink = stage.css('--ink'); mark.color.copy(ink); const tone = g.players.map((_, index) => stage.css(`--p${index % 12}`));
     const game = stage.css('--ga'); const base = dark ? surface : mix(surface, ink, 0.2); const coin = dark ? mix(surface, ink, 0.16) : mix(surface, ink, 0.08); // la luz aclara: en claro no se parte de blanco puro
     board.body.material.color.copy(base); board.track.color.copy(dark ? mix(surface, game, 0.16) : mix(stage.css('--gc'), ink, 0.12));
     for (let cell = 0; cell < g.ring; cell++) board.cells.setColorAt(cell, coin);
