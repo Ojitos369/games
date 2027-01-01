@@ -32,3 +32,4 @@
 .race-figures { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; } .race-figures li { display: grid; gap: 6px; } .race-figures b::before { content: ''; display: inline-block; width: 12px; height: 12px; margin-right: 8px; border-radius: 50%; background: var(--p); } .race-figures .animals { justify-content: start; }
 .race-options .deck-row { flex-wrap: wrap; justify-content: center; gap: 4px 10px; } .race-options .deck-row > * { flex: none; }
 .race-set { display: flex; align-items: center; gap: 10px; }
+.race-mini { width: 100%; max-height: 30vh; } .race-mini circle { fill: color-mix(in srgb, var(--ink) 45%, var(--surface)); } .race-mini .own { fill: var(--p); }

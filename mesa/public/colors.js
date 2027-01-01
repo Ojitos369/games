@@ -78,7 +78,7 @@ export function render(el, g, ctx) {
           h('div', { class: 'discard', 'data-c': g.color }, h('div', { ...cardProps(sided(g.discardTop)), 'data-m': g.discardTop.id, role: 'img' }, h('b', {}, corner(g.discardTop)))))),
     solve,
     ctx.watch ? '' : mine.hand,
-    ctx.watch || mine.editing || over ? '' : h('div', { class: 'uno-actions' }, act('eat', eatText, { type: 'draw' }, { disabled: !canDraw, primary: canDraw && Boolean(chain) }), act('pass', 'Pasar', { type: 'pass' }, { disabled: !g.canPass })),
+    ctx.watch || mine.editing || over ? '' : h('div', { class: 'uno-actions' }, iconButton('takecard', eatText, eat, { disabled: !canDraw, primary: canDraw && Boolean(chain), label: chain ? `+${chain.n || ''}${chain.hunts ? '?' : ''}` : undefined }), iconButton('passturn', 'Pasar', () => ctx.send({ type: 'pass' }), { disabled: !g.canPass })),
     ctx.watch ? '' : mine.bar,
     status(over ? '' : g.message),
   );

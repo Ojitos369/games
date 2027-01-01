@@ -1,4 +1,5 @@
 import { isAnimal } from '../public/fichas.js';
+import { isTrack } from '../public/race-mapa.js';
 const SIDES = [3, 7]; // casillas por lado de cada brazo; el camino final tiene una menos
 const LIMIT = 30;
 const NAMES = ['Verde', 'Rojo', 'Azul', 'Naranja', 'Morado', 'Rosa', 'Celeste', 'Lima', 'Amarillo', 'Café', 'Gris', 'Marino']; // mismo orden que --p0…--p11
@@ -51,6 +52,7 @@ export function init(players, free, previous) {
     title: 'Carrera al nido',
     subtitle: 'Juego libre, sin turnos. Elige cualquier ficha y su destino.',
     size,
+    track: previous?.track ?? 'cruz', // forma de la pista; no cambia cuántas casillas hay
     players: all,
     pieces: all.map(() => [-1, -1, -1, -1]),
     die: null,
@@ -93,7 +95,7 @@ export function action(s, id, a) {
   if (a.type === 'undo') {
     const previous = s.history.pop();
     if (!previous) throw new Error('No hay movimientos para deshacer.');
-    if (previous.arms) { s.picks = {}; measure(s, previous.arms, previous.side); s.size = previous.size; s.players = previous.players; }
+    if (previous.arms) { s.picks = {}; measure(s, previous.arms, previous.side); s.size = previous.size; s.track = previous.track; s.players = previous.players; }
     s.pieces = previous.pieces;
     s.die = previous.die;
     updateWinner(s);
@@ -106,12 +108,13 @@ export function action(s, id, a) {
     return;
   }
   if (a.type === 'size') {
-    const { arms = s.arms, side = s.side } = a;
+    const { arms = s.arms, side = s.side, track = s.track } = a;
     if (!Number.isInteger(arms) || arms < MIN || arms > MAX || arms < s.players.filter(player => !player.vacant).length || !Number.isInteger(side) || side < SIDES[0] || side > SIDES[1]) throw new Error('Ese tamaño de tablero no es válido.');
-    if (arms === s.arms && side === s.side) return;
-    s.history.push({ arms: s.arms, side: s.side, size: s.size, players: s.players, pieces: copyPieces(s.pieces), die: s.die });
+    if (!isTrack(track)) throw new Error('Esa pista no existe.');
+    if (arms === s.arms && side === s.side && track === s.track) return;
+    s.history.push({ arms: s.arms, side: s.side, size: s.size, track: s.track, players: s.players, pieces: copyPieces(s.pieces), die: s.die });
     if (s.history.length > LIMIT) s.history.shift();
-    s.picks = {}; if (arms !== s.arms) s.size = arms; resize(s, arms, side); updateWinner(s);
+    s.picks = {}; s.track = track; if (arms !== s.arms) s.size = arms; resize(s, arms, side); updateWinner(s);
     s.lastAction = `${user.name} cambió el tablero.`;
     return;
   }
@@ -155,6 +158,7 @@ export function view(s, id) {
     subtitle: s.subtitle,
     arms: s.arms,
     side: s.side,
+    track: s.track,
     ring: s.ring,
     max: s.max,
     me: id,

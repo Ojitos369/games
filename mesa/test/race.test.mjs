@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { action, init } from '../games/race.mjs';
-import { layout } from '../public/race-mapa.js';
+import { TRACKS, layout } from '../public/race-mapa.js';
 const people = (n) => Array.from({ length: n }, (_, i) => ({ id: `u${i}`, name: `U${i}` }));
 test('el tablero empieza en 4 colores y crece si hay más gente', () => {
   for (const [n, arms] of Array.from({ length: 12 }, (_, i) => [i + 1, Math.max(4, i + 1)])) {
@@ -29,19 +29,23 @@ test('todos los tamaños de 4 a 12 conservan el avance y el reinicio crece si ha
   }
   action(s, 'u0', { type: 'size', arms: 7 }); assert.equal(init(people(2), true, s).arms, 7); assert.equal(init(people(9), true, s).arms, 9);
 });
-test('de 4 a 12 colores las casillas y las casas no se enciman y todo cabe en el tablero', () => {
+test('en todas las pistas, de 4 a 12 colores, las casillas y las casas no se enciman y todo cabe en el tablero', () => {
   const apart = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-  for (let side = 3; side <= 7; side++) for (let arms = 4; arms <= 12; arms++) {
-    const map = layout(arms, 1, side); const cells = [...map.ring, ...map.lanes.flat()]; const homes = map.homes.map((home) => home.center);
+  for (const track of Object.keys(TRACKS)) for (let side = 3; side <= 7; side++) for (let arms = 4; arms <= 12; arms++) {
+    const map = layout(arms, 1, side, track); const cells = [...map.ring, ...map.lanes.flat()]; const homes = map.homes.map((home) => home.center);
     assert.equal(map.ring.length, arms * (side * 2 + 1)); assert.equal(map.lanes[0].length, side - 1);
-    cells.forEach((cell, i) => { for (const other of cells.slice(i + 1)) assert.ok(apart(cell, other) >= 99.9, `casillas encimadas con ${arms}`); });
+    cells.forEach((cell, i) => { for (const other of cells.slice(i + 1)) assert.ok(apart(cell, other) >= 99.9, `casillas encimadas en ${track} con ${arms} y ${side}`); });
     homes.forEach((home, i) => {
-      for (const cell of cells) assert.ok(apart(home, cell) >= map.house + 44, `casa sobre una casilla con ${arms}`);
-      for (const other of homes.slice(i + 1)) assert.ok(apart(home, other) >= 2 * map.house, `casas encimadas con ${arms}`);
+      for (const cell of cells) assert.ok(apart(home, cell) >= map.house + 44, `casa sobre una casilla en ${track} con ${arms} y ${side}`);
+      for (const other of homes.slice(i + 1)) assert.ok(apart(home, other) >= 2 * map.house, `casas encimadas en ${track} con ${arms} y ${side}`);
     });
-    const reach = arms === 4 ? ([x, y]) => Math.max(Math.abs(x), Math.abs(y)) : ([x, y]) => Math.hypot(x, y); // cuadrado o redondo
-    for (const cell of cells) assert.ok(reach(cell) + 44 <= map.half, `casilla fuera con ${arms}`);
-    for (const home of homes) assert.ok(reach(home) + map.house <= map.half, `casa fuera con ${arms}`);
+    for (const cell of cells) assert.ok(Math.hypot(...cell) >= map.inner + 22, `casilla sobre la meta en ${track} con ${arms} y ${side}`);
+    for (const home of homes) assert.ok(Math.hypot(...home) >= map.inner - 22 + map.house, `casa sobre la meta en ${track} con ${arms} y ${side}`);
+    const turning = map.ring.reduce((sum, [x, y], i) => { const [nx, ny] = map.ring[(i + 1) % map.ring.length]; return sum + x * ny - nx * y; }, 0); assert.ok(turning < 0, `va hacia la izquierda en ${track}`);
+    assert.ok(map.ring[side * 2 + 1 + side + 1][0] > map.lanes[1][0][0] && map.homes[1].center[0] > 0, `la salida y la casa de abajo van a la derecha en ${track} con ${arms} y ${side}`);
+    const reach = map.square ? ([x, y]) => Math.max(Math.abs(x), Math.abs(y)) : ([x, y]) => Math.hypot(x, y); // cuadrado o redondo
+    for (const cell of cells) assert.ok(reach(cell) + 44 <= map.half, `casilla fuera en ${track} con ${arms} y ${side}`);
+    for (const home of homes) assert.ok(reach(home) + map.house <= map.half, `casa fuera en ${track} con ${arms} y ${side}`);
   }
 });
 test('la ficha elegida la ve toda la sala y se suelta al mover, cambiar el tablero o irse', async () => {
@@ -64,4 +68,12 @@ test('cada quien elige su figura; sobrevive al reinicio y no toca la ajena', asy
   assert.deepEqual(seen(s), [null, null, null, null]); put(0, 'casco'); put(2, 'compu'); assert.deepEqual(seen(s), ['casco', null, 'compu', null]);
   assert.throws(() => put(1, 'gato'), /sin dueño/); assert.throws(() => put(0, 'dragon'), /disponibles/); assert.throws(() => put(99, 'gato'), /sin dueño/);
   assert.deepEqual(seen(init(people(2), true, s)), ['casco', null, 'compu', null]); put(0, null); assert.equal(seen(s)[0], null);
+});
+
+test('cambiar de pista conserva todas las fichas, se deshace, sobrevive al reinicio y rechaza nombres raros', async () => {
+  const { view } = await import('../games/race.mjs'); const s = init(people(2)); s.pieces[0] = [-1, 7, s.ring + 1, s.max]; const before = structuredClone(s.pieces);
+  assert.equal(view(s, 'u0').track, 'cruz'); action(s, 'u1', { type: 'size', track: 'flor' }); assert.deepEqual([view(s, 'u0').track, s.pieces, s.arms, s.side], ['flor', before, 4, 4]);
+  assert.equal(init(people(2), true, s).track, 'flor'); action(s, 'u0', { type: 'size', arms: 6 }); assert.equal(s.track, 'flor');
+  action(s, 'u0', { type: 'undo' }); action(s, 'u0', { type: 'undo' }); assert.deepEqual([s.track, s.pieces, s.arms], ['cruz', before, 4]);
+  for (const track of ['nada', 'toString', null, 1, ['flor']]) assert.throws(() => action(s, 'u0', { type: 'size', track }));
 });

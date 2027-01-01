@@ -18,7 +18,7 @@ export function create(stage) {
   const matte = () => stage.material(0xffffff, { roughness: 0.9 });
   const mark = new THREE.MeshBasicMaterial(); // elegido y destino: color de la tinta, que contrasta con los doce
   const mesh = (geometry, material, position) => { const node = new THREE.Mesh(geometry, material); if (position) node.position.copy(position); node.receiveShadow = true; scene.add(node); return node; };
-  const many = (geometry, places, y) => { const node = new THREE.InstancedMesh(geometry, matte(), places.length); const at = new THREE.Matrix4(); places.forEach((place, index) => node.setMatrixAt(index, at.setPosition(spot(place, y)))); node.receiveShadow = true; scene.add(node); return node; };
+  const many = (geometry, places, y, material = matte()) => { const node = new THREE.InstancedMesh(geometry, material, places.length); const at = new THREE.Matrix4(); places.forEach((place, index) => node.setMatrixAt(index, at.setPosition(spot(place, y)))); node.receiveShadow = true; scene.add(node); return node; };
   const ring = (radius, tube) => { const node = mesh(new THREE.TorusGeometry(radius, tube, 10, 64).rotateX(Math.PI / 2), mark); node.visible = false; return node; };
 
   // Lo que se toca: volúmenes sin dibujar. Una casilla ocupada responde también en el cuerpo de sus peones.
@@ -28,23 +28,24 @@ export function create(stage) {
   // Jugadores, brazos y lugar propio no cambian durante una partida: la base se construye una sola vez.
   function build({ g, map }) {
     const half = map.half / 100; const inner = map.inner / 100; const radius = inner - 0.22; const homeSize = 1.18 * map.scale;
-    const body = mesh(g.arms === 4 ? slab(half * 2, 0.4, half * 2, 1.3) : new THREE.CylinderGeometry(half, half - 0.12, 0.4, 96).translate(0, 0.2, 0), matte(), new THREE.Vector3(0, -0.4, 0));
+    const body = mesh(map.square ? slab(half * 2, 0.4, half * 2, 1.3) : new THREE.CylinderGeometry(half, half - 0.12, 0.4, 96).translate(0, 0.2, 0), matte(), new THREE.Vector3(0, -0.4, 0));
     const track = matte(); const arm = slab(3.16, 0.06, g.side + 0.2, 0.5);
-    map.turns.forEach((turn) => { const out = (inner + g.side / 2 - 0.02) * 100; mesh(arm, track, spot([out * Math.sin(turn), -out * Math.cos(turn)], 0)).rotation.y = -turn; });
+    if (g.track !== 'cruz') many(new THREE.CylinderGeometry(0.62, 0.62, 0.05, 32).translate(0, 0.025, 0), [...map.ring, ...map.lanes.flat()], 0, track); // la cinta sigue la forma de la pista
+    else map.turns.forEach((turn) => { const out = (inner + g.side / 2 - 0.02) * 100; mesh(arm, track, spot([out * Math.sin(turn), -out * Math.cos(turn)], 0)).rotation.y = -turn; });
     const coin = new THREE.CylinderGeometry(0.42, 0.45, 0.12, 40).translate(0, 0.06, 0);
     const cells = many(coin, [...map.ring, ...g.players.flatMap((player) => map.lanes[player.arm])], TOP.cell - 0.12);
     const plate = new THREE.CylinderGeometry(homeSize, homeSize + 0.04, 0.1, 64).translate(0, 0.05, 0); const tray = new THREE.CylinderGeometry(homeSize - 0.09, homeSize - 0.09, 0.02, 64).translate(0, 0.11, 0);
     const homes = g.players.map((player) => { const at = spot(map.homes[player.arm].center, 0); return { plate: mesh(plate, matte(), at), tray: mesh(tray, matte(), at) }; });
     const slots = many(new THREE.CylinderGeometry(0.38, 0.38, 0.03, 40), g.players.flatMap((player) => map.homes[player.arm].slots), TOP.home - 0.015);
     const arrowShape = polygon([[-0.05, -0.22], [0.05, -0.22], [0.05, 0.04], [0.19, 0.04], [0, 0.25], [-0.19, 0.04], [-0.05, 0.04]]);
-    const arrows = g.players.map((player) => { const node = mesh(arrowShape, new THREE.MeshBasicMaterial(), spot(map.ring[player.arm * (g.ring / g.arms) + g.side + 1], TOP.cell + 0.012)); node.rotation.y = Math.PI - map.turns[player.arm]; return node; });
+    const arrows = g.players.map((player) => { const node = mesh(arrowShape, new THREE.MeshBasicMaterial(), spot(map.ring[player.arm * (g.ring / g.arms) + g.side + 1], TOP.cell + 0.012)); node.rotation.y = -map.heads[player.arm]; return node; });
     const goal = mesh(new THREE.CylinderGeometry(radius - 0.05, radius, TOP.goal, 72).translate(0, TOP.goal / 2, 0), matte()); goal.castShadow = true;
-    const check = mesh(polygon([[-0.34, 0.02], [-0.25, 0.11], [-0.08, -0.06], [0.27, 0.29], [0.36, 0.2], [-0.08, -0.24]]), new THREE.MeshBasicMaterial(), new THREE.Vector3(0, TOP.goal + 0.012, 0)); check.scale.setScalar(g.arms === 4 ? 0.85 : 1.9);
+    const check = mesh(polygon([[-0.34, 0.02], [-0.25, 0.11], [-0.08, -0.06], [0.27, 0.29], [0.36, 0.2], [-0.08, -0.24]]), new THREE.MeshBasicMaterial(), new THREE.Vector3(0, TOP.goal + 0.012, 0)); check.scale.setScalar(inner < 2 ? 0.85 : 1.9);
     const goalTarget = ring(radius, 0.08); goalTarget.position.y = TOP.goal;
     const zones = new Map([...map.ring.map((place, cell) => [`p${cell}`, zone(place)]), ...g.players.flatMap((player, index) => map.lanes[player.arm].map((place, step) => [`l${index}-${step}`, zone(place)]))]);
     board = { body, track, cells, homes, slots, arrows, goal, check, targets: [], goalTarget, zones, paints: g.players.map(() => stage.material(0xffffff, { roughness: 0.42 })), pawn: pawnGeometry(), foot: new THREE.CylinderGeometry(1, 1.08, 0.36, 40).translate(0, 0.18, 0), halo: new THREE.TorusGeometry(1.2, 0.17, 10, 40).rotateX(Math.PI / 2).translate(0, 0.1, 0) };
     // En tres cuartos las esquinas del tablero quedan vacías: se encuadra un poco por dentro para verlo más grande.
-    stage.frame({ width: half * (g.arms === 4 ? 1.86 : 1.66), depth: half * 2, height: 0.3, tilt: 60, y: half * -0.17, aspect: 1.1 });
+    stage.frame({ width: half * (map.square ? 1.86 : 1.66), depth: half * 2, height: 0.3, tilt: 60, y: half * -0.17, aspect: 1.1 });
   }
   function paint({ g }) {
     const tint = stage.css('--bg'); const now = tint.r * 0.3 + tint.g * 0.59 + tint.b * 0.11 < 0.22; const colors = g.players.map((player) => player.color).join() + tint.getHexString(); if (now === dark && colors === chosen) return; dark = now; chosen = colors;

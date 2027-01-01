@@ -1,6 +1,6 @@
 import { dialog, h, icon, iconButton, mount, playersBar, status, stepper, tint, toast, toolbar } from './ui.js';
 import { animalPicker, die, figureArt, press, s } from './pawboard.js';
-import { layout } from './race-mapa.js';
+import { TRACKS, layout } from './race-mapa.js';
 import { board3d, close3d, zoom3d } from './tres.js';
 import { zoomable, zoomTo } from './zoom.js';
 const local = new WeakMap();
@@ -23,11 +23,17 @@ function figuresDialog(g, ctx) {
   const box = dialog('Fichas', h('ul', { class: 'race-figures' }, g.players.map((player, index) => ({ player, index })).filter(({ player }) => player.id === ctx.id || player.vacant).sort((a, b) => (b.player.id === ctx.id) - (a.player.id === ctx.id)).map(({ player, index }) =>
     h('li', { style: tint(index), 'data-k': `fig${index}` }, h('b', {}, player.id === ctx.id ? 'Tú' : player.name), animalPicker(player.figure, (figure) => { box.close(); ctx.send({ type: 'figure', player: index, figure }); }, true)))));
 }
+/** Pistas disponibles, dibujadas con los colores y el largo de esta mesa. */
+function tracksDialog(g, ctx) {
+  const box = dialog('Pista', h('div', { class: 'boards' }, Object.entries(TRACKS).map(([track, name]) => { const map = layout(g.arms, 0, g.side, track); const dot = ([cx, cy], r, player) => s('circle', { cx, cy, r, class: player === undefined ? undefined : 'own', style: player === undefined ? undefined : tint(player) });
+    return h('button', { type: 'button', 'data-k': `track-${track}`, 'aria-pressed': String(track === g.track), onclick: () => { box.close(); ctx.send({ type: 'size', track }); } },
+      s('svg', { viewBox: `${-map.half} ${-map.half} ${map.half * 2} ${map.half * 2}`, class: 'race-mini', 'aria-hidden': 'true' }, ...map.ring.map((cell) => dot(cell, 46)), ...g.players.flatMap((player, index) => [...map.lanes[player.arm].map((cell) => dot(cell, 46, index)), dot(map.homes[player.arm].center, map.house, index)])), h('span', {}, name)); })));
+}
 export function render(el, g, ctx) {
   const st = local.get(el) || {}; local.set(el, st); if (st.deal !== ctx.deal) { st.deal = ctx.deal; st.sel = g.picks[ctx.id] || null; } if (ctx.watch) st.sel = null;
-  const shape = `${g.arms}-${g.side}`; if (st.arms && st.arms !== shape) { st.sel = null; close3d(); } st.arms = shape; // otro tablero: la escena 3D se vuelve a armar
+  const shape = `${g.arms}-${g.side}-${g.track}`; if (st.arms && st.arms !== shape) { st.sel = null; close3d(); } st.arms = shape; // otro tablero: la escena 3D se vuelve a armar
   const people = g.players.filter((player) => !player.vacant).length; const least = Math.max(4, people);
-  const own = g.players.findIndex((player) => player.id === ctx.id); const map = layout(g.arms, g.players[own]?.arm, g.side);
+  const own = g.players.findIndex((player) => player.id === ctx.id); const map = layout(g.arms, g.players[own]?.arm, g.side, g.track);
   const sel = st.sel; const at = sel ? g.pieces[sel.player]?.[sel.piece] : null;
   const choose = (next) => { if (ctx.watch) return; st.sel = next; render(el, g, ctx); ctx.send({ type: 'pick', player: next ? next.player : null, piece: next?.piece }); };
   const same = (a, b) => a && b && a.player === b.player && a.piece === b.piece;
@@ -81,7 +87,7 @@ export function render(el, g, ctx) {
       board.append(home);
     });
     for (const { key, at: [cx, cy], list, start, aims: here, label, run } of zones.ring) {
-      const arrow = start !== undefined && !list.length ? s('path', { class: 'race-arrow', d: 'M0 20V-18M-15 -4 0 -19 15 -4', transform: `translate(${cx} ${cy}) rotate(${(map.turns[g.players[start].arm] * 180) / Math.PI + 180})` }) : null;
+      const arrow = start !== undefined && !list.length ? s('path', { class: 'race-arrow', d: 'M0 20V-18M-15 -4 0 -19 15 -4', transform: `translate(${cx} ${cy}) rotate(${(map.heads[g.players[start].arm] * 180) / Math.PI})` }) : null;
       const node = button(key, `race-cell${start !== undefined ? ' start' : ''}${here.length ? ' target' : ''}`, label, run, s('circle', { cx, cy, r: 50, class: 'race-hit' }), s('circle', { cx, cy, r: 44 }), arrow, ...ghosts([cx, cy], here), ...stack([cx, cy], list));
       if (start !== undefined) node.setAttribute('style', tint(start));
       board.append(node);
@@ -120,7 +126,7 @@ export function render(el, g, ctx) {
         iconButton('send', g.die ? `Avanzar ${g.die}` : 'Avanzar lo que salga', () => move(sel, goal), { disabled: none || !g.die || at >= g.max, primary: !none && Boolean(g.die), label: !none && g.die ? String(g.die) : undefined }),
         iconButton('left', 'Retroceder una', () => step(-1), { disabled: none || at < 0 }), iconButton('right', 'Avanzar una', () => step(1), { disabled: none || at >= g.max }),
         iconButton('home', 'Regresar a casa', () => move(sel, -1), { disabled: none || at < 0 }), iconButton('undo', 'Deshacer', () => ctx.send({ type: 'undo' }), { disabled: !g.canUndo }))),
-    h('div', { class: 'race-options' }, ctx.watch ? null : h('div', { class: 'deck-row' }, least < 12 ? h('span', { class: 'race-set' }, h('b', {}, 'Colores'), stepper('colores del tablero', g.arms, least, 12, (arms) => ctx.send({ type: 'size', arms }))) : null, h('span', { class: 'race-set' }, h('b', {}, 'Largo'), stepper('casillas por brazo', g.side, 3, 7, (side) => ctx.send({ type: 'size', side }))), h('span', { class: 'race-set' }, iconButton('palette', 'Cambiar colores', () => colorsDialog(g, ctx)), iconButton('figure', 'Elegir fichas', () => figuresDialog(g, ctx)))), toolbar(st.out, st.in)),
+    h('div', { class: 'race-options' }, ctx.watch ? null : h('div', { class: 'deck-row' }, least < 12 ? h('span', { class: 'race-set' }, h('b', {}, 'Colores'), stepper('colores del tablero', g.arms, least, 12, (arms) => ctx.send({ type: 'size', arms }))) : null, h('span', { class: 'race-set' }, h('b', {}, 'Largo'), stepper('casillas por brazo', g.side, 3, 7, (side) => ctx.send({ type: 'size', side }))), h('span', { class: 'race-set' }, iconButton('track', 'Cambiar pista', () => tracksDialog(g, ctx)), iconButton('palette', 'Cambiar colores', () => colorsDialog(g, ctx)), iconButton('figure', 'Elegir fichas', () => figuresDialog(g, ctx)))), toolbar(st.out, st.in)),
     status(winner ? (winner.id === ctx.id ? 'Ganaste' : `Ganó ${winner.name}`) : sel ? 'Toca a dónde va' : aims.length ? aims.map((aim) => `${g.players.find((player) => player.id === aim.by).name} eligió ${aim.by === g.players[aim.player].id ? 'su ficha' : `${g.players[aim.player].name},`} ${aim.piece + 1}`).join(' · ') : ctx.watch ? '' : 'Toca una ficha'),
   );
 }
