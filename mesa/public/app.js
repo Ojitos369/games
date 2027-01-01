@@ -5,8 +5,8 @@ import { wants3d, set3d, close3d } from './tres.js';
 const games = [
   { id: 'pigs', title: 'Cerditos', min: 1, max: 8 },
   { id: 'faces', title: 'Adivina quién', min: 2, max: 8 },
-  { id: 'colors', title: 'Uno', min: 1, max: 8 },
-  { id: 'flip', title: 'Uno Flip', min: 1, max: 8 },
+  { id: 'colors', title: 'Uno', min: 1, max: 8, deck: true },
+  { id: 'flip', title: 'Uno Flip', min: 1, max: 8, deck: true },
   { id: 'tiles', title: 'Rummi', min: 1, max: 8, onlyFree: true },
   { id: 'race', title: 'No te enojes', min: 1, max: 8, onlyFree: true },
   { id: 'trio', title: 'Gato', min: 2, max: 2 },
@@ -37,6 +37,7 @@ const api = async (path, body) => {
 // Nombres y salas: mayúsculas, números, guion y guion bajo. Los acentos se quitan y los espacios pasan a guion bajo.
 const tidy = (text) => String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\s+/g, '_').replace(/[^A-Z0-9_-]/g, '');
 const tidyInput = (event) => { const field = event.target; if (event.isComposing) return; const end = tidy(field.value.slice(0, field.selectionStart)).length; const clean = tidy(field.value); if (clean !== field.value) { field.value = clean; field.setSelectionRange(end, end); } };
+const savedDeck = (game) => { try { return JSON.parse(localStorage.getItem(`sobremesa-mazo-${game}`)) || undefined; } catch { return undefined; } };
 const showError = (reason) => toast(reason.message, true);
 const brand = () => h('span', { class: 'brand-mark', 'aria-hidden': 'true', html: '<i></i><i></i><i></i><i></i>' });
 
@@ -199,7 +200,7 @@ function renderLobby(state, host) {
   const fits = count >= game.min; // si sobran, miran y entran en la siguiente ronda
   const hostName = state.players.find((player) => player.id === state.host)?.name || '';
   const start = h('button', { type: 'button', 'data-k': 'start', class: 'btn primary play', html: icon('play'), 'aria-disabled': fits ? undefined : 'true', 'data-tip': fits ? undefined : `Mínimo ${game.min} jugadores`,
-    onclick: () => (fits ? act({ type: 'start', game: selected, free }) : toast(`Faltan jugadores: mínimo ${game.min}`, true)) }, h('span', {}, 'Jugar'));
+    onclick: () => (fits ? act({ type: 'start', game: selected, free, config: game.deck ? savedDeck(selected) : undefined }) : toast(`Faltan jugadores: mínimo ${game.min}`, true)) }, h('span', {}, 'Jugar'));
   root.replaceChildren(
     h('header', { class: 'topbar' }, brand(), h('span', { class: 'spacer' }), leaveButton()),
     h('main', { class: 'room lobby' },
@@ -213,7 +214,8 @@ function renderLobby(state, host) {
         h('div', { class: 'launch' }, game.onlyFree ? null : segmented('Modo', [
           { value: true, icon: 'free', label: 'Libre', tip: 'Sin turnos ni reglas: el grupo decide' },
           { value: false, icon: 'guided', label: 'Guiado', tip: 'El juego lleva turnos y reglas' },
-        ], free, (value) => { sessionStorage.setItem(`mode-${selected}`, String(value)); renderRoom(); }), start),
+        ], free, (value) => { sessionStorage.setItem(`mode-${selected}`, String(value)); renderRoom(); }),
+          game.deck ? iconButton('settings', 'Mazo y trampas', () => import('./colors.js').then(({ deckDialog }) => deckDialog(selected, savedDeck(selected), 'Listo', () => {})).catch(showError)) : null, start),
       ] : h('p', { class: 'waiting' }, h('i', {}), `${hostName} elige el juego`)),
   );
 }

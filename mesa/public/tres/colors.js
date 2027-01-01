@@ -89,7 +89,7 @@ const SIGNS = { // los mismos trazos del tablero plano, en una caja de 40
   reversa: ['M12 30V11m-7 7 7-7 7 7M28 10v19m-7-7 7 7 7-7'], saltatodos: ['M33 14A15 15 0 1 0 35 22M34 5v10H24M12 28 28 14'],
   flip: ['M8 8h9a3 3 0 0 1 3 3v16a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V11a3 3 0 0 1 3-3z', 'M26 11h6a3 3 0 0 1 3 3v15a3 3 0 0 1-3 3H19m5-5-5 5 5 5'],
 };
-const TEXT = { roba2: '+2', mas1: '+1', mas5: '+5' };
+const TEXT = { mas1: '+1', mas2: '+2', mas5: '+5' };
 const faceKey = (card) => `${card.color || 'wild'}|${card.kind}|${card.value ?? ''}|${card.side || ''}`;
 /** count: número del mazo sobre la cara que se ve por detrás en Uno Flip. */
 function cardFaceTexture(card, count) {
@@ -134,7 +134,7 @@ function paintFace(ctx, w, h, card) {
       ctx.lineWidth = 8;
       ctx.strokeStyle = '#ffffff';
       ctx.stroke();
-      const plus = { comodin2: '+2', tomacolor: '+?' }[card.kind];
+      const plus = { comodin2: '+2', comodin4: '+4', tomacolor: '+?', cambiomano: '⇄' }[card.kind];
       if (plus) { ctx.fillStyle = '#14171c'; strokeRoundRect(ctx, cx - 52, cy - 40, 104, 80, 22); ctx.fill(); ctx.fillStyle = '#ffffff'; ctx.font = '900 64px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(plus, cx, cy + 4); }
       return;
     }

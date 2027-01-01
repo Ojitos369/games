@@ -83,10 +83,10 @@ export const toolbar = (...items) => h('div', { class: 'toolbar', role: 'toolbar
 export const initials = (name) => String(name || '?').trim().split(/[\s_-]+/).filter(Boolean).slice(0, 2).map((part) => [...part][0]).join('').toUpperCase();
 export const avatar = (player, index) => h('span', { class: `avatar a${index % 8}`, style: `--p:var(--p${index % 8})`, 'aria-hidden': 'true' }, initials(player.name));
 /** Número con menos y más; onset recibe el valor ya acotado. */
-export function stepper(label, value, min, max, onset) {
+export function stepper(label, value, min, max, onset, by = 1) {
   const step = (delta) => h('button', { type: 'button', class: 'step', html: icon(delta > 0 ? 'plus' : 'minus'), 'aria-label': `${delta > 0 ? 'Más' : 'Menos'} ${label}`, 'data-k': `${label}${delta}`,
     'aria-disabled': value + delta < min || value + delta > max ? 'true' : undefined, onclick: () => { if (value + delta >= min && value + delta <= max) onset(value + delta); } });
-  return h('span', { class: 'stepper', role: 'group', 'aria-label': label }, step(-1), h('b', {}, String(value)), step(1));
+  return h('span', { class: 'stepper', role: 'group', 'aria-label': label }, step(-by), h('b', {}, String(value)), step(by));
 }
 /** Barra de jugadores común. meta(player,index) devuelve texto o nodo; turn es un id o null. */
 /** Jugadores que pasaron a mirar: salen atenuados en la barra. */

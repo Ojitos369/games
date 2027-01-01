@@ -279,7 +279,7 @@ async function perform(input) {
       if (typeof free !== 'boolean') fail('La opción libre debe ser booleana');
       const mod = await gameModule(game, free);
       const roster = nextRoster(room, SEATS[game] || MAX_PLAYERS, game === 'faces' ? room.host : null);
-      const state = mod.init(roster, free, a.type === 'restart' ? room.state : undefined);
+      const state = mod.init(roster, free, a.type === 'restart' ? room.state : undefined, a.config);
       setState(room, state);
       room.game = game;
       room.deal = room.rev + 1;
