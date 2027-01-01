@@ -74,7 +74,7 @@ function openAccess(mode) {
 function snapshot(state) {
   if (!state || state.error) throw new Error(state?.error || 'Estado inválido.');
   if (!token || state.rev < lastRev) return;
-  if (roomState?.game && roomState.game === state.game && roomState.free === state.free && root.querySelector('#game-mount')) {
+  if (roomState?.game && roomState.game === state.game && roomState.deal === state.deal && roomState.free === state.free && root.querySelector('#game-mount')) {
     if (state.rev > lastRev) { roomState = state; lastRev = state.rev; loadGame(); }
     return;
   }
@@ -181,7 +181,7 @@ function loadGame() {
   const id = state.game === 'pigs' && state.free ? 'paw' : state.game;
   import(`./${id}.js`).then((module) => {
     if (roomState !== state || !mountPoint?.isConnected) return; // llegó otro estado mientras cargaba
-    module.render(mountPoint, state.g, { id: state.id, players: state.players, free: Boolean(state.free), send: act });
+    module.render(mountPoint, state.g, { id: state.id, deal: state.deal, players: state.players, free: Boolean(state.free), send: act });
   }).catch((reason) => { console.error(reason); toast('No se pudo abrir el juego', true); });
 }
 

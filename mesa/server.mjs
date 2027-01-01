@@ -142,7 +142,7 @@ function playersOf(room) {
 }
 async function snapshot(room, id) {
   const g = room.game ? (await gameModule(room.game, room.free)).view(room.state, id) : null;
-  return { id, room: room.name, host: room.host, players: playersOf(room), game: room.game, free: room.free, g, rev: room.rev };
+  return { id, room: room.name, host: room.host, players: playersOf(room), game: room.game, deal: room.deal, free: room.free, g, rev: room.rev };
 }
 function send(ws, value) {
   if (ws.readyState !== WebSocket.OPEN) return;
@@ -216,6 +216,7 @@ async function perform(input) {
       const state = mod.init(roster, free);
       setState(room, state);
       room.game = game;
+      room.deal = room.rev + 1;
       room.free = free;
       room.roster = roster;
     }
