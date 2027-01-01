@@ -8,26 +8,29 @@ const DEFAULT_CARDS = [
 ];
 const originalImages = new Set(DEFAULT_CARDS.map(([, image]) => image));
 const makeDeck = () => DEFAULT_CARDS.map(([name, image], i) => ({ id: `original-${i + 1}`, name, image }));
-const cardView = ({ id, name, image }) => ({ id, name, image });
 const cleanText = (value, max) => typeof value === 'string'
   ? value.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max) : '';
-const validImage = (image) => typeof image === 'string' && (originalImages.has(image) ||
-  (image.length <= MAX_IMAGE && /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(image)));
+const validImage = (image) => typeof image === 'string' && (originalImages.has(image)
+  || (image.length <= MAX_IMAGE && /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(image)));
+const cardView = ({ id, name, image }) => ({ id, name, image });
 const requirePlayer = (players, id) => {
-  if (!players.some(p => p.id === id)) throw new Error('No estás en esta sala.');
+  if (!Array.isArray(players) || !players.some((p) => p.id === id)) throw new Error('No estás en esta sala.');
 };
 const addLog = (s, by, text) => {
   s.log.unshift({ by: cleanText(by, 40), text: cleanText(text, 180) });
-  s.log.length = Math.min(s.log.length, 12);
+  s.log.length = Math.min(s.log.length, 20);
 };
 const rivalOf = (s, id) => {
-  const i = s.order.indexOf(id);
-  return i < 0 || s.order.length < 2 ? null : s.order[(i + 1) % s.order.length];
+  const index = s.order.indexOf(id);
+  return index < 0 || s.order.length < 2 ? null : s.order[(index + 1) % s.order.length];
 };
-const advance = (s) => {
-  s.turn = rivalOf(s, s.turn);
-  s.question = null;
+const chooseRival = (s, id, rivalId) => {
+  const rival = s.free ? rivalId : rivalOf(s, id);
+  if (!rival || rival === id || !s.order.includes(rival)) throw new Error('Elige un rival de la sala.');
+  return rival;
 };
+const nextTurn = (s) => { s.turn = rivalOf(s, s.turn); };
+
 function startRound(s, players) {
   if (players.length < 2) throw new Error('Se necesitan al menos dos jugadores.');
   if (s.deck.length < players.length) throw new Error('Se necesita un personaje distinto por jugador.');
@@ -36,102 +39,91 @@ function startRound(s, players) {
     const j = randomInt(i + 1);
     [cards[i], cards[j]] = [cards[j], cards[i]];
   }
-  s.order = players.map(p => p.id);
-  s.names = Object.fromEntries(players.map(p => [p.id, cleanText(p.name, 40)]));
-  s.secret = Object.fromEntries(s.order.map((id, i) => [id, cards[i].id]));
+  s.order = players.map((p) => p.id);
+  s.names = Object.fromEntries(players.map((p) => [p.id, cleanText(p.name, 40)]));
+  s.secret = s.free ? {} : Object.fromEntries(s.order.map((id, i) => [id, cards[i].id]));
   s.discarded = {};
-  s.question = null;
+  s.questions = [];
   s.winner = null;
+  s.lastGuess = null;
   s.turn = s.order[0];
   s.phase = 'playing';
   s.log = [];
   addLog(s, 'Mesa', `Comenzó la ronda ${s.round}.`);
 }
-export function init(players) {
-  return { phase: 'config', host: players[0]?.id ?? null, deck: makeDeck(),
+
+export function init(players, free = true) {
+  if (!Array.isArray(players) || players.length < 1) throw new Error('La sala necesita un usuario.');
+  return { phase: 'config', free: Boolean(free), host: players[0]?.id ?? null, deck: makeDeck(),
     secret: {}, discarded: {}, order: [], names: {}, turn: null, round: 1,
-    question: null, log: [], winner: null };
+    questions: [], log: [], winner: null, lastGuess: null };
 }
+
 export function action(s, id, a = {}, players) {
   requirePlayer(players, id);
-  const me = players.find(p => p.id === id);
+  if (!a || typeof a.type !== 'string') throw new Error('Acción no válida.');
+  const me = players.find((p) => p.id === id);
   if (a.type === 'deck') {
     if (id !== s.host || s.phase !== 'config') throw new Error('Solo quien creó la sala puede preparar el mazo.');
-    if (!Array.isArray(a.cards) || a.cards.length < 2 || a.cards.length > MAX_CARDS)
-      throw new Error('El mazo debe tener entre 2 y 24 personajes.');
+    if (!Array.isArray(a.cards) || a.cards.length < 2 || a.cards.length > MAX_CARDS) throw new Error('El mazo debe tener entre 2 y 24 personajes.');
     const names = new Set();
-    const deck = a.cards.map((card, i) => {
-      const name = cleanText(card?.name, 40);
-      const key = name.toLocaleLowerCase('es');
+    s.deck = a.cards.map((card, i) => {
+      const name = cleanText(card?.name, 40); const key = name.toLocaleLowerCase('es');
       if (!name || names.has(key)) throw new Error('Cada personaje necesita un nombre distinto.');
       if (!validImage(card?.image)) throw new Error('Cada foto debe ser JPEG comprimido o un avatar original.');
-      names.add(key);
-      return { id: `card-${i + 1}`, name, image: card.image };
+      names.add(key); return { id: `card-${i + 1}`, name, image: card.image };
     });
-    s.deck = deck;
-    addLog(s, me.name, 'Actualizó el mazo.');
-    return;
+    addLog(s, me.name, 'Actualizó el mazo.'); return s;
   }
   if (a.type === 'begin' || a.type === 'start' || a.type === 'next') {
     if (id !== s.host) throw new Error('Solo quien creó la sala puede iniciar la ronda.');
-    if ((a.type !== 'next' && s.phase !== 'config') || (a.type === 'next' && s.phase !== 'won'))
-      throw new Error('No se puede iniciar la ronda ahora.');
-    startRound(s, players);
-    if (a.type === 'next') {
-      s.round++;
-      s.log = [];
-      addLog(s, 'Mesa', `Comenzó la ronda ${s.round}.`);
-    }
-    return;
+    const allowed = a.type === 'next' ? s.phase === 'playing' || s.phase === 'won' : s.phase === 'config';
+    if (!allowed) throw new Error('No se puede iniciar la ronda ahora.');
+    if (a.type === 'next') s.round += 1; startRound(s, players); return s;
   }
   if (s.phase !== 'playing' || !s.order.includes(id)) throw new Error('No participas en esta ronda.');
-  if (s.order.some(p => !players.some(q => q.id === p)))
-    throw new Error('Un jugador salió. Reinicien la partida desde la sala.');
+  if (s.order.some((playerId) => !players.some((p) => p.id === playerId))) throw new Error('Un jugador salió. Reinicien la partida desde la sala.');
+  if (a.type === 'choose-secret') {
+    if (!s.free) throw new Error('En el modo guiado el personaje secreto se asigna automáticamente.');
+    if (!s.deck.some((card) => card.id === a.cardId)) throw new Error('Elige un personaje válido.');
+    s.secret[id] = a.cardId; addLog(s, me.name, 'Eligió su personaje secreto.'); return s;
+  }
   if (a.type === 'discard') {
-    if (!s.deck.some(c => c.id === a.cardId)) throw new Error('El personaje no existe.');
-    const list = new Set(s.discarded[id] ?? []);
-    list.has(a.cardId) ? list.delete(a.cardId) : list.add(a.cardId);
-    s.discarded[id] = [...list];
-    return;
+    if (!s.deck.some((card) => card.id === a.cardId)) throw new Error('El personaje no existe.');
+    const list = new Set(s.discarded[id] ?? []); list.has(a.cardId) ? list.delete(a.cardId) : list.add(a.cardId);
+    s.discarded[id] = [...list]; return s;
   }
   if (a.type === 'answer') {
-    if (!s.question || s.question.to !== id) throw new Error('Solo el rival señalado puede responder.');
-    const answer = cleanText(a.answer, 12);
-    if (!['Sí', 'No', 'Tal vez'].includes(answer)) throw new Error('Responde Sí, No o Tal vez.');
-    addLog(s, me.name, `${answer} a: ${s.question.text}`);
-    advance(s);
-    return;
+    const question = s.questions.find((item) => item.id === a.questionId && item.to === id && !item.answer);
+    if (!question) throw new Error('Esa pregunta ya no está pendiente.');
+    const answer = cleanText(a.answer, 12); if (!['Sí', 'No', 'Tal vez'].includes(answer)) throw new Error('Responde Sí, No o Tal vez.');
+    question.answer = answer; addLog(s, me.name, `${answer} a: ${question.text}`);
+    if (!s.free) { nextTurn(s); s.questions = s.questions.filter((item) => item.id !== question.id); } return s;
   }
-  if (s.turn !== id) throw new Error('Espera tu turno.');
-  if (s.question) throw new Error('Espera la respuesta del rival.');
-  const rival = rivalOf(s, id);
-  if (!rival) throw new Error('No hay rival disponible.');
   if (a.type === 'ask') {
-    const text = cleanText(a.text, 120);
-    if (text.length < 3) throw new Error('Escribe una pregunta de 3 a 120 caracteres.');
-    s.question = { by: id, to: rival, text };
-    addLog(s, me.name, `Pregunta a ${s.names[rival]}: ${text}`);
-    return;
+    if (!s.free && (s.turn !== id || s.questions.some((item) => !item.answer))) throw new Error('Espera tu turno o la respuesta del rival.');
+    const text = cleanText(a.text, 120); if (text.length < 3) throw new Error('Escribe una pregunta de 3 a 120 caracteres.');
+    const rival = chooseRival(s, id, a.rivalId);
+    s.questions.unshift({ id: `q-${Date.now()}-${randomInt(100000)}`, by: id, to: rival, text, answer: null });
+    addLog(s, me.name, `Pregunta a ${s.names[rival]}: ${text}`); return s;
   }
   if (a.type === 'guess') {
-    const card = s.deck.find(c => c.id === a.cardId);
-    if (!card) throw new Error('Elige un personaje válido.');
-    if (s.secret[rival] === card.id) {
-      s.phase = 'won';
-      s.winner = { id, name: cleanText(me.name, 40), card: cardView(card), rival };
-      addLog(s, 'Mesa', `${me.name} acertó el personaje de ${s.names[rival]}.`);
-    } else {
-      addLog(s, me.name, `Falló al adivinar el personaje de ${s.names[rival]}.`);
-      advance(s);
-    }
-    return;
+    if (!s.free && (s.turn !== id || s.questions.some((item) => !item.answer))) throw new Error('Espera tu turno o la respuesta del rival.');
+    const card = s.deck.find((item) => item.id === a.cardId); if (!card) throw new Error('Elige un personaje válido.');
+    const rival = chooseRival(s, id, a.rivalId); const correct = s.secret[rival] === card.id;
+    s.lastGuess = { by: id, rival, card: cardView(card), correct }; addLog(s, me.name, `${correct ? 'Acertó' : 'Falló'} el personaje de ${s.names[rival]}.`);
+    if (correct && !s.free) { s.phase = 'won'; s.winner = { id, name: cleanText(me.name, 40), card: cardView(card), rival }; } else if (!s.free) nextTurn(s); return s;
   }
   throw new Error('Acción desconocida.');
 }
+
 export function view(s, id) {
-  const rival = rivalOf(s, id);
-  return { phase: s.phase, host: s.host, round: s.round, turn: s.turn, winner: s.winner,
-    deck: s.deck.map(cardView), secret: s.secret[id] ?? null,
-    rival, rivalName: s.names[rival] ?? null, discarded: [...(s.discarded[id] ?? [])],
-    question: s.question, log: s.log.map(entry => ({ ...entry })) };
+  const pending = s.questions.filter((item) => item.to === id && !item.answer);
+  const visibleQuestion = s.free ? pending[0] : s.questions.find((item) => !item.answer);
+  const rival = s.free ? null : rivalOf(s, id);
+  return { phase: s.phase, free: s.free, host: s.host, round: s.round, turn: s.turn, winner: s.winner, lastGuess: s.lastGuess,
+    deck: s.deck.map(cardView), secret: s.secret[id] ?? null, rival, rivalName: s.names[rival] ?? null,
+    players: s.order.map((playerId) => ({ id: playerId, name: s.names[playerId] })), discarded: [...(s.discarded[id] ?? [])],
+    question: visibleQuestion ?? null, questions: pending.map((item) => ({ id: item.id, by: item.by, to: item.to, text: item.text })),
+    log: s.log.map((entry) => ({ ...entry })) };
 }
