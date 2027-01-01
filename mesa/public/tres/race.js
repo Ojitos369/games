@@ -27,7 +27,7 @@ export function create(stage) {
   // Jugadores, brazos y lugar propio no cambian durante una partida: la base se construye una sola vez.
   function build({ g, map }) {
     const half = map.half / 100; const inner = map.inner / 100; const radius = inner - 0.22; const homeSize = 1.18 * map.scale;
-    const body = mesh(g.arms === 4 ? slab(half * 2, 0.4, half * 2, 1.9) : new THREE.CylinderGeometry(half, half - 0.12, 0.4, 96).translate(0, 0.2, 0), matte(), new THREE.Vector3(0, -0.4, 0));
+    const body = mesh(g.arms === 4 ? slab(half * 2, 0.4, half * 2, 1.3) : new THREE.CylinderGeometry(half, half - 0.12, 0.4, 96).translate(0, 0.2, 0), matte(), new THREE.Vector3(0, -0.4, 0));
     const track = matte(); const arm = slab(3.16, 0.06, 4.2, 0.5);
     map.turns.forEach((turn) => { const out = (inner + 1.98) * 100; mesh(arm, track, spot([out * Math.sin(turn), -out * Math.cos(turn)], 0)).rotation.y = -turn; });
     const coin = new THREE.CylinderGeometry(0.42, 0.45, 0.12, 40).translate(0, 0.06, 0);
@@ -57,7 +57,7 @@ export function create(stage) {
       board.paints[index].color.copy(tone[index]);
     });
     board.cells.instanceColor.needsUpdate = true; board.slots.instanceColor.needsUpdate = true;
-    board.goal.material.color.copy(mix(stage.css('--gb'), ink, dark ? 0 : 0.06)); board.check.material.color.copy(game);
+    const pale = stage.css('--gb'); board.goal.material.color.copy(dark ? mix(surface, game, 0.55) : mix(pale, ink, 0.06)); board.check.material.color.copy(dark ? pale : game);
   }
 
   /** Casillas que pisa un peón entre dos posiciones, sin contar el destino. Volver a casa es un solo salto. */
@@ -68,8 +68,9 @@ export function create(stage) {
   }
   /** Un salto por punto; cada uno reparte el tiempo que queda para no pasarse aunque se pierdan cuadros. */
   function hop(pawn) {
+    while (pawn.route.length > 1 && (pawn.until - performance.now()) / pawn.route.length < 50) pawn.route.shift(); // equipo lento: brinca casillas
     const next = pawn.route.shift(); if (!next) return; const left = pawn.route.length + 1; const far = pawn.node.position.distanceTo(next); const ms = Math.max(16, Math.min(left === 1 && far > 1.6 ? 520 : 170, (pawn.until - performance.now()) / left));
-    stage.tween(pawn.node, { position: next, scale: pawn.size }, { ms, arc: Math.min(1.8, 0.3 + far * 0.22), done: () => hop(pawn) });
+    stage.tween(pawn.node, { position: next, scale: left === 1 ? pawn.size : SIZE }, { ms, arc: Math.min(1.8, 0.3 + far * 0.22), done: () => hop(pawn) });
   }
   /** Deja un peón en su sitio: la primera vez sin animar; después salta si avanzó o se acomoda si cambió su grupo. */
   function place(model, { player, piece, pos }, at, size, shown = true) {
@@ -84,7 +85,7 @@ export function create(stage) {
   function badge(key, place, count) {
     const old = badges.get(key); if (old?.count === count) return; if (old) { stage.free(old.node); badges.delete(key); } if (!count) return;
     const map = canvasTexture(`race+${count}`, 128, 128, (ctx) => { ctx.fillStyle = '#121a17'; ctx.beginPath(); ctx.arc(64, 64, 60, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = `800 ${count > 9 ? 54 : 68}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(`+${count}`, 62, 68); });
-    const node = new THREE.Sprite(new THREE.SpriteMaterial({ map, depthTest: false })); node.scale.setScalar(0.62); node.renderOrder = 5; node.position.copy(spot(place, TOP.cell + 0.35, 0.26, 0.24)); scene.add(node); badges.set(key, { node, count });
+    const node = new THREE.Sprite(new THREE.SpriteMaterial({ map, depthTest: false })); node.scale.setScalar(0.62); node.renderOrder = 5; node.position.copy(spot(place, 1.05)); scene.add(node); badges.set(key, { node, count });
   }
 
   return {
