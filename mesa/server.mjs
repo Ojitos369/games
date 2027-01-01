@@ -238,13 +238,14 @@ async function serveStatic(req, res) {
   try { pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname); }
   catch { return json(res, 400, { error: 'Ruta inválida' }); }
   if (pathname === '/') pathname = '/index.html';
+  pathname = pathname.replace(/^\/assets\/v[0-9]+\//, '/');
   const file = resolve(PUBLIC, `.${pathname}`);
   if (!file.startsWith(PUBLIC + sep)) return json(res, 403, { error: 'Ruta no permitida' });
   try {
     if (!(await stat(file)).isFile()) throw new Error();
     const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.ico': 'image/x-icon' };
     const data = await readFile(file);
-    res.writeHead(200, { ...headers, 'cache-control': 'no-cache', 'content-type': types[extname(file).toLowerCase()] || 'application/octet-stream' });
+    res.writeHead(200, { ...headers, 'cache-control': 'private, no-store', 'content-type': types[extname(file).toLowerCase()] || 'application/octet-stream' });
     res.end(data);
   } catch { json(res, 404, { error: 'No encontrado' }); }
 }
