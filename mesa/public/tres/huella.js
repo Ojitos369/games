@@ -1,6 +1,6 @@
 // Vista 3D de Cerditos: la huella con corrales hundidos, tomada de las mismas curvas que el tablero plano.
 import { THREE, canvasTexture, label } from './escena.js';
-import { FIGURES, figureGeometry, figureMaterial } from './figuras.js';
+import { figureGeometry, figureMaterial, figureSpec } from './figuras.js';
 import { FRAME, ZONES, s } from '../pawboard.js';
 const UNIT = 1 / 80; const at = (x, y, height = 0) => new THREE.Vector3((x - 550) * UNIT, height, (y - 429) * UNIT);
 const BASE = 0.55; const PLATE = 0.75; const RIM = 1; const GOLD = '#f2b632';
@@ -58,7 +58,7 @@ export function create(stage) {
 
   // Una base por dueño y una figura por animal: todo compartido entre fichas.
   const foot = new THREE.CylinderGeometry(0.41, 0.44, 0.16, 40).translate(0, 0.08, 0); const owners = new Map(); const figures = {};
-  const figureOf = (name) => { const id = FIGURES[name] ? name : 'cerdito'; return figures[id] ||= { ...FIGURES[id], ready: figureGeometry(id), material: figureMaterial(stage, id) }; };
+  const figureOf = (name) => { const id = figureSpec(name) ? name : 'cerdito'; return figures[id] ||= { ...figureSpec(id), ready: figureGeometry(id), material: figureMaterial(stage, id) }; };
   const ownerMaterial = (owner) => { const key = owner % 8; if (!owners.has(key)) owners.set(key, stage.material(stage.css(`--p${key}`))); return owners.get(key); };
   const mark = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.06, 10, 48).rotateX(Math.PI / 2).translate(0, 0.08, 0), gold); mark.userData.shared = true;
   function makeToken(piece) {
