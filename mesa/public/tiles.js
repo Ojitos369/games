@@ -1,5 +1,6 @@
 import { h, icon, iconButton, mount, playersBar, toolbar } from './ui.js';
 import { organizer } from './mano.js';
+import { board3d } from './tres.js';
 const ORDER = ['coral', 'azul', 'menta', 'uva', 'comodín']; const local = new WeakMap();
 const byNumber = (a, b) => (a.number ?? 99) - (b.number ?? 99) || ORDER.indexOf(a.color) - ORDER.indexOf(b.color);
 /** Ordena una jugada; en una escalera el comodín ocupa el hueco. */
@@ -24,7 +25,12 @@ export function render(el, g, ctx) {
   if (mine.editing) { st.picked.clear(); picked.length = 0; }
   mount(el,
     playersBar(ctx.players, { me: ctx.id, meta: (player) => String(counts[player.id] ?? 0) }),
-    h('div', { class: 'melds', role: 'group', 'aria-label': 'Mesa' },
+    ctx.tres ? board3d(el, 'tiles', {
+      groups: g.groups.map((group) => ({ id: group.id, tileIds: group.tileIds, tiles: group.tileIds.map((id) => byId.get(id)).filter(Boolean) })),
+      picked: new Set(picked.map((item) => item.id)),
+      toggle,
+      play,
+    }, 'Mesa') : h('div', { class: 'melds', role: 'group', 'aria-label': 'Mesa' },
       g.groups.map((group) => h('div', { class: 'meld' }, group.tileIds.map((id) => byId.get(id)).filter(Boolean).map((item) => tile(item)),
         picked.some((item) => !group.tileIds.includes(item.id)) ? h('button', { type: 'button', class: 'meld-add', 'data-k': `a${group.id}`, tip: 'Añadir aquí', html: icon('plus'), onclick: () => play(group) }) : null)),
       picked.length ? h('button', { type: 'button', class: 'meld-new', 'data-k': 'new', tip: 'Nueva jugada', html: icon('plus'), onclick: () => play() }) : g.groups.length ? null : h('p', { class: 'status' }, 'Elige fichas para bajar')),
