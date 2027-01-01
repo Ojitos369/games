@@ -1,5 +1,7 @@
 // Acercar un tablero con dos dedos, la rueda o botones, y moverlo arrastrando cuando está cerca.
 // zoom: {k, x, y}: aumento y centro visible, con x e y de 0 a 1 sobre el tablero completo.
+import { h, iconButton, toolbar } from './ui.js';
+import { zoom3d } from './tres.js';
 const MAX = 4;
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 export function zoomTo(zoom, k, x = zoom.x, y = zoom.y) {
@@ -28,4 +30,17 @@ export function zoomable(node, zoom, area, apply) {
   node.addEventListener('pointerup', end, true); node.addEventListener('pointercancel', (event) => { if (event.isTrusted) end(event); }, true);
   node.addEventListener('click', (event) => { if (moved && event.detail) { moved = false; event.stopPropagation(); event.preventDefault(); } }, true); // arrastrar no es tocar
   node.addEventListener('wheel', (event) => { if (!event.ctrlKey && zoom.k === 1) return; event.preventDefault(); const at = spot([event.clientX, event.clientY]); around(zoom.k * Math.exp(-event.deltaY * (event.ctrlKey ? 0.01 : 0.002)), anchorAt(at), at); }, { passive: false });
+}
+const frames = new WeakMap();
+/** Marco con zoom de una mesa (un solo hijo: el tablero). Vive entre dibujos para no cortar un gesto a medias. flat(board, zoom) lo aplica en la vista plana; en 3D lo hace la escena. */
+export function frameOf(el, flat) {
+  let st = frames.get(el); if (st) return st;
+  const zoom = { k: 1, x: 0.5, y: 0.5 }; const node = h('div', { class: 'zoom-view' }); const is3d = () => node.firstElementChild.classList.contains('stage3d'); let out; let near; let key;
+  const mark = () => { out?.setAttribute('aria-disabled', String(zoom.k <= 1)); near?.setAttribute('aria-disabled', String(zoom.k >= MAX)); };
+  const apply = () => { node.classList.toggle('near', zoom.k > 1); if (is3d()) zoom3d(zoom); else flat(node.firstElementChild, zoom); mark(); };
+  const by = (factor) => { zoomTo(zoom, zoom.k * factor); apply(); };
+  st = { node, apply, reset(next) { if (key !== next) { key = next; zoomTo(zoom, 1); } },
+    tools() { out = iconButton('zoomout', 'Alejar', () => by(1 / 1.5)); near = iconButton('zoomin', 'Acercar', () => by(1.5)); mark(); return toolbar(out, near); } };
+  zoomable(node, zoom, () => (is3d() ? node.firstElementChild : node).getBoundingClientRect(), apply);
+  frames.set(el, st); return st;
 }

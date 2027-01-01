@@ -1,2 +1,2 @@
 import { make } from './uno.mjs';
-export const { init, action, retire, view } = make('colors');
+export const { init, action, retire, reorder, view } = make('colors');

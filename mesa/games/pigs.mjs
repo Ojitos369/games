@@ -69,7 +69,7 @@ export function action(state, id, a, players) {
   }
   if (a.type === 'begin') {
     if (state.phase !== 'setup') throw new Error('La partida ya comenzó.');
-    if (id !== state.players[0].id) throw new Error('Solo quien creó la sala puede comenzar.');
+    if (id !== state.players[0].id) throw new Error('Empieza quien tiene el primer turno.');
     if (state.players.some((player) => !player.character)) throw new Error('Todos los jugadores deben elegir una pieza.');
     const count = a.initialPieces ?? state.initialPieces;
     if (!Number.isInteger(count) || count < 1 || count > 60) throw Error('Elige entre 1 y 60 fichas.');

@@ -84,7 +84,8 @@ function init(game, players, free = true, previous, config) {
 /** Quien avisó «¡Uno!» pierde el aviso en cuanto su mano vuelve a crecer. */
 function action(s, id, a, players) {
   const before = Object.fromEntries(Object.entries(s.hands).map(([key, cards]) => [key, cards.length]));
-  move(s, id, a, players); s.uno = (s.uno || []).filter((key) => s.hands[key].length <= before[key]);
+  move(s, id, a, players); if (!['undo', 'uno', 'catch'].includes(a.type)) s.by = id; // quien hizo la última jugada
+  s.uno = (s.uno || []).filter((key) => s.hands[key].length <= before[key]);
   return s;
 }
 function move(s, id, a, players) {
@@ -175,6 +176,10 @@ function settle(s, players) {
   if (gone(s.chain?.dare?.from)) s.chain.dare = null;
   if (s.pending?.kind === 'swap' && playing(s, players).length < 2) s.pending.kind = 'color';
 }
+/** Cambia el orden de la mesa sin mover el turno de quien lo tiene. Deshacer se olvida: guardaba el orden anterior. */
+function reorder(s, ids) {
+  const now = s.seats[s.turn]; s.seats.sort((a, b) => ids.indexOf(a) - ids.indexOf(b)); s.turn = s.seats.indexOf(now); s.undo = [];
+}
 /** id deja de jugar y se queda mirando. */
 function retire(s, id, players) {
   s.out = [...(s.out || []), id]; if (s.winner) return;
@@ -191,4 +196,4 @@ function view(s, id) {
     message: s.message, canUndo: s.free && s.undo.length > 0, deckCount: s.deck.length, discardCount: s.discard.length - 1, discardTop: shown(s.discard.at(-1)), hand: (s.hands[id] || []).map(shown), hands: each((seat) => s.hands[seat].length), history: s.history.slice(-8),
     ...(flip ? { side: s.side, deckBack: s.deck.length ? back(s.deck.at(-1)) : null, backs: each((seat) => s.hands[seat].map(back)), scores: { ...s.scores }, gain: s.gain, goal: GOAL, points: s.winner ? each((seat) => points(s, seat)) : null } : {}) };
 }
-export const make = (game) => ({ init: (...args) => Object.assign(init(game, ...args), { game }), action, retire, view });
+export const make = (game) => ({ init: (...args) => Object.assign(init(game, ...args), { game }), action, retire, reorder, view });

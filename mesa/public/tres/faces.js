@@ -113,17 +113,12 @@ function roundRectPath(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-function fitName(ctx, name, maxWidth) {
-  let size = 76;
-  while (size > 38) {
+function fitName(ctx, name, maxWidth) { // en una línea o, si es largo, en dos: siempre completo
+  const words = name.split(' '); const half = words.slice(1).map((_, at) => [words.slice(0, at + 1).join(' '), words.slice(at + 1).join(' ')]).sort((a, b) => Math.max(...a.map((line) => line.length)) - Math.max(...b.map((line) => line.length)))[0];
+  for (let size = 76; ; size -= 2) {
     ctx.font = `800 ${size}px "Segoe UI Variable Text", system-ui, -apple-system, "Segoe UI", sans-serif`;
-    if (ctx.measureText(name).width <= maxWidth) return { size, text: name };
-    size -= 4;
+    for (const lines of [[name], size <= 48 && half].filter(Boolean)) if (size <= 26 || lines.every((line) => ctx.measureText(line).width <= maxWidth)) return { size, lines };
   }
-  ctx.font = '800 38px "Segoe UI Variable Text", system-ui, -apple-system, "Segoe UI", sans-serif';
-  let text = name;
-  while (text.length > 2 && ctx.measureText(`${text}…`).width > maxWidth) text = text.slice(0, -1);
-  return { size: 38, text: text === name ? name : `${text}…` };
 }
 
 /** Carta sin imagen: el nombre en varias líneas, lo más grande que quepa en toda la carta. */
@@ -200,11 +195,11 @@ function drawCardCanvas(canvas, card, palette, img) {
 
   // Nombre grande y legible a 360 px
   const nameTop = topPad + box;
-  const { text } = fitName(ctx, card.name, TEX_W - 28);
+  const { size, lines } = fitName(ctx, card.name, TEX_W - 28);
   ctx.fillStyle = palette.inkHex;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(text, TEX_W / 2, nameTop + (TEX_H - nameTop) / 2 + 2);
+  lines.forEach((line, at) => ctx.fillText(line, TEX_W / 2, nameTop + (TEX_H - nameTop) / 2 + 2 + (at - (lines.length - 1) / 2) * size * 1.04, TEX_W - 28));
 }
 
 export function create(stage) {

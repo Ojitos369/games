@@ -175,7 +175,7 @@ input::placeholder { color: var(--muted); } input:focus { outline: 2.5px solid v
 .card:not(.back) {box-shadow:inset 0 0 0 2px #ffffff80,0 2px 3px #0002}
 .card .color-wheel {display:block;width:56%;aspect-ratio:1;border-radius:50%;background:conic-gradient(var(--k-rojo) 25%, var(--k-amarillo) 0 50%, var(--k-verde) 0 75%, var(--k-azul) 0);border:2px solid white}
 
-.people { display: grid; gap: 8px; } .people li { display: flex; align-items: center; gap: 12px; min-height: 44px; } .people li > span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.people { display: grid; gap: 8px; } .people li { display: flex; align-items: center; gap: 12px; min-height: 44px; } 
 .seats li { position: relative; } .seat-kick { position: absolute; top: -12px; right: -8px; width: 36px; height: 36px; display: grid; place-items: center; color: var(--muted); } .seat-kick .ico { width: 20px; height: 20px; padding: 3px; border-radius: 50%; background: var(--surface); box-shadow: var(--shadow); } .seat-kick:hover { color: var(--danger); }
 
 /* Quien mira la partida */
@@ -234,3 +234,8 @@ input::placeholder { color: var(--muted); } input:focus { outline: 2.5px solid v
 .hint { margin: 12px 0 0; font-size: .86rem; color: var(--muted); }
 .avatar.pic { background: color-mix(in srgb, var(--p) 24%, var(--surface)); box-shadow: inset 0 0 0 2px var(--p); } .avatar.pic .animal, .player .avatar.pic .animal { width: 76%; height: 76%; font-size: 1.1em; } .avatar.pic { font-size: 1rem; } .seats .avatar.pic { font-size: 1.6rem; }
 .avatar-btn { position: relative; display: grid; place-items: center; padding: 0; background: none; border-radius: 50%; cursor: pointer; } .avatar-btn::before { content: ''; position: absolute; inset: -7px; } .seats .avatar-btn::after { content: '+'; position: absolute; right: -5px; bottom: -5px; width: 20px; height: 20px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font: 700 15px/19px system-ui, sans-serif; text-align: center; }
+/* Turnos */
+.turn-bar { position: sticky; top: 8px; z-index: 3; display: flex; align-items: center; gap: 10px; width: fit-content; margin: 0 auto; max-width: 100%; padding: 5px 6px 5px 10px; min-height: 54px; border-radius: 18px; background: var(--surface); box-shadow: var(--shadow); } .turn-bar[hidden] { display: none; }
+.turn-bar b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 6px; } .turn-bar.mine { box-shadow: 0 0 0 2px var(--accent), var(--shadow); }
+.people li > b { width: 1.4em; text-align: center; color: var(--muted); } .people li > span:nth-child(3) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; } .people li { gap: 8px; } .people li .icon-btn { margin: 0 -4px; } .people-gap { width: 44px; margin: 0 -4px; } .people .active > b { color: var(--accent); }
+.launch { flex-wrap: wrap; } .access > .segmented { justify-self: center; }

@@ -16,7 +16,7 @@
 [data-g=trio] .toolbar .segmented { flex-wrap: wrap; justify-content: center; max-width: 100%; }
 [data-g=trio] .toolbar .animal { width: 26px; height: 26px; font-size: 22px; }
 [data-g=trio] .player-meta .animal { width: 18px; height: 18px; font-size: 16px; }
-.pairs-view { position: relative; width: 100%; margin-inline: auto; touch-action: pan-y; } .pairs-view.near { overflow: hidden; } .pairs-view.near, .pairs-view.near canvas { touch-action: none; cursor: grab; } .pairs-view > .stage3d { margin-inline: auto; }
+.zoom-view { position: relative; width: 100%; margin-inline: auto; touch-action: pan-y; } .zoom-view.near { overflow: hidden; } .zoom-view.near, .zoom-view.near canvas { touch-action: none; cursor: grab; } .zoom-view > .stage3d { margin-inline: auto; }
 .pairs-board { display: block; position: absolute; }
 .pair { position: absolute; width: var(--side); container-type: inline-size; grid-template: 100% / 100%; }
 .pair span { font-size: 60cqw; line-height: 1; }
@@ -26,3 +26,7 @@
 @container (max-width: 64px) { .pair .pair-face .pair-name { display: none; } .pair span.pair-word { font-size: 15cqw; padding: 4cqw; } } /* en cartas pequeñas el nombre no se leería; lo dice la etiqueta */
 .pair .pair-name { max-width: 100%; overflow: hidden; font-size: max(9px, 13cqw); font-weight: 700; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
 .pair .pair-word { display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 100%; height: 100%; padding: 8cqw 6cqw; overflow: hidden; font-size: max(9px, 15cqw); font-weight: 700; line-height: 1.15; text-align: center; overflow-wrap: anywhere; }
+.faces.near { grid-template-columns: repeat(auto-fill, minmax(min(112px * var(--k), 21vw * var(--k), 100%), 1fr)); }
+.faces.near .face-name { font-size: calc(.84rem * min(var(--k), 2)); } .faces.near .face-word { font-size: calc(1rem * min(var(--k), 2)); min-height: calc(110px * min(var(--k), 1.5)); } .faces.near .face-picture { font-size: calc(3rem * var(--k)); }
+.rivals { max-width: 100%; flex-wrap: wrap; justify-content: center; }
+.face-name { hyphens: auto; overflow-wrap: anywhere; text-overflow: clip; }

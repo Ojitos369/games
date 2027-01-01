@@ -38,6 +38,9 @@ const PATHS = {
   target: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/><path d="M12 1.500v4M12 18.500v4M1.5 12h4M18.5 12h4"/>',
   image: '<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.7"/><path d="m5 18 5-5 3 3 2.5-2.5 4 4"/>',
   home: '<path d="m4 11 8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>',
+  up: '<path d="M12 19V5m-5 5 5-5 5 5"/>',
+  down: '<path d="M12 5v14m-5-5 5 5 5-5"/>',
+  turns: '<path d="M4 12a8 8 0 0 1 13.500-5.800L20 8.500M20 4v4.500h-4.500M20 12a8 8 0 0 1-13.500 5.800L4 15.500M4 20v-4.500h4.500"/><circle cx="12" cy="12" r="2" fill="currentColor"/>',
   left: '<path d="M19 12H5m5-5-5 5 5 5"/>',
   right: '<path d="M5 12h14m-5-5 5 5-5 5"/>',
   group: '<rect x="3" y="8" width="8" height="8" rx="2"/><rect x="13" y="8" width="8" height="8" rx="2"/><path d="M10 12h4"/>',
@@ -116,10 +119,12 @@ export function stepper(label, value, min, max, onset, by = 1) {
 /** Barra de jugadores común. meta(player,index) devuelve texto o nodo; turn es un id o null. */
 /** Jugadores que pasaron a mirar: salen atenuados en la barra. */
 export const benched = new Set();
+/** Turno de la sala en «Por turnos»; lo usa la barra cuando el juego no lleva el suyo. */
+export const table = { turn: null };
 export function playersBar(players, { me, turn = null, meta, winner = null, hide } = {}) {
   return h('ul', { class: 'players', 'aria-label': 'Jugadores' }, players.map((player, index) => {
     if (hide?.(player, index)) return null;
-    const active = player.id === turn;
+    const active = player.id === (turn ?? table.turn);
     const extra = meta?.(player, index);
     return h('li', { class: `player${active ? ' active' : ''}${player.id === me ? ' me' : ''}${[winner].flat().includes(player.id) ? ' winner' : ''}${benched.has(player.id) ? ' out' : ''}`, 'aria-current': active ? 'true' : undefined },
       (player.id === me ? ownAvatar : avatar)(player, index), h('span', { class: 'player-name' }, player.id === me ? 'Tú' : player.name), extra !== undefined && extra !== null ? h('span', { class: 'player-meta' }, extra) : null);

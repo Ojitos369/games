@@ -40,3 +40,9 @@ test('reiniciar conserva el mazo elegido y los mazos iniciales son válidos', as
   const people = [{ id: 'a', name: 'ANA' }, { id: 'b', name: 'BETO' }];
   for (const { cards } of DECKS) { const deck = checkDeck(cards.map(([name, image]) => ({ name, image }))); assert.equal(deck.length, 24); const s = init(people, true); action(s, 'a', { type: 'deck', cards: deck }, people); assert.equal(init(people, true, s).deck[0].name, cards[0][0]); }
 });
+test('cada rival tiene su propio descarte', () => {
+  const T = [...P, { id: 'z', name: 'Zoe' }]; const s = init(T, true); action(s, T[0].id, { type: 'begin' }, T); const [me, one, two] = T.map(({ id }) => id); const [x, y] = s.deck.map(({ id }) => id);
+  const drop = (rivalId, cardId) => action(s, me, { type: 'discard', rivalId, cardId }, T); drop(one, x); drop(one, y); drop(two, y); assert.deepEqual(view(s, me).discarded, { [one]: [x, y], [two]: [y] }); assert.deepEqual(view(s, one).discarded, {});
+  drop(one, y); assert.deepEqual(view(s, me).discarded, { [one]: [x], [two]: [y] }); for (const bad of [me, 'nadie', '__proto__', undefined]) assert.throws(() => drop(bad, x), /Elige un rival/);
+  const g = init(T, false); action(g, me, { type: 'begin' }, T); action(g, me, { type: 'discard', cardId: x }, T); assert.deepEqual(view(g, me).discarded, { [one]: [x] });
+});
