@@ -1,25 +1,51 @@
 import { dialog, h, icon, iconButton, mount, playersBar, segmented, status, toolbar } from './ui.js';
 import { board3d } from './tres.js';
 import { LAYOUTS, PAIRS, THEMES, places } from './memorama.js';
+import { isPicture, listDecks, ORIGINALS } from './mazos-guardados.js';
+import { DECKS } from './temas.js';
 
+const cardsOf = (list) => list.map(([name, image]) => ({ name, image }));
+/** Cartas del catálogo en juego: se leen del mazo que manda el servidor (valores '#i'). */
+const faceOf = (g, value) => (/^#\d+$/.test(value) ? g.deck?.[Number(value.slice(1))] : null);
+const catalogFace = (card) => (card.image
+  ? h('span', { class: 'pair-face' }, h('span', { class: 'pair-picture' }, isPicture(card.image) ? h('img', { src: card.image, alt: '' }) : card.image), h('span', { class: 'pair-name' }, card.name))
+  : h('span', { class: 'pair-word' }, card.name));
+
+/** Tablero: temas, catálogos base y guardados en este dispositivo; si la mesa usa otro catálogo, aparece «(en uso)». */
 function configure(g, ctx) {
-  const theme = h('select', {}, THEMES.map((t) => new Option(`${t.icon} ${t.name}`, t.id)));
-  const layout = h('select', {}, LAYOUTS.map((l) => new Option(l.name, l.id)));
+  const theme = h('select'); const layout = h('select', {}, LAYOUTS.map((l) => new Option(l.name, l.id)));
   const pairs = h('select');
-  theme.value = g.theme; layout.value = g.layout;
+  const sent = new Map(); // valor del selector -> { count, payload } que se envía al repartir
+  const option = (value, label, count, payload) => { sent.set(value, { count, payload }); return new Option(label, value); };
+  const base = [{ value: 'o', name: 'Originales', cards: cardsOf(ORIGINALS) }, ...DECKS.map((deck) => ({ value: `t:${deck.id}`, name: deck.name, cards: cardsOf(deck.cards) }))];
+  const deckOption = (deck) => option(deck.value, deck.name, deck.cards.length, { theme: 'mazo', deck: { name: deck.name, cards: deck.cards } });
   function limits() {
-    const max = Math.min(PAIRS[1], THEMES.find((t) => t.id === theme.value).values.length);
+    const max = Math.min(PAIRS[1], sent.get(theme.value)?.count ?? PAIRS[1]);
     const selected = Math.min(max, Number(pairs.value) || g.pairs);
     pairs.replaceChildren();
     for (let n = PAIRS[0]; n <= max; n++) pairs.add(new Option(n, n));
     pairs.value = selected;
   }
-  limits();
+  // Se llama otra vez al llegar los guardados: conserva lo elegido si sigue en la lista.
+  function fill(saved = []) {
+    const mine = saved.map((deck) => ({ value: `s:${deck.name}`, name: deck.name, cards: deck.cards }));
+    const known = [...base, ...mine].find((deck) => deck.name === g.catalog?.name);
+    const prev = theme.value; sent.clear();
+    theme.replaceChildren(
+      h('optgroup', { label: 'Temas' }, THEMES.map((t) => option(t.id, `${t.icon} ${t.name}`, t.values.length, { theme: t.id }))),
+      h('optgroup', { label: 'Catálogos' }, g.catalog && !known ? option('mazo', `${g.catalog.name} (en uso)`, g.catalog.size, { theme: 'mazo' }) : null, base.map(deckOption)),
+      mine.length ? h('optgroup', { label: 'Guardados' }, mine.map(deckOption)) : null);
+    theme.value = sent.has(prev) ? prev : (known?.value ?? (g.catalog ? 'mazo' : g.theme));
+    limits();
+  }
+  layout.value = g.layout;
+  fill();
   theme.addEventListener('change', limits);
+  listDecks().then(fill, () => {});
   const box = dialog('Tablero', h('div', { class: 'mesa-options' },
     h('label', {}, 'Tema', theme), h('label', {}, 'Parejas', pairs), h('label', {}, 'Acomodo', layout),
     iconButton('check', 'Repartir de nuevo', () => {
-      box.close(); ctx.send({ type: 'setup', pairs: Number(pairs.value), theme: theme.value, layout: layout.value });
+      box.close(); ctx.send({ type: 'setup', pairs: Number(pairs.value), layout: layout.value, ...sent.get(theme.value).payload });
     }, { primary: true })));
 }
 
@@ -36,14 +62,14 @@ export function render(el, g, ctx) {
   const step = (player, delta) => h('button', { type: 'button', class: 'step', html: icon(delta > 0 ? 'plus' : 'minus'), tip: `${delta > 0 ? 'Sumar' : 'Restar'} un punto`, 'aria-label': `${delta > 0 ? 'Sumar' : 'Restar'} un punto a ${player.name}`, 'data-k': `${player.id}${delta}`, onclick: () => ctx.send({ type: 'score', playerId: player.id, delta }) });
   const setup = !ctx.watch && (g.free || g.finished || (!g.started && !g.cards.some((card) => card.open || card.found)));
   const pick = (index) => ctx.send({ type: free ? tool : 'flip', index });
-  const cards = g.cards.map((card) => ({ ...card,
-    label: `Carta ${card.index + 1}${card.value ? `: ${NAMES[card.value] || card.value}` : ''}`,
+  const cards = g.cards.map((card) => ({ ...card, face: faceOf(g, card.value),
+    label: `Carta ${card.index + 1}${card.value ? `: ${faceOf(g, card.value)?.name || NAMES[card.value] || card.value}` : ''}`,
     disabled: card.removed || (!free && (card.found || card.open || !mine || blocked || g.finished)),
   }));
   const { spots, width, depth } = places(g.layout, cards.length);
   mount(el,
     playersBar(g.players, { me: ctx.id, turn: g.free || g.finished ? null : g.turn, winner: g.winner || [], meta: (player) => (free ? [step(player, -1), String(player.score), step(player, 1)] : String(g.free ? player.score : player.pairs)) }),
-    ctx.tres ? board3d(el, 'pairs', { variant: `${g.layout}-${g.pairs}`, deal: `${ctx.deal}-${g.hand}`, cards, spots, width, depth, pick }, 'Tablero')
+    ctx.tres ? board3d(el, 'pairs', { variant: `${g.layout}-${g.pairs}`, deal: `${ctx.deal}-${g.hand}`, cards, spots, width, depth, deck: g.deck, pick }, 'Tablero')
       : h('div', { class: 'pairs-board', style: `aspect-ratio:${width}/${depth};--side:${100 / width}%` }, cards.map((card) => {
         const [x, z] = spots[card.index];
         return h('button', {
@@ -52,7 +78,7 @@ export function render(el, g, ctx) {
           style: `left:${50 + (x - 0.5) * 100 / width}%;top:${50 + (z - 0.5) * 100 / depth}%`,
           html: SHAPES[card.value] ? shape(card.value) : '', 'aria-label': card.label,
           disabled: card.disabled, onclick: () => pick(card.index),
-        }, card.value && !SHAPES[card.value] ? h('span', {}, card.value) : null);
+        }, card.face ? catalogFace(card.face) : card.value && !SHAPES[card.value] ? h('span', {}, card.value) : null);
       })),
     setup ? toolbar(free ? segmented('Al tocar', [{ value: 'flip', icon: 'eye', tip: 'Tocar voltea la carta' }, { value: 'remove', icon: 'trash', tip: 'Tocar retira la carta' }], tool, (value) => { tools.set(el, value); render(el, g, ctx); }) : null, free ? iconButton('hide', 'Ocultar todas', () => ctx.send({ type: 'hide' })) : null,
       iconButton('board', 'Configurar tablero', () => configure(g, ctx)))

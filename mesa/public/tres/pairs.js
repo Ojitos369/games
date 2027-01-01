@@ -1,5 +1,6 @@
 // Vista 3D de Memorama: cartas con volumen que giran al abrirse y se retiran.
 import { THREE, slab, canvasTexture } from './escena.js';
+import { isPicture } from '../mazos-guardados.js';
 
 const TILE_S = 1.94;
 const TILE_H = 0.14;
@@ -109,6 +110,46 @@ function faceTexture(value, surfaceHex, lineHex, found) {
   });
 }
 
+/** Texto en una o varias líneas que cabe en maxW × maxH; fija ctx.font. */
+function fitText(ctx, text, maxW, maxH) {
+  for (let size = 60; ; size -= 2) {
+    ctx.font = `800 ${size}px system-ui, sans-serif`;
+    const lines = [];
+    for (const word of text.split(' ')) {
+      const last = lines.length - 1;
+      if (last >= 0 && ctx.measureText(`${lines[last]} ${word}`).width <= maxW) lines[last] += ` ${word}`;
+      else lines.push(word);
+    }
+    if (size <= 12 || (lines.length * size * 1.15 <= maxH && lines.every((line) => ctx.measureText(line).width <= maxW))) return { size, lines };
+  }
+}
+
+/** Carta del catálogo: foto o emoji centrados y nombre abajo; sin imagen, el nombre ocupa la carta. */
+function drawCatalog(canvas, card, { surfaceHex, lineHex, inkHex }, found, img) {
+  const ctx = canvas.getContext('2d'); const w = canvas.width;
+  ctx.clearRect(0, 0, w, w);
+  ctx.fillStyle = surfaceHex; ctx.fillRect(0, 0, w, w);
+  ctx.strokeStyle = lineHex; ctx.lineWidth = 8; strokeRoundRect(ctx, 7, 7, w - 14, w - 14, 34); ctx.stroke();
+  ctx.globalAlpha = found ? 0.45 : 1; ctx.fillStyle = inkHex; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  if (!card.image) {
+    const { size, lines } = fitText(ctx, card.name, w - 40, w - 48);
+    lines.forEach((line, i) => ctx.fillText(line, w / 2, w / 2 + (i - (lines.length - 1) / 2) * size * 1.15));
+    return;
+  }
+  const box = w * 0.6; const top = w * 0.08;
+  if (img) {
+    const scale = Math.max(box / img.naturalWidth, box / img.naturalHeight);
+    ctx.save(); strokeRoundRect(ctx, (w - box) / 2, top, box, box, 26); ctx.clip();
+    ctx.drawImage(img, (w - img.naturalWidth * scale) / 2, top + (box - img.naturalHeight * scale) / 2, img.naturalWidth * scale, img.naturalHeight * scale);
+    ctx.restore();
+  } else if (!isPicture(card.image)) {
+    ctx.font = `${box * 0.8}px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif`;
+    ctx.fillText(card.image, w / 2, top + box / 2);
+  }
+  const { size, lines } = fitText(ctx, card.name, w - 40, w * 0.2);
+  lines.forEach((line, i) => ctx.fillText(line, w / 2, w * 0.84 + (i - (lines.length - 1) / 2) * size * 1.15));
+}
+
 function backTexture(accentHex) {
   const key = `pairs-b|${accentHex}`;
   return canvasTexture(key, 256, 256, (ctx, w, h) => {
@@ -178,12 +219,15 @@ function build(stage, { spots, width, depth }) {
   let lastDeal = null;
   let initialized = false;
   let disposed = false;
+  let deck = null; // catálogo de la mesa: los valores '#i' apuntan a deck[i]
 
   let surfaceHex = '#ffffff';
   let lineHex = '#d9dfdc';
   let accentHex = '#b02f6b';
+  let inkHex = '#121a17';
 
   function getFaceMaterial(value, found) {
+    if (deck && /^#\d+$/.test(value) && deck[Number(value.slice(1))]) return catalogMaterial(value, found);
     const key = `${value || 'blank'}|${surfaceHex}|${lineHex}|${found ? 1 : 0}`;
     if (!faceMats.has(key)) {
       faceMats.set(key, new THREE.MeshStandardMaterial({
@@ -196,6 +240,31 @@ function build(stage, { spots, width, depth }) {
     return faceMats.get(key);
   }
 
+  // Cartas del catálogo: textura propia (foto incluida, sin la caché global). La clave usa el valor '#i', que es
+  // único dentro de un reparto; cada reparto libera lo anterior en purgeCatalog.
+  function catalogMaterial(value, found) {
+    const key = `${value}|${surfaceHex}|${lineHex}|${inkHex}|${found ? 1 : 0}`;
+    if (!faceMats.has(key)) {
+      const card = deck[Number(value.slice(1))];
+      const canvas = document.createElement('canvas'); canvas.width = canvas.height = 256;
+      const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = 4;
+      const mat = new THREE.MeshStandardMaterial({ map: texture, color: 0xdcdcdc, roughness: 0.78, metalness: 0 });
+      mat.userData.own = true;
+      const paint = (img) => { drawCatalog(canvas, card, { surfaceHex, lineHex, inkHex }, found, img); texture.needsUpdate = true; };
+      paint(null); faceMats.set(key, mat);
+      if (isPicture(card.image)) {
+        const img = new Image();
+        img.onload = () => { if (!disposed && faceMats.get(key) === mat) { paint(img); stage.invalidate(); } };
+        img.src = card.image;
+      }
+    }
+    return faceMats.get(key);
+  }
+
+  function purgeCatalog() {
+    for (const [key, mat] of faceMats) if (mat.userData.own) { mat.map.dispose(); mat.dispose(); faceMats.delete(key); }
+  }
+
   function applyTheme() {
     const surface = stage.css('--surface');
     const felt = stage.css('--felt');
@@ -206,6 +275,7 @@ function build(stage, { spots, width, depth }) {
     surfaceHex = `#${surface.getHexString()}`;
     lineHex = `#${line.getHexString()}`;
     accentHex = `#${accent.getHexString()}`;
+    inkHex = `#${stage.css('--ink').getHexString()}`;
 
     boardMat.color.copy(surface).lerp(felt, dark ? 0.24 : 0.18);
     wellMat.color.setHex(0x000000);
@@ -239,12 +309,14 @@ function build(stage, { spots, width, depth }) {
   function update(model) {
     if (disposed || !model) return;
     applyTheme();
+    deck = model.deck ?? null;
     stage.frame({ width: boardWidth + 0.35, depth: boardDepth + 0.35, height: 1.35, tilt: 58, aspect: boardWidth / boardDepth });
 
     const reset = !initialized || lastDeal !== model.deal;
     if (reset) {
       for (const entry of tiles.values()) stage.free(entry.group);
       tiles.clear();
+      purgeCatalog();
     }
 
     for (const card of model.cards) {
@@ -331,7 +403,7 @@ function build(stage, { spots, width, depth }) {
     wellGeo.dispose();
     tileEdgeMat.dispose();
     backMat.dispose();
-    for (const mat of faceMats.values()) mat.dispose();
+    for (const mat of faceMats.values()) { if (mat.userData.own) mat.map.dispose(); mat.dispose(); }
     faceMats.clear();
   }
 
