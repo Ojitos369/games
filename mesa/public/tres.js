@@ -1,0 +1,21 @@
+// Vista 3D opcional. Este módulo es ligero: el motor solo se descarga al activarla.
+import { h, toast } from './ui.js';
+const KEY = 'sobremesa-3d';
+export const wants3d = () => localStorage.getItem(KEY) === '1';
+export const set3d = (value) => localStorage.setItem(KEY, value ? '1' : '0');
+let current = null;
+/** Devuelve el lienzo persistente del juego y le entrega el modelo. view: archivo de ./tres/ que exporta create(stage). */
+export function board3d(el, view, model, label = 'Tablero') {
+  if (current?.el !== el || current.view !== view) {
+    current?.close();
+    const box = h('div', { class: `stage3d stage-${view}`, role: 'group', 'aria-label': label });
+    const mine = { el, view, box, model, live: null, closed: false, close() { mine.closed = true; mine.live?.scene.dispose?.(); mine.stage?.dispose(); } };
+    current = mine;
+    Promise.all([import('./tres/escena.js'), import(`./tres/${view}.js`)]).then(([{ createStage }, module]) => {
+      if (mine.closed) return;
+      mine.stage = createStage(box, () => mine.live?.update(mine.model)); mine.live = module.create(mine.stage); mine.stage.refresh();
+    }).catch((reason) => { console.error(reason); set3d(false); toast('Este equipo no pudo abrir la vista 3D', true); dispatchEvent(new Event('sobremesa-3d')); });
+  }
+  current.model = model; current.stage?.refresh();
+  return current.box;
+}

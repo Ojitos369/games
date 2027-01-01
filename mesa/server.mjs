@@ -101,6 +101,7 @@ function findPlayer(value) {
 function resetLobby(room) {
   setState(room, null);
   room.game = null;
+  room.roll = null;
   room.roster = null;
   room.free = true;
 }
@@ -142,7 +143,7 @@ function playersOf(room) {
 }
 async function snapshot(room, id) {
   const g = room.game ? (await gameModule(room.game, room.free)).view(room.state, id) : null;
-  return { id, room: room.name, host: room.host, players: playersOf(room), game: room.game, deal: room.deal, free: room.free, g, rev: room.rev };
+  return { id, room: room.name, host: room.host, players: playersOf(room), game: room.game, deal: room.deal, roll: room.roll, free: room.free, g, rev: room.rev };
 }
 function send(ws, value) {
   if (ws.readyState !== WebSocket.OPEN) return;

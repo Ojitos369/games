@@ -1,5 +1,6 @@
 import { h, icon, iconButton, segmented, avatar, toast, dialog, confirmAction, hideTip } from './ui.js';
 import { art } from './art.js';
+import { wants3d, set3d } from './tres.js';
 
 const games = [
   { id: 'pigs', title: 'Cerditos', min: 1, max: 8 },
@@ -24,6 +25,7 @@ let offlineTimer = null;
 let polling = null;
 let lastRev = -1;
 let socketReady = false;
+let seenRoll = null; // última tirada mostrada
 
 const api = async (path, body) => {
   const response = await fetch(`/api/${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
@@ -74,9 +76,17 @@ function openAccess(mode) {
   });
 }
 
+/** Enseña a toda la sala cada tirada nueva; las anteriores a entrar o recargar no se repiten. */
+function announceRoll(state) {
+  const roll = state.roll; const first = seenRoll === null; const fresh = roll && roll.n > (seenRoll ?? 0); seenRoll = Math.max(seenRoll ?? 0, roll?.n ?? 0);
+  if (!fresh || first) return;
+  const index = state.players.findIndex((player) => player.id === roll.by); if (index < 0) return;
+  import('./dados.js').then(({ showRoll }) => showRoll({ name: state.players[index].name, mine: roll.by === state.id, index, value: roll.value, tres: wants3d() })).catch(console.error);
+}
 function snapshot(state) {
   if (!state || state.error) throw new Error(state?.error || 'Estado inválido.');
   if (!token || state.rev < lastRev) return;
+  announceRoll(state);
   if (roomState?.game && roomState.game === state.game && roomState.deal === state.deal && roomState.free === state.free && root.querySelector('#game-mount')) {
     if (state.rev > lastRev) { roomState = state; lastRev = state.rev; loadGame(); }
     return;
@@ -118,7 +128,7 @@ function startFallback() {
     try { snapshot(await api('state', { token })); } catch (reason) { if (/token|sesión/i.test(reason.message)) resetSession(); }
   }, 1200);
 }
-function beginRoom() { lastRev = -1; roomState = null; clearInterval(polling); polling = null; clearTimeout(reconnectTimer); connectSocket(); startFallback(); }
+function beginRoom() { lastRev = -1; seenRoll = null; roomState = null; clearInterval(polling); polling = null; clearTimeout(reconnectTimer); connectSocket(); startFallback(); }
 async function sendAction(action) {
   if (socketReady && socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ a: action }));
   else snapshot(await api('action', { token, a: action }));
@@ -148,6 +158,7 @@ function renderRoom() {
   if (!game) { renderLobby(state, host); return; }
   root.replaceChildren(
     h('header', { class: 'topbar' }, brand(), h('h1', { class: 'bar-title' }, game.title), h('span', { class: 'spacer' }),
+      iconButton('cube', wants3d() ? 'Vista plana' : 'Vista 3D', () => { set3d(!wants3d()); renderRoom(); }, { pressed: wants3d() }),
       host ? iconButton('restart', 'Reiniciar', () => confirmAction('¿Empezar de nuevo?', 'restart', 'Reiniciar', () => act({ type: 'restart' }))) : null,
       host ? iconButton('games', 'Cambiar juego', () => confirmAction('¿Cambiar de juego?', 'games', 'Cambiar', () => act({ type: 'lobby' }))) : null,
       leaveButton()),
@@ -184,10 +195,11 @@ function loadGame() {
   const id = state.game === 'pigs' && state.free ? 'paw' : state.game;
   import(`./${id}.js`).then((module) => {
     if (roomState !== state || !mountPoint?.isConnected) return; // llegó otro estado mientras cargaba
-    module.render(mountPoint, state.g, { id: state.id, deal: state.deal, players: state.players, free: Boolean(state.free), send: act });
+    module.render(mountPoint, state.g, { id: state.id, deal: state.deal, players: state.players, free: Boolean(state.free), tres: wants3d(), send: act });
   }).catch((reason) => { console.error(reason); toast('No se pudo abrir el juego', true); });
 }
 
+addEventListener('sobremesa-3d', () => { if (roomState) renderRoom(); });
 const invitedRoom = tidy(params.get('sala'));
 const savedRoom = tidy(sessionStorage.getItem('sobremesa-room'));
 if (token && (!invitedRoom || invitedRoom === savedRoom)) beginRoom();
