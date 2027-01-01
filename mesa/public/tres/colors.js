@@ -139,10 +139,10 @@ function cardFaceTexture(card) {
 
     ctx.fillStyle = tone.fg;
     if (card.kind === 'number') {
-      ctx.font = '800 40px system-ui, -apple-system, sans-serif';
+      ctx.font = '800 54px system-ui, -apple-system, sans-serif';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
-      ctx.fillText(String(card.value), 26, 24);
+      ctx.fillText(String(card.value), 26, 22);
     }
     const big = card.kind === 'roba2' ? '+2' : String(card.value);
     ctx.font = card.kind === 'roba2'
@@ -150,7 +150,7 @@ function cardFaceTexture(card) {
       : '900 186px system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(big, w / 2, h / 2 + 6);
+    ctx.fillText(big, w / 2, h / 2 + 8);
   });
 }
 
@@ -187,10 +187,10 @@ function cardBackTexture(countText = '') {
 
 function stackSideTexture(dark) {
   return canvasTexture(`uno-side|${dark ? 'd' : 'l'}`, 64, 128, (ctx, w, h) => {
-    ctx.fillStyle = dark ? '#cfd3cd' : '#f1efe8';
+    ctx.fillStyle = dark ? '#c4c8c2' : '#ece9e1';
     ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = dark ? 'rgba(0,0,0,0.22)' : 'rgba(0,0,0,0.13)';
-    for (let y = 0; y < h; y += 8) ctx.fillRect(0, y, w, 2);
+    ctx.fillStyle = dark ? 'rgba(0,0,0,0.28)' : 'rgba(0,0,0,0.18)';
+    for (let y = 0; y < h; y += 16) ctx.fillRect(0, y, w, 3);
   });
 }
 
@@ -222,20 +222,20 @@ export function create(stage) {
     curveSegments: 6,
   }).rotateX(-Math.PI / 2);
 
-  // Materiales compartidos
-  const tableMat = stage.material(0xffffff, { roughness: 0.82 });
-  const slotMat = stage.material(0x000000, { roughness: 0.9, transparent: true, opacity: 0.12 });
-  const cardEdgeMat = stage.material(0xf0eee7, { roughness: 0.6 });
-  const stackSideMat = stage.material(0xffffff, { roughness: 0.72 });
-  const backBlankMat = new THREE.MeshStandardMaterial({ map: cardBackTexture(''), roughness: 0.52, metalness: 0 });
-  const deckTopMat = new THREE.MeshStandardMaterial({ map: cardBackTexture(''), roughness: 0.52, metalness: 0 });
-  const ringMat = stage.material(PALETTE.rojo.bg, { roughness: 0.42, emissive: new THREE.Color(PALETTE.rojo.bg), emissiveIntensity: 0.18 });
+  // Materiales compartidos (albedo suavizado para compensar la luz intensa de escena.js y empatar con 2D)
+  const tableMat = stage.material(0xffffff, { roughness: 0.88 });
+  const slotMat = stage.material(0x000000, { roughness: 0.92, transparent: true, opacity: 0.12 });
+  const cardEdgeMat = stage.material(0xe6e4dc, { roughness: 0.72 });
+  const stackSideMat = stage.material(0xe0e0e0, { roughness: 0.82 });
+  const backBlankMat = new THREE.MeshStandardMaterial({ map: cardBackTexture(''), color: 0xd0d0d0, roughness: 0.78, metalness: 0 });
+  const deckTopMat = new THREE.MeshStandardMaterial({ map: cardBackTexture(''), color: 0xd0d0d0, roughness: 0.78, metalness: 0 });
+  const ringMat = stage.material(PALETTE.rojo.bg, { roughness: 0.62, emissive: new THREE.Color(PALETTE.rojo.bg), emissiveIntensity: 0.06 });
   const faceMats = new Map();
 
   function faceMaterial(card) {
     const key = `${card.color || 'wild'}|${card.kind}|${card.value ?? ''}`;
     if (!faceMats.has(key)) {
-      faceMats.set(key, new THREE.MeshStandardMaterial({ map: cardFaceTexture(card), roughness: 0.46, metalness: 0 }));
+      faceMats.set(key, new THREE.MeshStandardMaterial({ map: cardFaceTexture(card), color: 0xd6d6d6, roughness: 0.78, metalness: 0 }));
     }
     return faceMats.get(key);
   }
@@ -326,11 +326,10 @@ export function create(stage) {
   function applyTheme() {
     const surface = stage.css('--surface');
     const felt = stage.css('--felt');
-    const ink = stage.css('--ink');
     const dark = surface.r * 0.299 + surface.g * 0.587 + surface.b * 0.114 < 0.35;
     tableMat.color.copy(surface).lerp(felt, dark ? 0.22 : 0.14);
-    slotMat.color.copy(ink);
-    slotMat.opacity = dark ? 0.22 : 0.1;
+    slotMat.color.setHex(0x000000);
+    slotMat.opacity = dark ? 0.26 : 0.09;
     cardEdgeMat.color.set(dark ? '#d2d6d0' : '#f1efe8');
     const sideTex = stackSideTexture(dark);
     sideTex.wrapS = THREE.RepeatWrapping;
@@ -376,7 +375,7 @@ export function create(stage) {
     deckCap.visible = hasDeck;
     if (hasDeck) {
       deckStack.scale.set(1, Math.max(0.01, deckH), 1);
-      if (stackSideMat.map) stackSideMat.map.repeat.set(1, Math.max(1, model.deckCount * 0.22));
+      if (stackSideMat.map) stackSideMat.map.repeat.set(1, Math.max(1, Math.min(8, Math.round(model.deckCount / 9))));
       const nextText = String(model.deckCount);
       if (nextText !== lastDeckText) {
         deckTopMat.map = cardBackTexture(nextText);

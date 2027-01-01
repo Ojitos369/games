@@ -77,8 +77,8 @@ function faceTexture(value, surfaceHex, lineHex, found) {
     ctx.fillRect(0, 0, w, h);
 
     ctx.strokeStyle = lineHex;
-    ctx.lineWidth = 6;
-    strokeRoundRect(ctx, 6, 6, w - 12, h - 12, 34);
+    ctx.lineWidth = 8;
+    strokeRoundRect(ctx, 7, 7, w - 14, h - 14, 34);
     ctx.stroke();
 
     const spec = SHAPES[value];
@@ -112,20 +112,10 @@ function backTexture(accentHex) {
     ctx.fillStyle = accentHex;
     ctx.fillRect(0, 0, w, h);
 
-    ctx.strokeStyle = 'rgba(255,255,255,0.28)';
-    ctx.lineWidth = 6;
-    strokeRoundRect(ctx, 18, 18, w - 36, h - 36, 26);
+    ctx.strokeStyle = 'rgba(255,255,255,0.24)';
+    ctx.lineWidth = 7;
+    strokeRoundRect(ctx, 18, 18, w - 36, h - 36, 28);
     ctx.stroke();
-
-    // Rombo minimalista central
-    ctx.fillStyle = 'rgba(255,255,255,0.16)';
-    ctx.beginPath();
-    ctx.moveTo(w / 2, h * 0.32);
-    ctx.lineTo(w * 0.68, h / 2);
-    ctx.lineTo(w / 2, h * 0.68);
-    ctx.lineTo(w * 0.32, h / 2);
-    ctx.closePath();
-    ctx.fill();
   });
 }
 
@@ -148,10 +138,10 @@ export function create(stage) {
   const wellGeo = roundedPlane(TILE_S - 0.04, TILE_S - 0.04, TILE_R - 0.02, false);
 
   // Materiales compartidos
-  const boardMat = stage.material(0xffffff, { roughness: 0.85 });
+  const boardMat = stage.material(0xffffff, { roughness: 0.88 });
   const wellMat = stage.material(0x000000, { roughness: 0.92, transparent: true, opacity: 0.1 });
-  const tileEdgeMat = stage.material(0xeeeeee, { roughness: 0.56 });
-  const backMat = new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0 });
+  const tileEdgeMat = stage.material(0xeeeeee, { roughness: 0.72 });
+  const backMat = new THREE.MeshStandardMaterial({ color: 0xd0d0d0, roughness: 0.78, metalness: 0 });
   const faceMats = new Map();
 
   // Tablero base + 16 huecos en un solo InstancedMesh
@@ -189,7 +179,8 @@ export function create(stage) {
     if (!faceMats.has(key)) {
       faceMats.set(key, new THREE.MeshStandardMaterial({
         map: faceTexture(value, surfaceHex, lineHex, found),
-        roughness: 0.48,
+        color: 0xdcdcdc,
+        roughness: 0.78,
         metalness: 0,
       }));
     }
@@ -200,7 +191,6 @@ export function create(stage) {
     const surface = stage.css('--surface');
     const felt = stage.css('--felt');
     const line = stage.css('--line');
-    const ink = stage.css('--ink');
     const accent = stage.css('--ga');
     const dark = surface.r * 0.299 + surface.g * 0.587 + surface.b * 0.114 < 0.35;
 
@@ -209,8 +199,8 @@ export function create(stage) {
     accentHex = `#${accent.getHexString()}`;
 
     boardMat.color.copy(surface).lerp(felt, dark ? 0.24 : 0.18);
-    wellMat.color.copy(ink);
-    wellMat.opacity = dark ? 0.22 : 0.09;
+    wellMat.color.setHex(0x000000);
+    wellMat.opacity = dark ? 0.28 : 0.08;
     tileEdgeMat.color.copy(surface).lerp(line, 0.38);
 
     const bTex = backTexture(accentHex);
