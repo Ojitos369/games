@@ -7,7 +7,15 @@
 .trio-cell, .pair { border-radius: 16%; padding: 0; min-width: 0; }
 .trio-cell { width: 100%; grid-template: 100% / 100%; }
 .mark { stroke-linejoin: round; }
+.trio-cell { container-type: inline-size; }
+.trio-cell .animal { width: 54%; height: 54%; font-size: 42cqw; }
+.trio-marks { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.trio-marks button { width: 64px; height: 64px; border-radius: 16px; display: grid; place-items: center; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.trio-marks button[aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--accent); }
+.trio-marks .mark { width: 60%; height: 60%; }
 [data-g=trio] .toolbar .segmented { flex-wrap: wrap; justify-content: center; max-width: 100%; }
+[data-g=trio] .toolbar .animal { width: 26px; height: 26px; font-size: 22px; }
+[data-g=trio] .player-meta .animal { width: 18px; height: 18px; font-size: 16px; }
 .pairs-board { display: block; position: relative; width: min(100%, 520px); }
 .pair { position: absolute; width: var(--side); container-type: inline-size; }
 .pair span { font-size: 60cqw; line-height: 1; }

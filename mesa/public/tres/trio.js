@@ -1,12 +1,15 @@
 // Gato con marcas en relieve y línea ganadora.
-import { ORDER, MARK_NAMES } from '../marcas.js';
+import { ORDER, markName } from '../marcas.js';
 import { THREE, slab } from './escena.js';
+import { figureGeometry, figureMaterial, figureSpec } from './figuras.js';
 
 const STEP = 2.24;
 const CELL_SIZE = 1.96;
 const CELL_H = 0.12;
 const BASE_H = 0.42;
 const MARK_H = 0.36;
+const FIG_H = 1.3; // alto máximo de un modelo o emoji sobre la casilla
+const FIG_FIT = 1.6; // ancho máximo: la casilla mide 1.96 y sobra margen
 const TOP_Y = BASE_H;
 
 // Contornos en el plano XZ, con extremos redondos.
@@ -111,6 +114,8 @@ function build(stage, size) {
   }));
   const winBarMat = stage.material(0xf0b429, { roughness: 0.34, metalness: 0.14 });
   const winRimMat = stage.material(0x0b6e52, { roughness: 0.45 });
+  const figureMats = new Map(); // por nombre: cada modelo o emoji usa uno solo
+  const figureMat = (name) => { if (!figureMats.has(name)) figureMats.set(name, figureMaterial(stage, name)); return figureMats.get(name); };
 
   // Base del tablero
   const baseMesh = new THREE.Mesh(baseGeo, baseMat);
@@ -196,10 +201,23 @@ function build(stage, size) {
     winBarMat.emissive.copy(goldTint).multiplyScalar(dark ? 0.24 : 0.16);
   }
 
-  function createMark(value) {
-    const mesh = shapes[value].clone();
-    mesh.userData.value = value;
-    return mesh;
+  /** Letra: malla compartida. Modelo o emoji: la geometría llega después y se centra sobre la casilla. */
+  function createMark(value, at) {
+    if (ORDER.includes(value)) {
+      const mesh = shapes[value].clone();
+      mesh.userData.value = value;
+      return mesh;
+    }
+    const group = new THREE.Group(); const spin = new THREE.Group(); group.userData.value = value; group.add(spin); spin.rotation.y = figureSpec(value).turn;
+    figureGeometry(value).then((geometry) => {
+      if (disposed || marks.get(at) !== group) return; // la casilla cambió o la vista se cerró mientras cargaba
+      geometry.computeBoundingBox(); const { min, max } = geometry.boundingBox;
+      const mesh = new THREE.Mesh(geometry, figureMat(value)); mesh.userData.shared = true; mesh.castShadow = mesh.receiveShadow = true;
+      mesh.position.set(-(min.x + max.x) / 2, -min.y, -(min.z + max.z) / 2); // base en y=0 y centro en la casilla
+      spin.scale.setScalar(Math.min(FIG_FIT / (Math.max(max.x - min.x, max.z - min.z) || 1), FIG_H / ((max.y - min.y) || 1)));
+      spin.add(mesh); stage.invalidate();
+    }, console.error);
+    return group;
   }
 
   function update(model) {
@@ -243,7 +261,7 @@ function build(stage, size) {
         }
         const isNew = !mark;
         if (isNew) {
-          mark = createMark(value);
+          mark = createMark(value, i);
           cell.add(mark);
           marks.set(i, mark);
         }
@@ -269,7 +287,7 @@ function build(stage, size) {
       const disabled = !model.free && (Boolean(value) || !model.mine);
       stage.button(cell, {
         key: `c${i}`,
-        label: `Casilla ${i + 1}${value ? `: ${MARK_NAMES[value]}` : ''}`,
+        label: `Casilla ${i + 1}${value ? `: ${markName(value)}` : ''}`,
         disabled,
         run: () => model.pick(i),
       });
@@ -288,7 +306,8 @@ function build(stage, size) {
       const angle = Math.atan2(-dz, dx);
 
       if (lineKey !== lastLineKey) {
-        const y = TOP_Y + 0.09 + CELL_H + MARK_H + 0.13;
+        const top = Math.max(MARK_H, ...model.board.filter(Boolean).map((value) => (ORDER.includes(value) ? MARK_H : FIG_H * 1.07))); // la barra pasa por encima de cualquier figura
+        const y = TOP_Y + 0.09 + CELL_H + top + 0.13;
         winBar.visible = true;
         winBar.position.set(mx, y, mz);
         winBar.rotation.set(0, angle, 0);
@@ -314,7 +333,7 @@ function build(stage, size) {
     disposed = true;
     for (const shape of Object.values(shapes)) shape.traverse((part) => part.geometry?.dispose());
     for (const geo of [baseGeo, cellGeo, winRimGeo, winBar.geometry]) geo?.dispose?.();
-    for (const mat of [baseMat, cellMat, winCellMat, ...colors, winBarMat, winRimMat]) mat?.dispose?.();
+    for (const mat of [baseMat, cellMat, winCellMat, ...colors, winBarMat, winRimMat, ...figureMats.values()]) mat?.dispose?.(); // la geometría de figuras es compartida: no se libera aquí
     cells.clear();
     marks.clear();
   }
