@@ -84,7 +84,7 @@ export function create(stage) {
 
   // Mazo y descarte.
   const pile = (card) => { const node = new THREE.Group(); const block = mesh(body, paper, true); const top = mesh(flat, faceOf(card)); node.add(block, top); scene.add(node); return { node, block, top }; };
-  const deck = pile(null); const discard = pile(null); const hole = mesh(rim, new THREE.MeshBasicMaterial({ color: 0x8d83b5, transparent: true, opacity: 0.4 })); scene.add(hole); const rims = [0, 1].map(() => { const node = mesh(rim, glow); scene.add(node); return node; });
+  const deck = pile(null); const discard = pile(null); const hole = mesh(rim, new THREE.MeshBasicMaterial({ color: 0x8d83b5 })); scene.add(hole); const rims = [0, 1].map(() => { const node = mesh(rim, glow); scene.add(node); return node; });
   const count = (size) => { const map = texture(160, 80, () => {}); const node = mesh(new THREE.PlaneGeometry(0.72, 0.36).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false })); scene.add(node); return { node, map, value: null }; };
   const tallies = [count(), count()];
   function setPile(item, tally, at, total) {
@@ -144,7 +144,7 @@ export function create(stage) {
       }
       for (const [id, { node }] of [...cards]) if (!live.has(id)) { cards.delete(id); if (first || moved || g.event?.kind === 'deshace') drop(node); else toPile(node, ['cura', 'destruye', 'extirpa'].includes(g.event?.kind) ? 480 : 0); }
       setPile(deck, tallies[0], plan.deck, g.deck); setPile(discard, tallies[1], plan.discard, g.discard.count); discard.top.material = faceOf(g.discard.top);
-      hole.position.copy(plan.discard); hole.scale.set(plan.size, 0.4, plan.size); rims.forEach((node, i) => { const run = i ? t.discard : t.deck; node.visible = Boolean(run); node.position.copy(i ? plan.discard : plan.deck); node.position.y = 0.01; node.scale.set(plan.size * 1.05, 1, plan.size * 1.05); });
+      hole.position.copy(plan.discard).setY(0.03); hole.scale.set(plan.size * 0.94, 0.5, plan.size * 0.94); hole.visible = !g.discard.count; rims.forEach((node, i) => { const run = i ? t.discard : t.deck; node.visible = Boolean(run); node.position.copy(i ? plan.discard : plan.deck); node.position.y = 0.01; node.scale.set(plan.size * 1.05, 1, plan.size * 1.05); });
       if (t.deck) stage.button(deck.node, { key: 'deck', label: `Robar del mazo, quedan ${g.deck}`, run: t.deck });
       if (t.discard) { stage.button(discard.node.visible ? discard.node : hole, { key: 'discard', label: 'Tirar al descarte', run: t.discard }); }
       if (g.event && g.event.n !== seen && !first) celebrate(g.event, spots, old); seen = g.event?.n ?? null; first = false;

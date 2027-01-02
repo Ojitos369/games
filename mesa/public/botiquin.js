@@ -25,7 +25,7 @@ function targetsOf(st) {
   if (st.lifted) { // libre: una carta de la mesa en el aire
     const { card, whole, organ } = st.lifted; const everyone = g.players.flatMap((player) => player.body.map((item) => item.id)).filter((id) => id !== organ);
     return { ...none, picked: new Set([organ]), lifted: card.id, hint: `${nameOf(card)}: elige a dónde va`, discard: () => send({ type: 'move', card: card.id, to: 'descarte' }),
-      bodies: new Set(whole ? g.players.map((player) => player.id) : []), organs: new Set(whole ? [] : everyone), ghost: card,
+      bodies: new Set(whole ? g.players.filter((player) => !player.body.some((item) => item.id === organ)).map((player) => player.id) : []), organs: new Set(whole ? [] : everyone), ghost: card,
       onBody: (player) => send({ type: 'move', card: card.id, to: 'cuerpo', player }), onOrgan: (target) => send({ type: 'move', card: card.id, to: 'organo', organ: target }) };
   }
   const card = g.hand.find((item) => item.id === st.card);
@@ -116,11 +116,11 @@ function draw(st) {
   const tools = frame?.tools(); const zoom = tools ? [...tools.children] : g.players.length > 2 ? [iconButton(st.big ? 'zoomout' : 'zoomin', st.big ? 'Alejar' : 'Acercar', () => { st.big = !st.big; draw(st); })] : [];
   const fresh = st.card && g.hand.find((card) => card.id === st.card);
   const acts = [
-        act && t.done ? iconButton('check', 'Terminar el contagio', t.done, { primary: true, label: 'Listo' }) : null,
-        act && g.hand.length ? iconButton('trash', st.marking ? 'Tirar las marcadas' : st.card ? 'Tirar esta carta' : 'Tirar cartas', () => { if (st.marking && !st.marked.size) { clear(st); draw(st); } else if (t.discard) t.discard(); else { clear(st); st.marking = true; draw(st); } }, { primary: st.marking && st.marked.size > 0, pressed: st.marking && !st.marked.size ? true : undefined, label: st.marking && st.marked.size ? `Tirar ${st.marked.size}` : undefined }) : null,
-        act && st.marking && st.marked.size ? iconButton('close', 'Cancelar', () => { clear(st); draw(st); }) : null,
-        act && st.lifted ? iconButton('hand', 'A tu mano', () => { const { card } = st.lifted; clear(st); ctx.send({ type: 'move', card: card.id, to: 'mano' }); }) : null,
-        act && g.free ? [iconButton('takecard', 'Robar', () => ctx.send({ type: 'draw' })), iconButton('shuffle', 'Barajar el descarte', () => ctx.send({ type: 'reshuffle' }), { disabled: !g.discard.count }), iconButton('undo', 'Deshacer', () => { clear(st); ctx.send({ type: 'undo' }); }, { disabled: !g.canUndo })] : null,
+    act && t.done ? iconButton('check', 'Terminar el contagio', t.done, { primary: true, label: 'Listo' }) : null,
+    act && g.hand.length ? iconButton('trash', st.marking ? 'Tirar las marcadas' : st.card ? 'Tirar esta carta' : 'Tirar cartas', () => { if (st.marking && !st.marked.size) { clear(st); draw(st); } else if (t.discard) t.discard(); else { clear(st); st.marking = true; draw(st); } }, { primary: st.marking && st.marked.size > 0, pressed: st.marking && !st.marked.size ? true : undefined, label: st.marking && st.marked.size ? `Tirar ${st.marked.size}` : undefined }) : null,
+    act && st.marking && st.marked.size ? iconButton('close', 'Cancelar', () => { clear(st); draw(st); }) : null,
+    act && st.lifted ? iconButton('hand', 'A tu mano', () => { const { card } = st.lifted; clear(st); ctx.send({ type: 'move', card: card.id, to: 'mano' }); }) : null,
+    act && g.free ? [iconButton('takecard', 'Robar', () => ctx.send({ type: 'draw' })), iconButton('shuffle', 'Barajar el descarte', () => ctx.send({ type: 'reshuffle' }), { disabled: !g.discard.count }), iconButton('undo', 'Deshacer', () => { clear(st); ctx.send({ type: 'undo' }); }, { disabled: !g.canUndo })] : null,
   ];
   const scrolls = ['.bq-rivals', '.bq-hand'].map((name) => { const node = el.querySelector(name); return [name, node?.scrollTop, node?.scrollLeft]; });
   mount(el, bar, h('div', { class: 'bq-board' }, frame?.node || board),
