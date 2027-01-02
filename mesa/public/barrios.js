@@ -23,15 +23,15 @@ export function spotOf(at, dx = 0, dz = 0) {
 export const seatIn = (at, n, count) => (at % 10 === 0 && count > 1 ? spotOf(at, (n % 3 - 1) * 0.46, (Math.floor(n / 3) - 1) * 0.44 + (count < 4 ? 0.44 : count < 7 ? 0.22 : 0)) : count < 2 ? spotOf(at, 0, 0.12) : spotOf(at, n % 2 ? 0.24 : -0.24, 0.5 - Math.floor(n / 2) * (count > 4 ? 0.34 : 0.5)));
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const cashText = (n) => `$${Number(n).toLocaleString('es-MX')}`;
-const TIME = { dice: 1150, jump: 600, pay: 350, card: 1700, deed: 250 };
-const RIDE = { lead: 450, step: 200, most: 4500, tail: 950, card: 2700 }; // con la cámara detrás de la ficha: acercarse, cada casilla, tope del recorrido y regreso
+const TIME = { dice: 1150, jump: 600, pay: 350, card: 2700, deed: 250 };
+const RIDE = { lead: 450, step: 200, most: 4500, tail: 950 }; // con la cámara detrás de la ficha: acercarse, cada casilla, tope del recorrido y regreso
 /** Reparte en el tiempo lo que pasó en la última jugada. En walk, la ficha sale tras lead y camina durante go. */
 function planOf(events) {
   let at = 0; const still = calm(); const ride = !still && follows();
   const list = events.map((event) => {
     const walk = event.k === 'walk'; const steps = walk ? Math.abs(event.back ? (event.from - event.to + 40) % 40 : (event.to - event.from + 40) % 40 || 40) : 0;
     const go = still ? 0 : walk ? (ride ? Math.min(RIDE.most, RIDE.step * steps) : Math.min(1900, 160 * steps + 120)) : TIME[event.k]; const lead = walk && ride ? RIDE.lead : 0;
-    const ms = still ? 0 : walk && ride ? lead + go + RIDE.tail : event.k === 'card' && ride ? RIDE.card : go; const item = { ...event, steps, at, ms, go, lead, ride: walk && ride }; at += ms; return item;
+    const ms = still ? 0 : walk && ride ? lead + go + RIDE.tail : go; const item = { ...event, steps, at, ms, go, lead, ride: walk && ride }; at += ms; return item;
   });
   return { list, total: at };
 }
@@ -59,7 +59,7 @@ function deedCard(g, ctx, at, ...foot) {
 
 /** Carta que se voltea y dinero que viaja, encima de la mesa. */
 function play(st, el, g, ctx) {
-  const { list } = st.plan;
+  const { list } = st.plan; if (list.some((item) => item.k === 'dice')) st.fx.querySelector('.b-flip')?.remove();
   for (const item of list) if (['card', 'pay'].includes(item.k)) st.waits.push(setTimeout(() => {
     if (!el.isConnected) return;
     if (item.k === 'card') {
@@ -110,6 +110,7 @@ function tradeView(g, ctx, trade) {
 const pieceEdge = (piece, run) => { const node = edge('figure', 'Elegir ficha', run); node.querySelector('.ico').replaceWith(animalIcon(piece)); return node; };
 const tradesOf = (g, ctx) => g.trades.filter((trade) => [trade.to, trade.from].includes(ctx.id));
 function openDeals(st) { live(st, 'deals', 'Tratos', (body, box) => { const list = tradesOf(st.g, st.ctx); if (!list.length) { box.close(); return; } mount(body, ...list.map((trade) => tradeView(st.g, st.ctx, trade)), btn('new', 'Proponer otro', () => { box.close(); openTrade(st); }, '', draw(ICONS.trato))); }); }
+const LOW = matchMedia('(max-height: 480px)'); // teléfono acostado: el último suceso va arriba y deja el alto al tablero
 const ROUNDS = [[0, 'Al quebrar'], [15, '15 rondas'], [30, '30 rondas']];
 function rulesOf(g, can, set) {
   const { cash, rounds, auctions } = g.config;
@@ -129,13 +130,13 @@ function handOf(st, lands, describe) {
 }
 
 export function render(el, g, ctx) {
-  let st = local.get(el); if (!st) { st = { seq: null, until: 0, plan: { list: [], total: 0 }, hidden: null, landed: null, seen: new Set(), waits: [], boxes: new Map(), fx: h('div', { class: 'b-fx' }), panel: h('div', { class: 'b-panel' }) }; local.set(el, st); el.after(st.panel, st.fx); new ResizeObserver(() => st.place?.()).observe(el); }
+  let st = local.get(el); if (!st) { st = { seq: null, until: 0, plan: { list: [], total: 0 }, hidden: null, landed: null, seen: new Set(), waits: [], boxes: new Map(), fx: h('div', { class: 'b-fx' }), panel: h('div', { class: 'b-panel' }) }; local.set(el, st); el.after(st.panel, st.fx); new ResizeObserver(() => { st.place?.(); if (st.low !== undefined && st.low !== LOW.matches) st.again(); }).observe(el); }
   const now = performance.now(); const fresh = st.seq !== null && g.seq > st.seq; const back = st.seq !== null && g.seq < st.seq; // al reiniciar el turno la cuenta retrocede: nada se anima
   if (back) { st.waits.splice(0).forEach(clearTimeout); st.fx.replaceChildren(); Object.assign(st, { until: 0, landed: null, plan: { list: [], total: 0 } }); }
   const own = (item) => item.id === ctx.id;
   if (fresh) { if (st.until <= now) Object.assign(st, { before: st.g.players, faces: st.g.dice, own: false }); st.plan = planOf(g.events); st.own ||= st.plan.list.some(own); st.until = Math.max(st.until, now + st.plan.total); }
   if (st.seq !== g.seq) st.hidden = null; Object.assign(st, { seq: g.seq, g, ctx });
-  const again = () => settled('barrios', () => { if (el.isConnected) render(el, st.g, st.ctx); }); if (fresh) play(st, el, g, ctx);
+  const again = st.again = () => settled('barrios', () => { if (el.isConnected) render(el, st.g, st.ctx); }); if (fresh) play(st, el, g, ctx);
   const wait = st.until - now; const moving = wait > 20; clearTimeout(st.timer); if (moving) st.timer = setTimeout(again, wait);
   const busy = moving && (!g.free || st.own); // en libre, lo que hace otra persona no te detiene
   const ended = g.phase === 'finished'; const over = ended && !busy; if (!ended) st.closed = false; const me = ctx.watch ? null : g.players.find((p) => p.id === ctx.id && !p.out); const my = me && g.turn === ctx.id && !busy; const jailed = me?.jail > 0 && !g.free; const host = g.host === ctx.id;
@@ -159,17 +160,18 @@ export function render(el, g, ctx) {
     panel = lot(at, null, h('p', { class: 'b-high' }, by ? avatar(g.players[indexOf(g, by)], indexOf(g, by)) : null, h('b', {}, bid ? cashText(bid) : 'Sin ofertas'), h('small', {}, by ? nameOf(g, ctx, by) : `Precio ${cashText(g.board[at].price)}`)),
       inside ? h('div', { class: 'b-acts' }, [1, 10, 50, 100].filter((n) => n === 1 || me.cash >= bid + n).map(more)) : h('p', { class: 'b-wait' }, by === ctx.id ? 'Llevas la oferta más alta' : out.includes(ctx.id) ? 'Te retiraste' : 'Mirando'),
       h('div', { class: 'b-acts' }, inside && me.cash > bid + 1 ? btn('bidall', `Todo ${cashText(me.cash)}`, () => confirmAction('¿Ofrecer todo tu dinero?', 'check', `Ofrecer ${cashText(me.cash)}`, () => send('bid', { amount: me.cash })), 'b-plus') : null, inside ? btn('pass', 'Retirarme', () => send('pass'), '', icon('close')) : null, host && me ? iconButton('hammer', by ? `Cerrar: se la queda ${nameOf(g, ctx, by)}` : 'Cerrar sin venta', () => send('hammer'), { html: draw(ICONS.mazo) }) : null));
-  } else if (me && !busy && debt?.from === ctx.id) panel = h('div', { class: 'b-pop', 'data-m': 'debt' }, h('div', { class: 'b-debt' }, h('b', {}, `Debes ${cashText(debt.amount)}`), h('span', {}, `a ${nameOf(g, ctx, debt.to)} · ${debt.why}`), h('meter', { min: 0, max: debt.amount, value: Math.min(me.cash, debt.amount), 'aria-label': 'Dinero reunido' }), me.cash < debt.amount && debt.can >= debt.amount ? h('small', {}, 'Vende o hipoteca en tus propiedades') : null),
+  } else if (me && !busy && debt?.from === ctx.id) panel = h('div', { class: 'b-pop', 'data-m': 'debt' }, h('div', { class: 'b-debt' }, h('b', {}, `Debes ${cashText(debt.amount)}`), h('span', {}, `${debt.to ? `a ${nameOf(g, ctx, debt.to)}` : 'al banco'} · ${debt.why}`), h('meter', { min: 0, max: debt.amount, value: Math.min(me.cash, debt.amount), 'aria-label': 'Dinero reunido' }), me.cash < debt.amount && debt.can >= debt.amount ? h('small', {}, 'Vende o hipoteca en tus propiedades') : null),
     me.cash >= debt.amount ? h('div', { class: 'b-acts' }, btn('settle', `Pagar ${cashText(debt.amount)}`, () => send('settle'), 'primary', draw(ICONS.billete))) : debt.can < debt.amount ? h('div', { class: 'b-acts' }, btn('broke', 'Declararme en quiebra', () => confirmAction('¿Salir de la partida?', 'leave', 'Quebrar', () => send('bankrupt')), 'b-broke', icon('leave'))) : null);
   else if (acts) panel = lot(st.landed, () => { st.landed = null; }, acts);
   else if (offered && !busy && !ended) panel = h('div', { class: 'b-pop', 'data-m': `ask-${offered.id}` }, iconButton('close', 'Verlo después', () => { st.seen.add(offered.id); again(); }), tradeView(g, ctx, offered));
 
-  const before = moving && st.before ? new Map(st.before.map((p) => [p.id, p])) : null; const faces = (moving ? st.faces : g.dice) || [5, 3]; if (!busy) st.said = g.message;
+  const before = busy && st.before ? new Map(st.before.map((p) => [p.id, p])) : null; const faces = (busy ? st.faces : g.dice) || [5, 3]; if (!busy) st.said = g.message;
   const others = g.players.some((p) => p.id !== ctx.id && !p.out); const lands = (id) => g.deeds.flatMap((deed, at) => (deed?.owner === id ? [at] : [])); const ending = Boolean(my && g.phase === 'end'); const bailing = jailed && canRoll;
   const rollTip = bailing ? 'Buscar dobles' : g.again && canRoll ? 'Tirar otra vez' : 'Tirar dados';
   const turn = ended || busy ? null : ctx.watch ? 'Miras; juegas en la siguiente ronda' : debt && debt.from !== ctx.id ? `${nameOf(g, ctx, debt.from)} junta ${cashText(debt.amount)}` : debt || g.phase === 'auction' ? null : g.phase === 'buy' && !my ? `${nameOf(g, ctx, g.turn)} decide` : bailing ? 'Estás en la cárcel' : my || (g.free && ctx.turns && !held) ? 'Te toca' : null;
+  const say = [turn, st.said].filter(Boolean).join(' · '); st.low = LOW.matches; if (!busy && (panel || ended)) st.fx.querySelector('.b-flip')?.remove();
   hud(el, ctx, { frame, players: g.players, winner: g.winner, turn: ended ? null : debt?.from, chase: true, handName: 'propiedades',
-    note: '',
+    note: st.low ? say || '' : '',
     count: (p) => h('span', { class: 'tally' }, h('b', { class: p.out ? 'home' : undefined }, p.out ? 'Fuera' : cashText(before?.get(p.id)?.cash ?? p.cash))),
     badge: (p) => (p.jail ? h('i', { class: 'b-jail', html: draw(ICONS.carcel), role: 'img', 'aria-label': 'En la cárcel' }) : null),
     detail: (p) => [p.out ? null : rule('Patrimonio', cashText(p.worth)), p.jail ? rule('En la cárcel', `Intento ${Math.min(3, p.jail)} de 3`) : null, p.cards ? rule('Cartas para salir de la cárcel', String(p.cards)) : null, h('div', { class: 'b-chips' }, lands(p.id).map((at) => chip(g, at, { 'data-k': `own-${at}`, onclick: () => openDeed(st, at) }))),
@@ -178,7 +180,7 @@ export function render(el, g, ctx) {
     over: over && !st.closed ? [h('h2', {}, g.winner ? (g.winner === ctx.id ? '¡Ganaste!' : `Ganó ${nameOf(g, ctx, g.winner)}`) : 'Fin de la partida'), h('ol', { class: 'b-end' }, [...g.players].sort((a, b) => (b.id === g.winner) - (a.id === g.winner) || b.worth - a.worth).map((p) => h('li', {}, avatar(p, indexOf(g, p.id)), h('span', {}, nameOf(g, ctx, p.id)), h('b', {}, p.out ? 'Fuera' : cashText(p.worth))))),
       h('div', { class: 'b-acts' }, ctx.room.restart ? iconButton('restart', 'Otra partida', () => send('restart'), { primary: true, label: 'Otra partida' }) : null, iconButton('eye', 'Ver el tablero', () => { st.closed = true; again(); }, { label: 'Tablero' }))] : null,
     left: me ? [others && !ended ? edge('trade', 'Tratos', () => (trades.length ? openDeals(st) : openTrade(st)), { html: draw(ICONS.trato), badge: asked.length || null }) : null, pieceEdge(me.piece, () => openPiece(st))] : null,
-    call: turn || st.said ? h('p', { class: 'b-say', role: 'status' }, turn ? h('b', {}, turn) : null, turn && st.said ? ' · ' : null, st.said || null) : null, hand: me ? handOf(st, lands(ctx.id), describe) : null,
+    call: say && !st.low ? h('p', { class: 'b-say', role: 'status' }, say) : null, hand: me ? handOf(st, lands(ctx.id), describe) : null,
     center: ended ? null : h('button', { type: 'button', class: `die b-roll${canRoll ? ' can' : ''}`, 'data-k': 'roll', tip: rollTip, html: faces.map(dieFace).join(''), 'aria-disabled': canRoll ? undefined : 'true', onclick: () => canRoll && send('roll') }),
     right: ended ? (over && st.closed ? edge('flag', 'Ver el resultado', () => { st.closed = false; again(); }) : null) : !me ? null : g.free
       ? [edge('money', 'Pagar o cobrar', () => openMoney(st), { html: draw(ICONS.billete) }), edge('undo', 'Deshacer', () => send('undo'), { disabled: !g.canUndo || held })]
