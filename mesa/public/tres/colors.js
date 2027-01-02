@@ -412,8 +412,6 @@ export function create(stage) {
       if (first) deckCap.position.copy(capTarget);
       else stage.tween(deckCap, { position: capTarget }, { ms: 260 });
     }
-    deckCapTop.material.opacity = model.ready ? 1 : 0.78;
-    deckCapTop.material.transparent = !model.ready;
 
     // Toda la mesa lleva el color activo
     tableMat.color.set((PALETTE[model.color] || PALETTE.none).bg).multiplyScalar(0.62); // más oscura que el fondo, para distinguirla
