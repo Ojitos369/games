@@ -17,10 +17,10 @@ const games = [
   { id: 'race', title: 'No te enojes', min: 1, max: 12, onlyFree: true },
   { id: 'trio', title: 'Gato', min: 1, max: 8 },
   { id: 'pairs', title: 'Memorama', min: 1, max: 8 },
-  { id: 'domino', title: 'Dominó', min: 1, max: 8, onlyFree: true, flat: true },
-  { id: 'barrios', title: 'Monopoly', min: 1, max: 8, onlyFree: true, flat: true },
-  { id: 'islas', title: 'Catán', min: 1, max: 8, onlyFree: true, flat: true },
-  { id: 'botiquin', title: 'Virus', min: 1, max: 8, onlyFree: true, flat: true },
+  { id: 'domino', title: 'Dominó', min: 1, max: 8, guided: true },
+  { id: 'barrios', title: 'Monopoly', min: 1, max: 8, guided: true },
+  { id: 'islas', title: 'Catán', min: 1, max: 8, guided: true },
+  { id: 'botiquin', title: 'Virus', min: 1, max: 8, guided: true },
 ];
 const byId = Object.fromEntries(games.map((game) => [game.id, game]));
 const range = (game) => (game.min === game.max ? `${game.min}` : `${game.min}–${game.max}`);
@@ -201,11 +201,11 @@ function openPeople() {
 const seatOf = (id) => (roomState.game === 'race' ? roomState.g.players : roomState.players).findIndex((player) => player.id === id);
 /** «Por turnos»: de quién es el turno y el botón para terminarlo. Uno lo muestra en su propia mesa. */
 function paintTurn() {
-  const bar = root.querySelector('#turn-bar'); const { turn, players, id, host, game } = roomState; table.turn = turn; if (!bar) return;
+  const bar = root.querySelector('#turn-bar'); const { players, id, host, game, g } = roomState; const own = byId[game]?.guided && !roomState.free && !g?.winner ? g?.turn ?? null : null; const turn = roomState.turn ?? own; table.turn = roomState.turn; if (!bar) return; // own: turno que lleva el propio juego en guiado
   bar.hidden = !turn || byId[game].deck; if (bar.hidden) { bar.replaceChildren(); return; }
   const mine = turn === id; const player = players.find((item) => item.id === turn); bar.classList.toggle('mine', mine);
   mount(bar, avatar(player, seatOf(turn)), h('b', { role: 'status' }, mine ? 'Te toca' : `Le toca a ${player.name}`),
-    mine || host === id ? iconButton('passturn', mine ? 'Terminar turno' : `Pasar el turno de ${player.name}`, () => act({ type: 'endturn' }), { primary: mine }) : null);
+    !own && (mine || host === id) ? iconButton('passturn', mine ? 'Terminar turno' : `Pasar el turno de ${player.name}`, () => act({ type: 'endturn' }), { primary: mine }) : null);
 }
 /** Quién mira la partida; juegan en la siguiente ronda. */
 function paintWatchers() {
@@ -223,7 +223,7 @@ function renderRoom() {
   if (!game) { renderLobby(state, host); return; }
   root.replaceChildren(
     h('header', { class: 'topbar' }, brand(), h('h1', { class: 'bar-title' }, game.title), h('span', { class: 'spacer' }),
-      game.flat ? null : iconButton('cube', wants3d() ? 'Vista plana' : 'Vista 3D', () => { set3d(!wants3d()); renderRoom(); }, { pressed: wants3d() }),
+      iconButton('cube', wants3d() ? 'Vista plana' : 'Vista 3D', () => { set3d(!wants3d()); renderRoom(); }, { pressed: wants3d() }),
       host ? iconButton('users', 'Jugadores y turnos', openPeople) : null,
       host ? iconButton('restart', 'Reiniciar', () => confirmAction('¿Empezar de nuevo?', 'restart', 'Reiniciar', () => act({ type: 'restart' }))) : null,
       host ? iconButton('games', 'Cambiar juego', () => confirmAction('¿Cambiar de juego?', 'games', 'Cambiar', () => act({ type: 'lobby' }))) : null,
@@ -235,7 +235,7 @@ function renderRoom() {
 
 function renderLobby(state, host) {
   const count = state.players.length; const game = byId[selected];
-  const modes = game.onlyFree ? MODES.slice(0, 2) : MODES; const mode = modes.find((item) => item.value === sessionStorage.getItem(`modo-${selected}`))?.value || 'libre';
+  const modes = game.onlyFree ? MODES.slice(0, 2) : MODES; const mode = modes.find((item) => item.value === sessionStorage.getItem(`modo-${selected}`))?.value || (game.guided ? 'guiado' : 'libre');
   const fits = count >= game.min; // si sobran, miran y entran en la siguiente ronda
   const hostName = state.players.find((player) => player.id === state.host)?.name || '';
   const start = h('button', { type: 'button', 'data-k': 'start', class: 'btn primary play', html: icon('play'), 'aria-disabled': fits ? undefined : 'true', 'data-tip': fits ? undefined : `Mínimo ${game.min} jugadores`,

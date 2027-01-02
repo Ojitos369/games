@@ -49,6 +49,8 @@ function orientFor(state, item, side, free) {
   return free ? manualOrientation(item) : null;
 }
 
+/** Lo que solo hace quien tiene el turno en «Por turnos». */
+export const turnActions = ['play', 'recover', 'draw', 'pass', 'undo', 'flip'];
 export function init(players, free = true, previous) {
   validatePlayers(players);
   const tiles = [];

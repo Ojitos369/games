@@ -23,6 +23,8 @@ const pay = (p, cost) => { p.coins -= cost.coins || 0; for (const [k, n] of Obje
 const snapshot = (s) => JSON.parse(JSON.stringify({ islands: s.islands, routes: s.routes, players: s.players, bank: s.bank, dice: s.dice, lastAction: s.lastAction, winner: s.winner, target: s.target, round: s.round }));
 const restore = (s, x) => Object.assign(s, x);
 
+/** Lo que solo hace quien tiene el turno en «Por turnos». */
+export const turnActions = ['roll', 'trade', 'transfer', 'configure', 'build', 'undo'];
 export function init(players, free, previous) {
   const roster = cleanPlayers(players);
   const target = Number.isInteger(previous?.target) ? Math.max(5, Math.min(30, previous.target)) : 12;

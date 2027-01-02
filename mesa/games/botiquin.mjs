@@ -28,6 +28,8 @@ const petOf = (s, id, petId) => { const pet = s.pets[id]?.find((p) => p.id === p
 const targetPet = (s, id, petId) => { for (const [owner, pets] of Object.entries(s.pets)) { const found = pets.find((p) => p.id === petId); if (found) return [owner, found]; } throw Error('Esa mascota no existe.'); };
 const newPet = (c, owner, n) => ({ id: `pet-${owner}-${n}`, name: c.name, ailment: null, protected: false });
 
+/** Lo que solo hace quien tiene el turno en «Por turnos». */
+export const turnActions = ['adopt', 'play', 'discard', 'draw', 'undo'];
 export function init(players, free = true, previous) {
   if (!Array.isArray(players) || players.length < 1 || players.length > 8) throw Error('Virus admite de 1 a 8 jugadores.');
   const people = players.map((p) => ({ id: p.id, name: clean(p.name, 40) || 'Jugador' }));

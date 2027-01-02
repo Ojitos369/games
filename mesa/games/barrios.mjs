@@ -43,6 +43,8 @@ function landing(s, p) {
 }
 function publicProperty(p) { return { id: p.id, at: p.at, name: p.name, district: p.district, price: p.price, rent: p.rent, buildCost: p.buildCost, buildings: p.buildings, owner: p.owner }; }
 
+/** Lo que solo hace quien tiene el turno en «Por turnos». */
+export const turnActions = ['roll', 'move', 'pay', 'buy', 'sell', 'build', 'undo'];
 export function init(players, free = true, previous) {
   validatePlayers(players);
   const clean = players.map((p) => ({ id: String(p.id), name: String(p.name || 'Persona'), cash: 1500, position: 0 }));

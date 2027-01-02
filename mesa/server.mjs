@@ -22,11 +22,7 @@ const MAX_BODIES = 32 * 1024 * 1024;
 const PHOTO_GAMES = new Set(['faces', 'pairs']); // reciben catálogos con fotos: mensajes grandes
 const games = new Set(['pigs', 'faces', 'colors', 'flip', 'tiles', 'trio', 'pairs', 'race', 'domino', 'barrios', 'islas', 'botiquin']);
 // «Por turnos»: reglas libres, pero estas acciones solo las hace quien tiene el turno. Lo demás (tablero, colores, responder) es de todos.
-const TURN_ACTIONS = {
-  domino: ['play','recover','draw','pass','undo','flip'],
-  barrios: ['roll','move','pay','buy','sell','build','undo'],
-  islas: ['roll','trade','transfer','configure','build','undo','adjust'],
-  botiquin: ['adopt','play','discard','draw','undo'],
+const TURN_ACTIONS = { // los juegos que exportan turnActions no van aquí
   pigs: ['roll', 'place', 'move', 'eat_spot', 'undo'], faces: ['ask', 'guess'], colors: ['play', 'draw', 'pass', 'reshuffle'], flip: ['play', 'draw', 'pass', 'reshuffle'],
   tiles: ['play', 'take', 'draw', 'undo'], race: ['roll', 'pick', 'move', 'undo'], trio: ['place', 'clear'], pairs: ['flip', 'remove', 'hide'] };
 const UNO = new Set(['colors', 'flip']); // llevan su propio turno: saltos, reversa y castigos
@@ -357,7 +353,7 @@ async function perform(input) {
       if (UNO.has(room.game)) { mod.action(state, turn, { type: 'pass' }, playersOf(room)); setState(room, state); } else passTurn(room);
       room.rev++; await broadcast(room); return snapshot(room, player.id);
     }
-    const barred = TURN_ACTIONS[room.game].includes(a.type) || (UNO.has(room.game) && a.type === 'undo' && state.by !== player.id); // en Uno el turno avanza solo: quien jugó puede corregir
+    const barred = (mod.turnActions ?? TURN_ACTIONS[room.game]).includes(a.type) || (UNO.has(room.game) && a.type === 'undo' && state.by !== player.id); // en Uno el turno avanza solo: quien jugó puede corregir
     if (turn && turn !== player.id && barred) fail(`Le toca a ${room.roster.find((p) => p.id === turn).name}`);
     const roster = round ? nextRoster(room, Math.min(MAX_PLAYERS, state.deck.length), room.host) : playersOf(room);
     mod.action(state, player.id, a, roster);
