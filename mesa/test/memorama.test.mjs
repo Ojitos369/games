@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { action, init, view } from '../games/pairs.mjs';
 import { ORIGINALS } from '../public/mazos-guardados.js';
-import { THEMES } from '../public/memorama.js';
+import { LAYOUTS, THEMES, places } from '../public/memorama.js';
 
 const people = [{ id: 'a', name: 'Ana' }, { id: 'b', name: 'Beto' }];
 const names = (n) => Array.from({ length: n }, (_, i) => ({ name: `Persona ${i + 1}`, image: '' }));
@@ -90,4 +90,13 @@ test('partida guiada completa con catálogo', () => {
   assert.equal(s.finished, true); assert.deepEqual(s.winner, ['a']);
   assert.equal(s.players.reduce((sum, p) => sum + p.pairs, 0), 3);
   assert.equal(view(s, 'b').deck.length, 3);
+});
+
+test('el acomodo sigue la proporción de la pantalla sin perder ni encimar cartas', () => {
+  const tall = places('cuadro', 16, 0.5); const wide = places('cuadro', 16, 2);
+  assert.ok(tall.depth > tall.width); assert.ok(wide.width > wide.depth);
+  for (const { id } of LAYOUTS) for (const ratio of [0.3, 0.55, 1, 1.5, 2.2]) for (let count = 4; count <= 128; count += 2) {
+    const { spots } = places(id, count, ratio); assert.equal(spots.length, count);
+    spots.forEach(([x, z], i) => spots.slice(i + 1).forEach(([u, v]) => assert.ok(Math.abs(x - u) >= 0.999 || Math.abs(z - v) >= 0.999 || id === 'circulo', `${id} ${count} ${ratio}`)));
+  }
 });
