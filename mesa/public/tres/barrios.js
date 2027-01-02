@@ -68,20 +68,22 @@ export function create(stage) {
     if (pawn.piece !== p.piece) { pawn.piece = p.piece; figureGeometry(p.piece).then((geometry) => { if (pawn.piece !== p.piece || !pawn.node.parent) return; pawn.model?.removeFromParent(); const { size } = figureSpec(p.piece); const model = new THREE.Mesh(geometry, skin(p.piece)); model.castShadow = true; model.scale.setScalar(size * 0.88); model.rotation.y = SIDEWAYS.has(p.piece) ? -Math.PI / 2 : 0; model.position.y = 0.1; pawn.model = model; pawn.node.add(model); stage.invalidate(); }, console.error); }
     return pawn;
   }
+  /** La cámara suelta la ficha. data-ride: mientras la sigue, barrios.css esconde la mano y el aviso, que la taparían. */
+  function leave(pawn) { if (!pawn.ride) return; pawn.ride.leave(); pawn.ride = null; delete stage.box.dataset.ride; }
   /** Una jugada de la ficha: camina casilla por casilla (con la cámara detrás si move.ride) o salta. run cambia si llega otra jugada o la mesa retrocede. */
   function travel(pawn, run, move, last) {
-    if (pawn.run !== run) return; pawn.ride?.leave(); pawn.ride = null; const walk = move.k === 'walk'; const way = walk ? pathOf(move) : [move.to];
+    if (pawn.run !== run) return; leave(pawn); const walk = move.k === 'walk'; const way = walk ? pathOf(move) : [move.to];
     const step = (k) => {
       if (pawn.run !== run) return; const final = last && k === way.length - 1; const to = { position: final ? pawn.end : at3(seatIn(way[k], 0, 1)), scale: final ? pawn.size : 1 }; if (walk) to.quaternion = facing(wayOf(k ? way[k - 1] : move.from, way[k]));
-      stage.tween(pawn.node, to, { ms: Math.max(16, (move.go / way.length) * 0.9), arc: walk ? 0.42 : 2.2, done: () => { if (pawn.run !== run) return; if (k < way.length - 1) { step(k + 1); return; } pawn.ride?.leave(); pawn.ride = null; if (last) pawn.run = null; } });
+      stage.tween(pawn.node, to, { ms: Math.max(16, (move.go / way.length) * 0.9), arc: walk ? 0.42 : 2.2, done: () => { if (pawn.run !== run) return; if (k < way.length - 1) { step(k + 1); return; } leave(pawn); if (last) pawn.run = null; } });
     };
-    if (move.ride) { const dir = wayOf(move.from, way[0]); pawn.ride = stage.follow(pawn.node, { size: 1, dir, hold: 450 }); stage.tween(pawn.node, { quaternion: facing(dir), scale: 1 }, { ms: move.lead * 0.8 }); } later(move.lead, () => step(0));
+    if (move.ride) { const dir = wayOf(move.from, way[0]); pawn.ride = stage.follow(pawn.node, { size: 1, dir, hold: 450 }); stage.box.dataset.ride = ''; stage.tween(pawn.node, { quaternion: facing(dir), scale: 1 }, { ms: move.lead * 0.8 }); } later(move.lead, () => step(0));
   }
 
   return {
     update(model) {
       const { g, plan } = model; if (!board) build(g); const fresh = seen !== null && model.seq > seen; const back = seen !== null && model.seq < seen; seen = model.seq;
-      if (back) { wait.forEach(clearTimeout); wait.clear(); for (const pawn of pawns.values()) { pawn.run = null; pawn.ride?.leave(); pawn.ride = null; pawn.key = ''; } } // se reinició el turno: cada ficha vuelve a su lugar
+      if (back) { wait.forEach(clearTimeout); wait.clear(); for (const pawn of pawns.values()) { pawn.run = null; leave(pawn); pawn.key = ''; } } // se reinició el turno: cada ficha vuelve a su lugar
       const matrix = new THREE.Object3D(); let houses = 0; let hotels = 0; const tones = g.players.map((_, index) => stage.css(`--p${index % 12}`)); const indexOf = new Map(g.players.map((p, index) => [p.id, index]));
       board.tiles.forEach(({ node, owner, pledge }, at) => { stage.button(node, { key: `t-${at}`, label: model.describe(at), run: () => model.open(at) }); const deed = g.deeds[at]; if (!deed) return; owner.visible = Boolean(deed.owner); if (deed.owner) owner.material.color.copy(tones[indexOf.get(deed.owner)]); pledge.visible = deed.mortgaged;
         const put = (mesh, n, dx) => { const spot = spotOf(at, dx, -0.57); matrix.position.set(spot.x, TOP, spot.z); matrix.rotation.y = turnOf(spot); matrix.updateMatrix(); mesh.setMatrixAt(n, matrix.matrix); }; if (deed.houses === 5) put(board.hotels, hotels++, 0); else for (let n = 0; n < deed.houses; n++) if (houses < 32) put(board.houses, houses++, (n - (deed.houses - 1) / 2) * 0.235); });
