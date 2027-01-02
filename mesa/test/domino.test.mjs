@@ -108,7 +108,7 @@ test('acomodo: ninguna ficha se encima ni se sale, con 55 fichas y cualquier rep
   const overlap = (a, b) => { const [w, t] = halves(a); const [u, v] = halves(b); return Math.abs(a.x - b.x) < w + u - 0.01 && Math.abs(a.y - b.y) < t + v - 0.01; };
   for (let round = 0; round < 400; round++) {
     const size = round < 60 ? 55 : 1 + Math.floor(Math.random() * 55); const rate = pick([0, 0.18, 0.18, 0.5, 1]); const chain = Array.from({ length: size }, () => { const a = Math.floor(Math.random() * 10); return { a, b: Math.random() < rate ? a : (a + 1) % 10 }; }); const anchor = pick([0, size - 1, Math.floor(Math.random() * size)]);
-    for (const wide of [true, false]) {
+    for (const wide of [true, false, 'flat']) {
       const mesa = table(wide, pick([0, 1, 3, 7, 8]), pick([0, 9])); const { area } = mesa; const { pieces, slots, scale } = layout(chain, anchor, area); assert.equal(pieces.length, size); assert.ok(scale > 0.4, `escala ${scale}`);
       const unit = (piece) => ({ ...piece, x: piece.x / scale, y: piece.y / scale }); const list = pieces.map(unit);
       for (const piece of [...pieces, ...slots.left, ...slots.right]) { const [w, t] = halves(piece); assert.ok(Math.abs(piece.x - area.cx) + w * scale <= area.w / 2 + 1e-6 && Math.abs(piece.y - area.cy) + t * scale <= area.h / 2 + 1e-6, 'se sale'); }
@@ -117,5 +117,24 @@ test('acomodo: ninguna ficha se encima ni se sale, con 55 fichas y cualquier rep
       // Cada ficha toca a la siguiente por el número que comparten.
       for (let i = 1; i < size; i++) { const [p, q] = [list[i - 1], list[i]]; const out = p.cross ? [p.x, p.y] : [p.x + p.dx / 2, p.y + p.dy / 2]; const into = q.cross ? [q.x, q.y] : [q.x - q.dx / 2, q.y - q.dy / 2]; assert.ok(Math.hypot(out[0] - into[0], out[1] - into[1]) < 1.2, `${i - 1} y ${i} no se tocan`); }
     }
+  }
+});
+test('acomodo estable: agregar fichas no mueve ni reacomoda las anteriores mientras quepan', () => {
+  for (const shape of ['tall', 'wide', 'flat']) {
+    const { area } = table(shape, 3, 7); let prev = null; let anchor = 0; const chain = [{ a: 6, b: 6 }];
+    prev = layout(chain, anchor, area, prev); const firstAt = { x: prev.pieces[0].x, y: prev.pieces[0].y };
+    chain.push({ a: 6, b: 4 }); prev = layout(chain, anchor, area, prev);
+    assert.ok(Math.hypot(prev.pieces[0].x - firstAt.x, prev.pieces[0].y - firstAt.y) < 1e-6);
+    chain.unshift({ a: 2, b: 6 }); anchor++; prev = layout(chain, anchor, area, prev);
+    assert.ok(Math.hypot(prev.pieces[1].x - firstAt.x, prev.pieces[1].y - firstAt.y) < 1e-6);
+    let switches = 0;
+    for (let i = 0; i < 20; i++) {
+      const before = prev.limit;
+      if (i % 2) chain.push({ a: i % 6, b: (i + 1) % 6 }); else { chain.unshift({ a: (i + 2) % 6, b: i % 6 }); anchor++; }
+      prev = layout(chain, anchor, area, prev);
+      if (prev.limit !== before) switches++;
+      for (const piece of [...prev.pieces, ...prev.slots.left, ...prev.slots.right]) { const [w, t] = halves(piece); assert.ok(Math.abs(piece.x - area.cx) + w * prev.scale <= area.w / 2 + 1e-6 && Math.abs(piece.y - area.cy) + t * prev.scale <= area.h / 2 + 1e-6); }
+    }
+    assert.ok(switches <= 2, `${shape}: demasiados reacomodos (${switches})`);
   }
 });

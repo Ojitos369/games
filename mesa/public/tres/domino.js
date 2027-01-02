@@ -36,7 +36,9 @@ const cloth = () => canvasTexture('domino-tapete', 512, 512, (ctx, w, t) => { ct
 export function create(stage) {
   const { scene } = stage; const tiles = new Map(); const faces = new Map(); const extras = []; let built = null; let seen = null; let round = null; let painted = '';
   const shared = (node) => { node.userData.shared = true; return node; }; const body = tileGeometry(); const bodyMaterial = stage.material(0xffffff, { vertexColors: true, roughness: 0.34 }); const ink = stage.material(0xffffff, { transparent: true, roughness: 0.5, depthWrite: false });
-  const ghostBody = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: 0.72, emissive: 0xffb300, emissiveIntensity: 0.16 }); const gold = new THREE.MeshBasicMaterial({ color: 0xffc928 }); const unseen = new THREE.MeshBasicMaterial();
+  const ghostBody = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: 0.72, emissive: 0xffb300, emissiveIntensity: 0.16 });
+  const hotBody = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: 0.92, emissive: 0xffd24a, emissiveIntensity: 0.36 });
+  const gold = new THREE.MeshBasicMaterial({ color: 0xffc928 }); const hotGold = new THREE.MeshBasicMaterial({ color: 0xfff08a }); const unseen = new THREE.MeshBasicMaterial();
   const halo = slab(1.3, 0.06, 2.28, 0.28); const hitBox = new THREE.BoxGeometry(1, 1, 1); const disc = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   const face = (pair) => { const key = pair.join(); if (!faces.has(key)) faces.set(key, faceGeometry(pair)); return faces.get(key); };
   const make = (pair, material = bodyMaterial) => { const node = new THREE.Group(); const solid = shared(new THREE.Mesh(body, material)); solid.castShadow = material === bodyMaterial; solid.receiveShadow = true; node.add(solid); if (pair) { const top = shared(new THREE.Mesh(face(pair), ink)); top.receiveShadow = true; top.renderOrder = 1; node.add(top); } return node; };
@@ -46,16 +48,18 @@ export function create(stage) {
   const facedown = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI);
   const keep = (node) => { scene.add(node); extras.push(node); return node; };
 
-  function build({ mesa, seats, wide }) {
+  function build({ mesa, seats, shape }) {
     const { W, H } = mesa; const grain = wood(); grain.wrapS = grain.wrapT = THREE.RepeatWrapping; grain.repeat.set(0.07, 0.07); const felt = cloth(); felt.wrapS = felt.wrapT = THREE.RepeatWrapping; felt.repeat.set(0.1, 0.1);
-    const frame = new THREE.Mesh(slab(W + RIM * 2, 1, H + RIM * 2, 1.5), stage.material(0xc69a72, { map: grain, roughness: 0.5 })); frame.position.y = -0.86; const mat = new THREE.Mesh(slab(W, 0.1, H, 0.7), stage.material(0xa9bfae, { map: felt, roughness: 1 })); mat.position.y = 0.05 - 0.05; for (const node of [frame, mat]) { node.receiveShadow = true; scene.add(node); }
-    const trim = new THREE.Mesh(slab(W + 0.24, 0.09, H + 0.24, 0.8), stage.material(0xc99a3f, { roughness: 0.35, metalness: 0.25 })); trim.position.y = 0.06 - 0.01; scene.add(trim); mat.position.y = 0.07;
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(W + 30, H + 30).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.22 })); ground.position.y = -0.88; ground.receiveShadow = true; scene.add(ground);
+    const frame = new THREE.Mesh(slab(W + RIM * 2, 1, H + RIM * 2, 1.5), stage.material(0xc69a72, { map: grain, roughness: 0.5 })); frame.position.y = -0.86; frame.castShadow = true;
+    const mat = new THREE.Mesh(slab(W, 0.1, H, 0.7), stage.material(0xa9bfae, { map: felt, roughness: 1 })); for (const node of [frame, mat]) { node.receiveShadow = true; scene.add(node); }
+    const trim = new THREE.Mesh(slab(W + 0.24, 0.09, H + 0.24, 0.8), stage.material(0xc99a3f, { roughness: 0.35, metalness: 0.25 })); trim.position.y = 0.05; scene.add(trim); mat.position.y = 0.07;
     const count = (max) => { const node = new THREE.InstancedMesh(body, bodyMaterial, max); node.castShadow = node.receiveShadow = true; node.frustumCulled = false; node.count = 0; scene.add(node); return node; };
     const plates = seats.map((seat) => { const node = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 1.15).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true })); node.position.set(seat.x + seat.ox * (0.9 + RIM / 2), 0.2, seat.y + seat.oy * (0.9 + RIM / 2)); node.rotation.y = seat.side === 'R' ? -Math.PI / 2 : seat.side === 'L' ? Math.PI / 2 : 0; scene.add(node); return node; });
     const pool = new THREE.Mesh(hitBox, unseen); pool.visible = false; pool.scale.set(9, 1.6, 2.6); pool.position.set(mesa.pool.x, 0.8, mesa.pool.y); scene.add(pool); const ring = new THREE.Mesh(slab(7.6, 0.05, 2.1, 0.5), gold); ring.position.set(mesa.pool.x, 0.17, mesa.pool.y); scene.add(ring);
     const badge = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true })); badge.position.set(mesa.pool.x + 4.7, 0.2, mesa.pool.y); scene.add(badge);
     built = { hands: count(60), pool: count(60), plates, zone: pool, ring, badge };
-    stage.frame({ width: W + RIM * 1.7, depth: H + RIM * 2, height: 0.6, tilt: wide ? 62 : 68, y: wide ? -1.5 : -1.2, aspect: wide ? 2.3 : 1.02 });
+    stage.frame({ width: W + RIM * 1.9, depth: H + RIM * 1.9, height: 1.4, tilt: shape === 'tall' ? 72 : shape === 'flat' ? 66 : 64, y: 0 });
   }
   const FLOOR = 0.17; // altura del tapete
   function instances(mesh, list) { const at = new THREE.Matrix4(); list.forEach(({ position, quaternion, scale }, i) => mesh.setMatrixAt(i, at.compose(position, quaternion, new THREE.Vector3().setScalar(scale)))); mesh.count = list.length; mesh.instanceMatrix.needsUpdate = true; }
@@ -69,22 +73,24 @@ export function create(stage) {
     stage.tween(holder, { scale: 1 }, { ms: 260, done: () => stage.tween(holder, { scale: 0.01 }, { ms: 240, delay: 1700, done: () => { holder.removeFromParent(); node.material.dispose(); } }) });
   }
   function plate(mesh, seat) {
-    const color = `#${stage.css(`--p${seat.index % 12}`).getHexString()}`; const key = `domino-${seat.name}-${color}-${seat.active}-${seat.out}`; if (mesh.userData.key === key) return; mesh.userData.key = key;
-    mesh.material.map = canvasTexture(key, 512, 112, (ctx) => { ctx.font = '700 60px system-ui, sans-serif'; let text = seat.name; while (ctx.measureText(text).width > 390) text = `${text.slice(0, text.endsWith('…') ? -2 : -1)}…`; const w = Math.max(150, ctx.measureText(text).width + 76); ctx.globalAlpha = seat.out ? 0.45 : 1; ctx.fillStyle = color; ctx.beginPath(); ctx.roundRect(256 - w / 2, 10, w, 92, 46); ctx.fill(); ctx.lineWidth = seat.active ? 11 : 3; ctx.strokeStyle = seat.active ? '#ffd24a' : 'rgba(255,255,255,.35)'; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, 256, 59); }); mesh.material.needsUpdate = true;
+    const color = `#${stage.css(`--p${seat.index % 12}`).getHexString()}`; const label = seat.tag ? `${seat.tag} ${seat.name}` : seat.name;
+    const key = `domino-${label}-${color}-${seat.active}-${seat.out}`; if (mesh.userData.key === key) return; mesh.userData.key = key;
+    mesh.material.map = canvasTexture(key, 512, 112, (ctx) => { ctx.font = '700 60px system-ui, sans-serif'; let text = label; while (ctx.measureText(text).width > 390) text = `${text.slice(0, text.endsWith('…') ? -2 : -1)}…`; const w = Math.max(150, ctx.measureText(text).width + 76); ctx.globalAlpha = seat.out ? 0.45 : 1; ctx.fillStyle = color; ctx.beginPath(); ctx.roundRect(256 - w / 2, 10, w, 92, 46); ctx.fill(); ctx.lineWidth = seat.active ? 11 : 3; ctx.strokeStyle = seat.active ? '#ffd24a' : 'rgba(255,255,255,.35)'; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, 256, 59); }); mesh.material.needsUpdate = true;
   }
 
   return {
     update(model) {
-      if (!built) build(model); const first = seen === null; const fresh = !first && model.last && model.last.n !== seen; seen = model.last?.n ?? 0; const s = model.place.scale;
+      if (!built) build(model); const first = seen === null; const newRound = round !== null && round !== model.round;
+      const fresh = !first && model.last && (model.last.n > seen || newRound); seen = model.last?.n ?? 0; const s = model.place.scale;
       if (painted !== String(model.colored)) { painted = String(model.colored); ink.map = atlas(model.colored); ink.needsUpdate = true; }
       for (const node of extras.splice(0)) { node.removeFromParent(); node.traverse((part) => { if (part.userData.own) part.material.dispose(); }); }
-      // Cadena: cada ficha se desliza a su lugar; la nueva llega desde la mano de quien la jugó.
+      // Cadena: cada ficha se desliza a su lugar; la nueva llega desde la mano de quien la jugó. Si el estado retrocede, no repite animaciones viejas.
       if (round !== model.round) { for (const node of tiles.values()) node.removeFromParent(); tiles.clear(); round = model.round; }
       const present = new Set(); const chosen = new Set(model.backs.filter((item) => item.chosen).map((item) => item.id));
       model.chain.forEach((item, i) => {
         present.add(item.id); const piece = model.place.pieces[i]; const to = { position: new THREE.Vector3(piece.x, FLOOR + (chosen.has(item.id) ? 0.7 : 0), piece.y), quaternion: lying(piece), scale: s }; const facing = `${item.a},${item.b}`; let node = tiles.get(item.id);
         if (node && node.userData.facing !== facing) { node.removeFromParent(); node = null; }
-        if (!node) { node = make([item.a, item.b]); node.userData.facing = facing; tiles.set(item.id, node); scene.add(node); if (!first) { const from = seatSpot(model, item.owner); node.position.copy(from.position); node.quaternion.copy(from.quaternion); node.scale.setScalar(item.owner === model.me ? 1.2 : RACK); stage.tween(node, to, { ms: 560, arc: 2.2 }); } else { node.position.copy(to.position); node.quaternion.copy(to.quaternion); node.scale.setScalar(s); } }
+        if (!node) { node = make([item.a, item.b]); node.userData.facing = facing; tiles.set(item.id, node); scene.add(node); if (!first && fresh) { const from = seatSpot(model, item.owner); node.position.copy(from.position); node.quaternion.copy(from.quaternion); node.scale.setScalar(item.owner === model.me ? 1.2 : RACK); stage.tween(node, to, { ms: 560, arc: 2.2 }); } else { node.position.copy(to.position); node.quaternion.copy(to.quaternion); node.scale.setScalar(s); } }
         else if (!node.userData.to || !node.userData.to.position.equals(to.position) || node.userData.to.scale !== s || !node.userData.to.quaternion.equals(to.quaternion)) stage.tween(node, to, { ms: 360 });
         node.userData.to = to;
       });
@@ -96,10 +102,11 @@ export function create(stage) {
       built.ring.visible = model.urge && model.pool > 0; built.badge.visible = model.pool > 0;
       built.badge.material.map = canvasTexture(`domino-pozo-${model.pool}`, 96, 96, (ctx) => { ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.beginPath(); ctx.arc(48, 48, 44, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = '800 50px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(model.pool), 48, 52); }); built.badge.material.needsUpdate = true;
       if (model.pool) stage.button(built.zone, { key: 'pool', label: `Robar del pozo: ${model.pool} fichas`, disabled: !model.draw, run: () => model.draw?.() });
-      // Extremos abiertos y fichas fantasma.
+      // Extremos abiertos y fichas fantasma (hot al arrastrar una ficha sobre ese extremo).
       for (const mark of model.marks) { const node = keep(new THREE.Mesh(disc, new THREE.MeshBasicMaterial({ transparent: true, map: canvasTexture(`domino-fin-${mark.value}`, 128, 128, (ctx) => { ctx.fillStyle = '#ffd24a'; ctx.beginPath(); ctx.arc(64, 64, 60, 0, 7); ctx.fill(); ctx.fillStyle = '#2a1c00'; ctx.font = '800 84px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(mark.value), 64, 70); }) }))); node.userData.own = true; node.scale.setScalar(Math.max(1, s * 1.1)); node.position.set(mark.x, FLOOR + 0.02, mark.y); }
       for (const ghost of model.ghosts) {
-        const node = keep(make(ghost.pair, ghostBody)); node.position.set(ghost.x, FLOOR + 0.16, ghost.y); node.quaternion.copy(lying(ghost)); node.scale.setScalar(s); const edge = shared(new THREE.Mesh(halo, gold)); edge.position.y = -0.14; node.add(edge);
+        const node = keep(make(ghost.pair, ghost.hot ? hotBody : ghostBody)); node.position.set(ghost.x, FLOOR + (ghost.hot ? 0.28 : 0.16), ghost.y); node.quaternion.copy(lying(ghost)); node.scale.setScalar(s * (ghost.hot ? 1.07 : 1));
+        const rim = shared(new THREE.Mesh(halo, ghost.hot ? hotGold : gold)); rim.position.y = ghost.hot ? -0.24 : -0.14; if (ghost.hot) rim.scale.setScalar(1.1); node.add(rim);
         const zone = keep(shared(new THREE.Mesh(hitBox, unseen))); zone.visible = false; zone.scale.set(Math.max(2.7, s * 2), 0.5, Math.max(2.7, s * 2)); zone.position.set(ghost.x, FLOOR + 0.5, ghost.y); stage.button(zone, { key: `end-${ghost.side}`, label: ghost.label, run: ghost.run });
       }
       for (const item of model.backs) stage.button(tiles.get(item.id), { key: `back-${item.id}`, label: item.label, run: item.run });
@@ -107,6 +114,6 @@ export function create(stage) {
       if (type === 'draw') fly(model, by, poolSpot(model)); if (type === 'pass') shout(model, by);
       if (type === 'deal') for (const [i, id] of [...model.seats.map((seat) => seat.id), ...(model.watch ? [] : [model.me])].entries()) for (let n = 0; n < 3; n++) fly(model, id, new THREE.Vector3(0, FLOOR + 1, 0), 1 + i * 70 + n * 130);
     },
-    dispose() { for (const geometry of faces.values()) geometry.dispose(); for (const item of [body, halo, hitBox, disc, bodyMaterial, ghostBody, ink, gold, unseen]) item.dispose(); },
+    dispose() { for (const geometry of faces.values()) geometry.dispose(); for (const item of [body, halo, hitBox, disc, bodyMaterial, ghostBody, hotBody, ink, gold, hotGold, unseen]) item.dispose(); },
   };
 }

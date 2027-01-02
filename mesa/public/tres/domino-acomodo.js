@@ -34,25 +34,40 @@ function snake(chain, anchor, limit) {
 /**
  * Acomoda la cadena dentro de un área centrada en (cx, cy). Cada pieza: centro, sentido de a hacia b (dx, dy) y cross si va atravesada.
  * slots[lado] = [lugar de la siguiente ficha, lugar si es mula]. scale es lo que mide media ficha.
+ * prev ({limit, mx, my}) evita reacomodar toda la cadena cuando el doblez actual todavía cabe bien.
  */
-export function layout(chain, anchor, { cx = 0, cy = 0, w, h, max = 1.4 }) {
-  if (!chain.length) { const flat = { x: cx, y: cy, dx: 1, dy: 0, cross: false }; const cross = { ...flat, cross: true }; return { scale: max, pieces: [], slots: { left: [flat, cross], right: [flat, cross] } }; }
+export function layout(chain, anchor, { cx = 0, cy = 0, w, h, max = 1.4 }, prev = null) {
+  if (!chain.length) { const flat = { x: cx, y: cy, dx: 1, dy: 0, cross: false }; const cross = { ...flat, cross: true }; return { scale: max, pieces: [], slots: { left: [flat, cross], right: [flat, cross] }, limit: null, mx: 0, my: 0 }; }
+  const natural = Math.max(4, Math.min(40, Math.floor(w / (2 * max) - 1)));
+  const goal = prev?.limit ?? natural;
+  const fit = (limit) => { const found = snake(chain, anchor, limit); const [l, t, r, b] = found.box; return { ...found, limit, scale: Math.min(max, w / (r - l), h / (b - t)) }; };
   let best = null;
-  for (let limit = 4; limit <= 40; limit++) { const found = snake(chain, anchor, limit); const [l, t, r, b] = found.box; const scale = Math.min(max, w / (r - l), h / (b - t)); if (!best || scale >= best.scale - 1e-9) best = { ...found, scale }; }
-  const { scale, box } = best; const mx = (box[0] + box[2]) / 2; const my = (box[1] + box[3]) / 2;
+  for (let limit = 4; limit <= 40; limit++) {
+    const found = fit(limit);
+    if (!best || found.scale > best.scale + 1e-6 || (Math.abs(found.scale - best.scale) <= 1e-6 && Math.abs(limit - goal) < Math.abs(best.limit - goal))) best = found;
+  }
+  const kept = prev?.limit >= 4 && prev?.limit <= 40 ? fit(prev.limit) : null;
+  const chosen = kept && kept.scale >= best.scale * 0.9 ? kept : best;
+  const { scale, box, limit } = chosen; const [l, t, r, b] = box; const halfW = w / (2 * scale); const halfH = h / (2 * scale);
+  const clamp = (value, lo, hi) => (lo <= hi ? Math.max(lo, Math.min(hi, value)) : (lo + hi) / 2);
+  const same = Boolean(prev && limit === prev.limit);
+  const mx = same ? clamp(prev.mx, r - halfW, l + halfW) : (l + r) / 2;
+  const my = same ? clamp(prev.my, b - halfH, t + halfH) : (t + b) / 2;
   const move = (piece) => ({ ...piece, x: cx + (piece.x - mx) * scale, y: cy + (piece.y - my) * scale });
-  return { scale, pieces: best.pieces.map(move), slots: { left: best.slots.left.map(move), right: best.slots.right.map(move) } };
+  return { scale, pieces: chosen.pieces.map(move), slots: { left: chosen.slots.left.map(move), right: chosen.slots.right.map(move) }, limit, mx, my };
 }
 const AROUND = ['', 'T', 'TT', 'RTL', 'RTTL', 'RTTTL', 'RRTTLL', 'RRTTTLL', 'RRTTTTLL'];
+const TABLES = { tall: [18, 24, 1.55], wide: [31, 18, 1.55], flat: [36, 13, 1.45] };
 /** Tapete de W×H con el lugar de cada rival (el siguiente en turno queda a la derecha), el pozo y el área de la cadena. */
-export function table(wide, rivals, pool) {
-  const [W, H] = wide ? [34, 15] : [19, 20]; const sides = AROUND[rivals]; const seats = [];
+export function table(shape, rivals, pool) {
+  const kind = typeof shape === 'string' && TABLES[shape] ? shape : shape ? 'wide' : 'tall';
+  const [W, H, max] = TABLES[kind]; const sides = AROUND[rivals]; const seats = [];
   for (let i = 0; i < rivals; i++) {
     const side = sides[i]; const same = [...sides].filter((value) => value === side).length; const rank = i - sides.indexOf(side); const size = side === 'T' ? W - 1 : H - 3.5; const len = size / same; const along = size / 2 - len * (rank + 0.5);
     seats.push(side === 'T' ? { side, x: along, y: -H / 2 + 0.9, ox: 0, oy: -1, len: Math.min(len - 0.6, 9) } : { side, x: (side === 'R' ? 1 : -1) * (W / 2 - 0.9), y: side === 'R' ? along : -along, ox: side === 'R' ? 1 : -1, oy: 0, len: Math.min(len - 0.6, 9) });
   }
   const edge = sides.includes('R') ? 2 : 0.5; const top = rivals ? 2.1 : 0.5; const bottom = pool ? 2.5 : 0.5;
-  return { W, H, seats, pool: { x: 0, y: H / 2 - 1.25 }, area: { cx: 0, cy: (top - bottom) / 2, w: W - edge * 2, h: H - top - bottom, max: wide ? 1.3 : 1.45 } };
+  return { W, H, seats, pool: { x: 0, y: H / 2 - 1.25 }, area: { cx: 0, cy: (top - bottom) / 2, w: W - edge * 2, h: H - top - bottom, max } };
 }
 /** Montones del pozo: [x, nivel] de cada ficha boca abajo. */
 export function piles(count) { const columns = Math.min(7, Math.ceil(count / 2)) || 1; return Array.from({ length: count }, (_, i) => [(i % columns) - (columns - 1) / 2, Math.floor(i / columns)]); }
