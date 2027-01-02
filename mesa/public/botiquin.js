@@ -128,7 +128,7 @@ function victory(st, player) {
 
 function draw(st) {
   const { el, g, ctx } = st; const t = targetsOf(st); const act = myTurn(st); const scores = new Map(g.players.map((player) => [player.id, player])); const plays = !ctx.watch && scores.has(ctx.id); const again = () => draw(st);
-  if (!g.winner) st.closed = false; const winner = !st.closed && scores.get(g.winner); const mine = plays && g.phase !== 'won' ? hand(st) : null;
+  if (!g.winner) st.closed = false; const winner = !st.closed && scores.get(g.winner); const mine = plays && !winner && g.phase !== 'won' ? hand(st) : null;
   const trash = () => { if (t.discard) t.discard(); else if (st.marking) { clear(st); again(); } else { clear(st); st.marking = true; again(); } };
   st.note = winner ? '' : t.hint ?? (act && !g.free ? 'Te toca' : ctx.watch ? undefined : g.log[0] || '');
   hud(el, ctx, { frame: frameOf(el).show(paintTable(st, t)), turn: turnOf(st) ?? (g.phase === 'won' ? null : ctx.turn), winner: g.winner, note: st.note, history: () => g.log,
