@@ -6,7 +6,7 @@
 .bq-players .player { flex: none; min-height: 44px; }
 @media (max-width: 640px) { .bq-players { display: none; } .bq-players.tight .player-name { display: none; } .bq-players.tight .player { padding-right: 8px; gap: 4px; } }
 .stage-botiquin { width: 100%; aspect-ratio: auto; height: clamp(380px, calc(100dvh - 404px), 900px); max-height: none; background: radial-gradient(circle at 50% 40%, var(--cloth), var(--cloth2)); }
-@media (max-width: 640px) { .stage-botiquin { height: clamp(340px, calc(100dvh - 342px), 700px); } }
+@media (max-width: 640px) { .bq-board:has(.stage-botiquin) { margin-inline: -12px; max-width: none; } .stage-botiquin { height: clamp(340px, calc(100dvh - 342px), 700px); } .turn-bar[hidden] + .game .stage-botiquin { height: clamp(340px, calc(100dvh - 308px), 734px); } }
 
 .bq-table { display: grid; gap: 12px; padding: 12px; border-radius: 24px; background: radial-gradient(circle at 50% 40%, var(--cloth), var(--cloth2)); container-type: inline-size; }
 .bq-rivals { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(236px, 47cqw), 1fr)); gap: 10px; max-height: max(146px, calc(100dvh - 616px)); overflow-y: auto; scrollbar-width: thin; padding: 4px; margin: -4px; }
@@ -37,10 +37,10 @@
 .bq-piles { display: flex; justify-content: center; gap: 22px; }
 .bq-pile { position: relative; width: 46px; height: 64px; border-radius: 9px; cursor: default; } .bq-pile.live { cursor: pointer; box-shadow: 0 0 0 4px var(--accent); }
 .bq-pile b { position: absolute; right: -9px; bottom: -6px; min-width: 24px; padding: 1px 5px; border-radius: 99px; background: var(--surface); color: var(--ink); font-size: .78rem; box-shadow: var(--shadow); }
-.bq-hole { display: grid; place-items: center; height: 100%; border: 2px dashed var(--muted); border-radius: 9px; color: var(--muted); }
+.bq-hole { display: grid; place-items: center; height: 100%; border: 2px dashed var(--muted); border-radius: 9px; color: var(--muted); font-size: .66rem; font-weight: 700; line-height: 1.15; }
 @media (min-width: 800px) {
   .bq-table { grid-template-columns: 1fr minmax(0, 38dvh) 1fr; align-items: center; gap: 12px 30px; } .bq-rivals { grid-column: 1 / -1; max-height: max(178px, calc(100dvh - 610px)); }
-  .bq-piles { display: contents; } .bq-pile { width: 92px; height: 129px; grid-row: 2; } .bq-pile:first-child { grid-column: 1; justify-self: end; } .bq-pile:last-child { grid-column: 3; } .bq-mat.mine { grid-column: 2; grid-row: 2; }
+  .bq-piles { display: contents; } .bq-pile { width: 92px; height: 129px; grid-row: 2; } .bq-hole { font-size: 1rem; } .bq-pile:first-child { grid-column: 1; justify-self: end; } .bq-pile:last-child { grid-column: 3; } .bq-mat.mine { grid-column: 2; grid-row: 2; }
 }
 
 .bq-dock { position: sticky; bottom: 0; z-index: 2; display: grid; justify-items: center; gap: 6px; padding: 4px 0 max(4px, env(safe-area-inset-bottom)); border-radius: 22px 22px 0 0; background: color-mix(in srgb, var(--bg) 93%, transparent); }

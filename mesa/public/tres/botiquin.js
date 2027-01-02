@@ -15,10 +15,10 @@ const spin = (angle) => quarter.clone().setFromAxisAngle(new THREE.Vector3(0, 1,
 /** Elige el acomodo que deja las cartas más grandes en este lienzo. */
 function arrange(rivals, width, height) {
   let best = null; const ratio = width / height;
-  for (const k of [1, 0.85, 0.72, 0.6, 0.49]) for (let cols = 1; cols <= Math.max(1, rivals); cols++) for (const piles of ['row', 'side', 'cell']) {
-    const rows = Math.ceil(rivals / cols); if (piles === 'cell' && (rows * cols === rivals || k > 0.72)) continue;
-    const gap = 0.2; const across = Math.max(W + (piles === 'side' ? 5 : 0), cols * W * k + (cols - 1) * gap); const middle = piles === 'row' ? 1.25 : 0;
-    const deep = rows * (D * k + gap) + middle + D; const scale = Math.min(ratio / across, 1 / (deep * 0.95)); const score = scale * (1 + 1.4 * k);
+  for (const k of [1, 0.85, 0.8, 0.72, 0.6, 0.49]) for (let cols = 1; cols <= Math.max(1, rivals); cols++) for (const piles of ['row', 'side', 'cell', 'beside']) { // beside: en una pantalla alta, mazo y descarte a un lado de los rivales apilados
+    const rows = Math.ceil(rivals / cols); if ((piles === 'cell' && (rows * cols === rivals || k > 0.72)) || (piles === 'beside' && (rows < 2 || cols > 1 || ratio > 1))) continue;
+    const gap = 0.2; const across = Math.max(W + (piles === 'side' ? 5 : 0), cols * W * k + (cols - 1) * gap + (piles === 'beside' ? 1.15 : 0)); const middle = piles === 'row' ? 1.25 : 0;
+    const deep = rows * (D * k + gap) + middle + D; const scale = Math.min(ratio / across, 1 / (deep * 0.95)); const score = scale * (1 + (ratio < 1 ? 2 : 1.4) * k);
     if (!best || score > best.score) best = { score, k, cols, rows, piles, gap, across, deep, middle };
   }
   return best;
@@ -74,17 +74,20 @@ export function create(stage) {
   function layout(count, rivals) {
     const { clientWidth: w, clientHeight: t } = box; const key = `${w}x${t}|${rivals.join()}|${model.main}`; if (key === shape || !w || !t) return false; shape = key;
     const p = arrange(rivals.length, w, t); const seats = new Map(); let z = -p.deep / 2; const cellW = W * p.k + p.gap;
-    rivals.forEach((id, i) => { const row = Math.floor(i / p.cols); const inRow = p.piles === 'cell' ? p.cols : Math.min(p.cols, rivals.length - row * p.cols); seats.set(id, { x: ((i % p.cols) - (inRow - 1) / 2) * cellW, z: z + row * (D * p.k + p.gap) + (D * p.k) / 2, k: p.k }); });
+    rivals.forEach((id, i) => { const row = Math.floor(i / p.cols); const inRow = p.piles === 'cell' ? p.cols : Math.min(p.cols, rivals.length - row * p.cols); seats.set(id, { x: p.piles === 'beside' ? (W * p.k - p.across) / 2 : ((i % p.cols) - (inRow - 1) / 2) * cellW, z: z + row * (D * p.k + p.gap) + (D * p.k) / 2, k: p.k }); });
     z += p.rows * (D * p.k + p.gap); const main = z + p.middle + D / 2; if (model.main) seats.set(model.main, { x: 0, z: main, k: 1 });
     const size = p.piles === 'cell' ? p.k * 1.5 : p.piles === 'row' ? 0.76 : 1.25; const at = p.piles === 'cell' ? [((p.cols - 1) / 2) * cellW, z - p.gap - (D * p.k) / 2, 0.62 * size] : p.piles === 'row' ? [0, z + 0.54, 0.8] : [0, main, W / 2 + 1.25];
     plan = { ...p, seats, size, deck: new THREE.Vector3(at[0] - at[2], 0, at[1]), discard: new THREE.Vector3(at[0] + at[2], 0, at[1]) };
+    if (p.piles === 'beside') { const x = p.across / 2 - 0.5; const mid = (z - p.gap - p.deep / 2) / 2; plan.size = 0.92; plan.deck.set(x, 0, mid - 0.85); plan.discard.set(x, 0, mid + 0.85); }
     if (table) { drop(table); table.geometry.dispose(); table.material.dispose(); } table = new THREE.Mesh(slab(p.across + 0.7, 0.3, p.deep + 0.7, 0.6), stage.material(0xffffff, { roughness: 0.95 })); table.position.y = -0.31; table.receiveShadow = true; scene.add(table);
-    stage.frame({ width: p.across + 0.3, depth: p.deep + 0.3, tilt: w < t * 1.15 ? 78 : 64, y: 0, height: 0.1 }); return true;
+    const tall = w < t * 1.15; stage.frame({ width: p.across + (tall ? 0.1 : 0.3), depth: p.deep + (tall ? 0.1 : 0.3), tilt: tall ? 82 : 64, y: 0, height: 0.1 }); return true;
   }
 
   // Mazo y descarte.
   const pile = (card) => { const node = new THREE.Group(); const block = mesh(body, paper, true); const top = mesh(flat, faceOf(card)); node.add(block, top); scene.add(node); return { node, block, top }; };
-  const deck = pile(null); const discard = pile(null); const hole = mesh(rim, new THREE.MeshBasicMaterial({ color: 0x8d83b5 })); scene.add(hole); const rims = [0, 1].map(() => { const node = mesh(rim, glow); scene.add(node); return node; });
+  const deck = pile(null); const discard = pile(null); const bed = new THREE.MeshBasicMaterial({ color: 0x6f6499 }); fixed.push(bed);
+  const empty = (...lines) => { const node = mesh(rim, bed); const map = texture(320, 448, (c) => { c.strokeStyle = c.fillStyle = '#fff'; c.lineWidth = 9; c.setLineDash([30, 20]); c.beginPath(); c.roundRect(14, 14, 292, 420, 36); c.stroke(); c.font = '800 74px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; lines.forEach((line, i) => c.fillText(line, 160, 224 + (i - (lines.length - 1) / 2) * 84, 262)); }); const top = mesh(flat, new THREE.MeshBasicMaterial({ map, transparent: true })); top.position.y = 0.05; node.add(top); scene.add(node); return node; };
+  const holes = [empty('Mazo', 'vacío'), empty('Descarte')]; const rims = [0, 1].map(() => { const node = mesh(rim, glow); scene.add(node); return node; });
   const count = (size) => { const map = texture(160, 80, () => {}); const node = mesh(new THREE.PlaneGeometry(0.72, 0.36).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false })); scene.add(node); return { node, map, value: null }; };
   const tallies = [count(), count()];
   function setPile(item, tally, at, total) {
@@ -121,7 +124,7 @@ export function create(stage) {
       for (const id of [...mats.keys()]) if (!seats.some((seat) => seat.id === id)) dropMat(id);
       const old = new Map([...cards].map(([id, { node }]) => [id, { position: node.position.clone(), scale: node.scale.x }])); const spots = new Map(); const live = new Set(); const extra = (node) => { extras.push(node); return node; };
       for (const seat of seats) {
-        const mat = mats.get(seat.id) || makeMat(seat); const place = plan.seats.get(seat.id); const color = stage.css(`--p${seat.index % 12}`); mat.hue = `#${color.getHexString()}`; mat.node.position.set(place.x, 0, place.z); mat.node.scale.set(place.k, 1, place.k); mat.cloth.material.color.copy(cloth).lerp(color, 0.22).multiplyScalar(0.78); paintStrip(seat, g.goal, g.turn === seat.id);
+        const mat = mats.get(seat.id) || makeMat(seat); const place = plan.seats.get(seat.id); const color = stage.css(`--p${seat.index % 12}`); mat.hue = `#${color.getHexString()}`; mat.node.position.set(place.x, 0, place.z); mat.node.scale.set(place.k, 1, place.k); mat.cloth.material.color.copy(cloth).lerp(color, 0.22).multiplyScalar(0.78); paintStrip(seat, g.goal, model.turn === seat.id);
         const target = t.bodies.has(seat.id); const won = g.winner === seat.id; mat.edge.visible = target || won; mat.edge.material = won ? gold : glow;
         if (target) stage.button(mat.node, { key: `b-${seat.id}`, label: `Cuerpo de ${seat.label}`, run: () => t.onBody(seat.id) });
         const preview = target && t.ghost?.kind === 'organo'; const total = Math.max(4, seat.body.length + (preview ? 1 : 0));
@@ -144,9 +147,9 @@ export function create(stage) {
       }
       for (const [id, { node }] of [...cards]) if (!live.has(id)) { cards.delete(id); if (first || moved || g.event?.kind === 'deshace') drop(node); else toPile(node, ['cura', 'destruye', 'extirpa'].includes(g.event?.kind) ? 480 : 0); }
       setPile(deck, tallies[0], plan.deck, g.deck); setPile(discard, tallies[1], plan.discard, g.discard.count); discard.top.material = faceOf(g.discard.top);
-      hole.position.copy(plan.discard).setY(0.03); hole.scale.set(plan.size * 0.94, 0.5, plan.size * 0.94); hole.visible = !g.discard.count; rims.forEach((node, i) => { const run = i ? t.discard : t.deck; node.visible = Boolean(run); node.position.copy(i ? plan.discard : plan.deck); node.position.y = 0.01; node.scale.set(plan.size * 1.05, 1, plan.size * 1.05); });
-      if (t.deck) stage.button(deck.node, { key: 'deck', label: `Robar del mazo, quedan ${g.deck}`, run: t.deck });
-      if (t.discard) { stage.button(discard.node.visible ? discard.node : hole, { key: 'discard', label: 'Tirar al descarte', run: t.discard }); }
+      holes.forEach((hole, i) => { hole.position.copy(i ? plan.discard : plan.deck).setY(0.03); hole.scale.set(plan.size * 0.94, 0.5, plan.size * 0.94); hole.visible = !(i ? g.discard.count : g.deck); }); rims.forEach((node, i) => { const run = i ? t.discard : t.deck; node.visible = Boolean(run); node.position.copy(i ? plan.discard : plan.deck); node.position.y = -0.015; node.scale.set(plan.size * 1.05, 1, plan.size * 1.05); });
+      if (t.deck) stage.button(g.deck ? deck.node : holes[0], { key: 'deck', label: g.deck ? `Robar del mazo, quedan ${g.deck}` : 'Mazo vacío: barajar el descarte y robar', run: t.deck });
+      if (t.discard) { stage.button(g.discard.count ? discard.node : holes[1], { key: 'discard', label: 'Tirar al descarte', run: t.discard }); }
       if (g.event && g.event.n !== seen && !first) celebrate(g.event, spots, old); seen = g.event?.n ?? null; first = false;
     },
     dispose() { watch.disconnect(); for (const item of own) item.dispose(); for (const item of [...shared, ...fixed, ...faces.values()]) item.dispose(); },
