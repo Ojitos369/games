@@ -140,7 +140,7 @@ function settle(s) {
     if (s.debts.length) { s.phase = 'debt'; return; }
     if (s.auction) { if (bidders(s).length) { s.phase = 'auction'; return; } hammer(s); continue; }
     if (s.lots.length) { s.auction = { at: s.lots.shift(), bid: 0, by: null, out: [] }; continue; }
-    if (who(s, s.turn).out) { nextTurn(s); continue; }
+    if (who(s, s.turn).out) { nextTurn(s); return; }
     if (s.steps) { const { steps } = s; s.steps = null; const p = who(s, s.turn); walk(s, p, steps); land(s, p); continue; }
     s.phase = s.offer !== null ? 'buy' : s.again ? 'roll' : 'end'; return;
   }
@@ -171,7 +171,7 @@ function bundle(s, id, value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) fail('Trato no válido');
   const { cash = 0, deeds = [], cards = 0 } = value; const p = who(s, id); whole(cash, 0, MAX_CASH, 'Cantidad no válida'); whole(cards, 0, 2, 'Cartas no válidas');
   if (!Array.isArray(deeds) || deeds.length > 28 || new Set(deeds).size !== deeds.length) fail('Propiedades no válidas');
-  for (const at of deeds) { if (deedOf(s, at).owner !== id) fail(`${p.name} ya no tiene esa propiedad`); if (built(s, at)) fail('Vende antes las casas de ese grupo'); }
+  for (const at of deeds) { if (deedOf(s, at).owner !== id) fail(`${p.name} ya no tiene esa propiedad`); if (s.free ? s.deeds[at].houses : built(s, at)) fail('Vende antes las casas de ese grupo'); }
   if (cash > p.cash) fail(`A ${p.name} no le alcanza`); if (cards > p.cards.length) fail(`${p.name} no tiene esa carta`); return { cash, deeds: [...deeds], cards };
 }
 const interest = (s, deeds) => deeds.reduce((sum, at) => sum + (s.deeds[at].mortgaged ? fee(at) : 0), 0);
@@ -180,7 +180,7 @@ const ACTIONS = {
   piece(s, p, a) { if (!PIECES.includes(a.piece)) fail('Ficha no válida'); if (s.players.some((other) => other !== p && other.piece === a.piece)) fail('Esa ficha ya la tiene alguien'); p.piece = a.piece; },
   config(s, p, a) {
     if (s.host !== p.id) fail('Solo la persona anfitriona cambia los ajustes'); const next = settings(a.config, s.config);
-    if (next.cash !== s.config.cash) { if (s.started) fail('El dinero inicial se elige antes de empezar'); s.players.forEach((other) => { other.cash = next.cash; }); }
+    if (next.cash !== s.config.cash) { if (s.started) fail('El dinero inicial se elige antes de empezar'); alive(s).forEach((other) => { other.cash = next.cash; }); }
     if (next.rounds && next.rounds < s.round) fail('Esa ronda ya pasó'); s.config = next;
   },
   roll(s, p) {
@@ -205,8 +205,11 @@ const ACTIONS = {
   hammer(s, p) { if (s.phase !== 'auction') fail('No hay subasta'); if (s.host !== p.id) fail('Solo la persona anfitriona cierra la subasta'); hammer(s); },
   build(s, p, a) { const deed = mine(s, p.id, a.at); if (['auction', 'debt'].includes(s.phase)) fail('Ahora no se construye'); const why = whyNotBuild(s, p.id, a.at); if (why) fail(why); pay(s, p.id, null, BOARD[a.at].build); deed.houses++; say(s, `${p.name} construyó ${deed.houses === 5 ? 'un hotel' : 'una casa'} en ${BOARD[a.at].name}`); },
   unbuild(s, p, a) {
-    const deed = mine(s, p.id, a.at); const why = whyNotSell(s, a.at); if (why) fail(why); // sin casas en el banco, el hotel baja hasta donde alcance
-    const next = deed.houses === 5 ? Math.min(4, stock(s).houses) : deed.houses - 1; pay(s, null, p.id, ((deed.houses - next) * BOARD[a.at].build) / 2); deed.houses = next; say(s, `${p.name} vendió en ${BOARD[a.at].name}`);
+    const deed = mine(s, p.id, a.at); const why = whyNotSell(s, a.at); if (why) fail(why); const left = stock(s).houses; let lands = [deed]; let next = deed.houses - 1;
+    if (next === 4 && left < 4) { // sin casas en el banco, el hotel baja hasta donde alcance; en guiado, parejo con todo su grupo
+      if (!s.free) lands = groupOf(a.at).map((at) => s.deeds[at]); const spare = left + lands.reduce((sum, item) => sum + (item.houses < 5 ? item.houses : 0), 0); next = Math.min(3, Math.floor(spare / lands.length));
+    }
+    pay(s, null, p.id, (lands.reduce((sum, item) => sum + item.houses - next, 0) * BOARD[a.at].build) / 2); for (const item of lands) item.houses = next; say(s, `${p.name} vendió en ${BOARD[a.at].name}${lands.length > 1 ? ' y su grupo' : ''}`);
   },
   mortgage(s, p, a) { const deed = mine(s, p.id, a.at); if (deed.mortgaged) fail('Ya está hipotecada'); if (s.free ? deed.houses : built(s, a.at)) fail('Vende antes las casas'); deed.mortgaged = true; pay(s, null, p.id, BOARD[a.at].price / 2); say(s, `${p.name} hipotecó ${BOARD[a.at].name}`); },
   lift(s, p, a) { const deed = mine(s, p.id, a.at); if (['auction', 'debt'].includes(s.phase)) fail('Ahora no se puede'); if (!deed.mortgaged) fail('No está hipotecada'); const cost = BOARD[a.at].price / 2 + fee(a.at); if (p.cash < cost) fail('No te alcanza'); pay(s, p.id, null, cost); deed.mortgaged = false; say(s, `${p.name} levantó la hipoteca de ${BOARD[a.at].name}`); },
@@ -252,7 +255,7 @@ export function action(state, id, a) {
 }
 export function retire(s, id) {
   const p = s.players.find((item) => item.id === id); if (!p || p.out) return; s.events = []; s.seq++; s.history = []; say(s, `${p.name} dejó la partida`); leaveGame(s, p, null, false);
-  if (s.free || s.phase === 'finished') return; settle(s);
+  if (s.free || s.phase === 'finished') return; const rolling = s.phase === 'roll' && s.turn !== id; settle(s); if (rolling && s.phase === 'end') s.phase = 'roll'; // quien iba a tirar conserva su tirada
 }
 export function reorder(s, ids) { s.players.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)); s.history.forEach((old) => old.players.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id))); }
 
