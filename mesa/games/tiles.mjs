@@ -128,10 +128,22 @@ function play(state, id, a) {
     }
     state.groups = rebuilt;
   } else {
+    const index = a.index ?? state.groups.length;
+    if (!Number.isInteger(index) || index < 0 || index > state.groups.length) fail('El lugar no es válido.');
+    const at = removeFromGroups(state.groups.slice(0, index), tileIds).length; // los grupos que se vacían dejan de contar
     state.groups = removeFromGroups(state.groups, tileIds);
-    state.groups.push({ id: `grupo-${state.nextGroup++}`, tileIds: [...tileIds] });
+    state.groups.splice(at, 0, { id: `grupo-${state.nextGroup++}`, tileIds: [...tileIds] });
   }
   state.hands[id] = removeFromHand(handOf(state, id), tileIds);
+}
+
+/** Cambia un grupo de lugar; index es su lugar final en la mesa. */
+function arrange(state, a) {
+  if (typeof a.groupId !== 'string') fail('El grupo no es válido.');
+  const group = groupOf(state, a.groupId);
+  if (!Number.isInteger(a.index) || a.index < 0 || a.index >= state.groups.length) fail('El lugar no es válido.');
+  state.groups = state.groups.filter((item) => item !== group);
+  state.groups.splice(a.index, 0, group);
 }
 
 function take(state, id, a) {
@@ -151,6 +163,9 @@ function draw(state, id, a) {
   if (state.bag.length < amount) fail('La bolsa no tiene suficientes fichas.');
   state.hands[id].push(...state.bag.splice(0, amount));
 }
+
+/** Lo que en «Por turnos» solo hace quien tiene el turno. */
+export const turnActions = ['play', 'take', 'draw', 'arrange', 'undo'];
 
 export function init(players) {
   validatePlayers(players);
@@ -180,6 +195,7 @@ export function action(state, id, a, players) {
   const next = clone(state);
   const before = snapshotOf(state);
   if (a.type === 'play') play(next, id, a);
+  else if (a.type === 'arrange') arrange(next, a);
   else if (a.type === 'take') take(next, id, a);
   else if (a.type === 'draw') draw(next, id, a);
   else fail('Acción desconocida.');
