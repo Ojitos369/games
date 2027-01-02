@@ -7,7 +7,7 @@ const TILE_H = 0.14;
 const TILE_R = 0.3;
 const BOARD_H = 0.22;
 
-// Mismas figuras y colores exactos que pairs.js en 2D
+// Figura y color distintos por pareja: se reconocen también sin distinguir colores.
 const SHAPES = {
   A: ['#c93648', 'circle'],
   B: ['#2f62c9', 'rect'],
@@ -91,7 +91,7 @@ function faceTexture(value, surfaceHex, lineHex, found) {
     ctx.save();
     if (found) ctx.globalAlpha = 0.45;
     ctx.fillStyle = fill;
-    // Escala el viewBox 0..24 al 58% centrado de la carta (como .pair svg en 2D)
+    // Escala el lienzo de 24×24 al 60% centrado de la carta
     const size = w * 0.6;
     const pad = (w - size) / 2;
     ctx.translate(pad, pad);
@@ -310,7 +310,7 @@ function build(stage, { spots, width, depth }) {
     if (disposed || !model) return;
     applyTheme();
     deck = model.deck ?? null;
-    stage.frame({ width: boardWidth + 0.35, depth: boardDepth + 0.35, height: 1.35, tilt: 58, aspect: boardWidth / boardDepth });
+    stage.frame({ width: boardWidth + 0.35, depth: boardDepth + 0.35, height: 1.35, tilt: 58 });
 
     const reset = !initialized || lastDeal !== model.deal;
     if (reset) {

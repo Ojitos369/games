@@ -223,7 +223,7 @@ function build(stage, size) {
   function update(model) {
     if (disposed || !model) return;
     applyTheme();
-    stage.frame({ width: BASE_SIZE + 0.7, depth: BASE_SIZE + 0.7, height: 1.35, tilt: 56, aspect: 1 });
+    stage.frame({ width: BASE_SIZE + 0.7, depth: BASE_SIZE + 0.7, height: 1.35, tilt: 56 });
 
     const winSet = new Set(model.line || []);
     const hasWin = winSet.size >= 3;
