@@ -37,7 +37,7 @@ export function create(stage) {
   const { scene } = stage; const tiles = new Map(); const faces = new Map(); const extras = []; let built = null; let seen = null; let round = null; let painted = '';
   const shared = (node) => { node.userData.shared = true; return node; }; const body = tileGeometry(); const bodyMaterial = stage.material(0xffffff, { vertexColors: true, roughness: 0.34 }); const ink = stage.material(0xffffff, { transparent: true, roughness: 0.5, depthWrite: false });
   const ghostBody = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: 0.72, emissive: 0xffb300, emissiveIntensity: 0.16 }); const gold = new THREE.MeshBasicMaterial({ color: 0xffc928 }); const unseen = new THREE.MeshBasicMaterial();
-  const halo = slab(1.3, 0.06, 2.28, 0.28); const hitBox = new THREE.BoxGeometry(1, 1, 1);
+  const halo = slab(1.3, 0.06, 2.28, 0.28); const hitBox = new THREE.BoxGeometry(1, 1, 1); const disc = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   const face = (pair) => { const key = pair.join(); if (!faces.has(key)) faces.set(key, faceGeometry(pair)); return faces.get(key); };
   const make = (pair, material = bodyMaterial) => { const node = new THREE.Group(); const solid = shared(new THREE.Mesh(body, material)); solid.castShadow = material === bodyMaterial; solid.receiveShadow = true; node.add(solid); if (pair) { const top = shared(new THREE.Mesh(face(pair), ink)); top.receiveShadow = true; top.renderOrder = 1; node.add(top); } return node; };
   const lying = (piece) => new THREE.Quaternion().setFromAxisAngle(UP, piece.cross ? Math.atan2(-piece.dy, piece.dx) : Math.atan2(piece.dx, piece.dy));
@@ -97,7 +97,7 @@ export function create(stage) {
       built.badge.material.map = canvasTexture(`domino-pozo-${model.pool}`, 96, 96, (ctx) => { ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.beginPath(); ctx.arc(48, 48, 44, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = '800 50px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(model.pool), 48, 52); }); built.badge.material.needsUpdate = true;
       if (model.pool) stage.button(built.zone, { key: 'pool', label: `Robar del pozo: ${model.pool} fichas`, disabled: !model.draw, run: () => model.draw?.() });
       // Extremos abiertos y fichas fantasma.
-      for (const mark of model.marks) { const node = keep(new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, map: canvasTexture(`domino-fin-${mark.value}`, 128, 128, (ctx) => { ctx.fillStyle = '#ffd24a'; ctx.beginPath(); ctx.arc(64, 64, 60, 0, 7); ctx.fill(); ctx.fillStyle = '#2a1c00'; ctx.font = '800 84px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(mark.value), 64, 70); }) }))); node.userData.own = true; node.scale.setScalar(Math.max(1, s * 1.1)); node.position.set(mark.x, FLOOR + 0.02, mark.y); }
+      for (const mark of model.marks) { const node = keep(new THREE.Mesh(disc, new THREE.MeshBasicMaterial({ transparent: true, map: canvasTexture(`domino-fin-${mark.value}`, 128, 128, (ctx) => { ctx.fillStyle = '#ffd24a'; ctx.beginPath(); ctx.arc(64, 64, 60, 0, 7); ctx.fill(); ctx.fillStyle = '#2a1c00'; ctx.font = '800 84px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(mark.value), 64, 70); }) }))); node.userData.own = true; node.scale.setScalar(Math.max(1, s * 1.1)); node.position.set(mark.x, FLOOR + 0.02, mark.y); }
       for (const ghost of model.ghosts) {
         const node = keep(make(ghost.pair, ghostBody)); node.position.set(ghost.x, FLOOR + 0.16, ghost.y); node.quaternion.copy(lying(ghost)); node.scale.setScalar(s); const edge = shared(new THREE.Mesh(halo, gold)); edge.position.y = -0.14; node.add(edge);
         const zone = keep(shared(new THREE.Mesh(hitBox, unseen))); zone.visible = false; zone.scale.set(Math.max(2.7, s * 2), 0.5, Math.max(2.7, s * 2)); zone.position.set(ghost.x, FLOOR + 0.5, ghost.y); stage.button(zone, { key: `end-${ghost.side}`, label: ghost.label, run: ghost.run });
@@ -107,6 +107,6 @@ export function create(stage) {
       if (type === 'draw') fly(model, by, poolSpot(model)); if (type === 'pass') shout(model, by);
       if (type === 'deal') for (const [i, id] of [...model.seats.map((seat) => seat.id), ...(model.watch ? [] : [model.me])].entries()) for (let n = 0; n < 3; n++) fly(model, id, new THREE.Vector3(0, FLOOR + 1, 0), 1 + i * 70 + n * 130);
     },
-    dispose() { for (const geometry of faces.values()) geometry.dispose(); for (const item of [body, halo, hitBox, bodyMaterial, ghostBody, ink, gold, unseen]) item.dispose(); },
+    dispose() { for (const geometry of faces.values()) geometry.dispose(); for (const item of [body, halo, hitBox, disc, bodyMaterial, ghostBody, ink, gold, unseen]) item.dispose(); },
   };
 }

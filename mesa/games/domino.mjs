@@ -41,7 +41,7 @@ function deal(state) {
   shuffle(tiles); for (const { id } of state.players) state.hands[id] = people.includes(id) ? tiles.splice(0, each) : [];
   Object.assign(state, { top, boneyard: tiles, chain: [], anchor: 0, passes: [], result: null, phase: 'playing', turn: null, must: null }); state.hand++;
   if (!state.free) { if (state.hand === 1) firstTile(state); else { if (!people.includes(state.opener)) state.opener = after(state, state.opener); state.turn = state.opener; } }
-  mark(state, 'deal', null); note(state, `Mano ${state.hand}`);
+  mark(state, 'deal', null); state.round = state.seq; note(state, `Mano ${state.hand}`);
 }
 function match(state) {
   const count = state.players.length; state.pairs = state.pairs && count === 4 && !state.out.length; state.teams = Object.fromEntries(state.players.map(({ id }, i) => [id, i % 2]));
@@ -79,7 +79,7 @@ export function action(state, id, a) {
     if (!host) fail('Solo la persona anfitriona cambia los ajustes');
     const goal = a.goal ?? state.goal; const pairs = a.pairs ?? state.pairs;
     if (!GOALS.includes(goal)) fail('Elige una meta de 50, 100, 150 o 200'); if (typeof pairs !== 'boolean') fail('Elige individual o parejas');
-    if (pairs && (state.players.length !== 4 || state.out.length)) fail('Las parejas son para cuatro personas');
+    if (pairs && !state.pairs && (state.players.length !== 4 || state.out.length)) fail('Las parejas son para cuatro personas');
     if (pairs === state.pairs && !state.free && state.phase !== 'finished' && Math.max(...Object.values(state.scores)) >= goal) fail('Alguien ya llegó a esa meta');
     state.goal = goal; if (pairs !== state.pairs) { state.pairs = pairs; state.history = []; match(state); } return;
   }
@@ -136,7 +136,7 @@ export function view(state, id) {
   return {
     title: state.title, host: state.host, free: state.free, phase: state.phase, top: state.top, hand: own ? [...state.hands[id]] : [], chain: state.chain, anchor: state.anchor, pool: state.boneyard.length,
     players: state.players.map((player) => ({ ...player, count: state.hands[player.id].length, score: state.scores[player.id], team: state.pairs ? state.teams[player.id] : null, out: state.out.includes(player.id) })), ring: ring(state),
-    turn: state.turn, winner: state.winner, winners: state.winners, goal: state.goal, pairs: state.pairs, round: state.hand, must: mine ? state.must : null, playable: moves, canDraw: mine && state.boneyard.length > 0 && (state.free || stuck), canPass: mine && (state.free || (stuck && !state.boneyard.length)),
+    turn: state.turn, winner: state.winner, winners: state.winners, goal: state.goal, pairs: state.pairs, round: state.round, must: mine ? state.must : null, playable: moves, canDraw: mine && state.boneyard.length > 0 && (state.free || stuck), canPass: mine && (state.free || (stuck && !state.boneyard.length)),
     canCount: state.free && own && state.phase === 'playing' && (blocked(state) || active(state).some((who) => !state.hands[who].length)), passes: state.passes, last: state.last, result: state.result, log: state.log, canUndo: state.free && state.history.length > 0,
   };
 }

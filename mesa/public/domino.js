@@ -1,5 +1,5 @@
 // Dominó: la mesa (3D o plana) con los rivales alrededor y tu mano en un atril. El acomodo de la cadena es el mismo en ambas.
-import { avatar, dialog, h, iconButton, mount, playersBar, segmented, showHistory, status, stepper, tint, toast, toolbar } from './ui.js';
+import { avatar, dialog, h, iconButton, mount, playersBar, segmented, showHistory, status, stepper, table as sala, tint, toast, toolbar } from './ui.js';
 import { board3d } from './tres.js';
 import { frameOf } from './zoom.js';
 import { layout, orient, piles, table } from './tres/domino-acomodo.js';
@@ -55,13 +55,13 @@ function flat(st, m) {
 }
 
 function settings(st) {
-  const { g, ctx } = st; const host = g.host === ctx.id; let goal = g.goal; let pairs = g.pairs; const scores = Object.fromEntries(g.players.map((player) => [player.id, player.score])); const body = h('div', { class: 'mesa-options dm-options' }); const box = dialog('Ajustes', body);
+  const { g, ctx } = st; const host = g.host === ctx.id && !ctx.watch; let goal = g.goal; let pairs = g.pairs; const scores = Object.fromEntries(g.players.map((player) => [player.id, player.score])); const body = h('div', { class: 'mesa-options dm-options' }); const box = dialog('Ajustes', body);
   const draw = () => mount(body,
     host ? segmented('Meta', [50, 100, 150, 200].map((value) => ({ value, icon: '', label: String(value), tip: `Partida a ${value} puntos` })), goal, (value) => { goal = value; draw(); }) : null,
     host && g.players.length === 4 && !g.players.some((player) => player.out) ? segmented('Equipos', [{ value: false, icon: 'person', label: 'Individual', tip: 'Cada quien por su cuenta' }, { value: true, icon: 'users', label: 'Parejas', tip: 'Juegas con quien está enfrente; cambiar empieza la partida de nuevo' }], pairs, (value) => { pairs = value; draw(); }) : null,
     segmented('Puntos de las fichas', [{ value: false, icon: 'blank', label: 'Negros', tip: 'Puntos negros' }, { value: true, icon: 'palette', label: 'De color', tip: 'Un color por número' }], st.colored, (value) => { st.colored = value; localStorage.setItem(KEY, value ? '1' : '0'); draw(); paint(st); }),
     ...(g.free && !ctx.watch ? g.players.map((player) => h('label', {}, player.name, stepper(`puntos de ${player.name}`, scores[player.id], 0, 9999, (value) => { scores[player.id] = value; draw(); }, 5))) : []),
-    (host || g.free) && !ctx.watch ? h('button', { type: 'button', class: 'btn primary', 'data-k': 'ok', onclick: async () => { box.close(); if (host && (goal !== g.goal || pairs !== g.pairs)) await ctx.send({ type: 'config', goal, pairs }); if (g.free && pairs === g.pairs) for (const player of g.players) if (scores[player.id] !== player.score) await ctx.send({ type: 'score', playerId: player.id, value: scores[player.id] }); } }, 'Listo') : null);
+    host || (g.free && !ctx.watch) ? h('button', { type: 'button', class: 'btn primary', 'data-k': 'ok', onclick: async () => { box.close(); if (host && (goal !== g.goal || pairs !== g.pairs)) await ctx.send({ type: 'config', goal, pairs }); if (g.free && pairs === g.pairs) for (const player of g.players) if (scores[player.id] !== player.score) await ctx.send({ type: 'score', playerId: player.id, value: scores[player.id] }); } }, 'Listo') : null);
   draw();
 }
 /** Recuento de la mano: lo que le quedó a cada quien y lo que se anota. */
@@ -77,28 +77,29 @@ function recount(st) {
 }
 
 function paint(st) {
-  const { el, g, ctx } = st; const play = g.phase === 'playing'; const redraw = () => paint(st); const own = g.hand; if (!own.includes(st.sel)) st.sel = null; const seatIndex = new Map(g.players.map((player, i) => [player.id, i]));
+  const { el, ctx } = st; const waiting = st.g.free && Boolean(sala.turn) && sala.turn !== ctx.id; if (waiting) st.sel = null; // «Por turnos»: lo que no te toca no se ofrece
+  const g = waiting ? { ...st.g, playable: {}, canDraw: false, canUndo: false } : st.g; const play = g.phase === 'playing'; const turn = g.turn ?? (play ? sala.turn : null); const redraw = () => paint(st); const own = g.hand; if (!own.includes(st.sel)) st.sel = null; const seatIndex = new Map(g.players.map((player, i) => [player.id, i]));
   const wide = el.clientWidth >= 640; const from = Math.max(0, g.ring.indexOf(ctx.id)); const around = [...g.ring.slice(from), ...g.ring.slice(0, from)].filter((id) => id !== ctx.id); const nameOf = (id) => g.players[seatIndex.get(id)]?.name || '';
   const mesa = table(wide, around.length, g.pool); const place = layout(g.chain, g.anchor, mesa.area); const passing = (id) => g.last?.type === 'pass' && g.last.by === id && g.last.n !== st.shouted; // el aviso sale una sola vez
   const sides = (st.sel && g.playable[st.sel]) || []; const put = (side) => { const tileId = st.sel; st.sel = null; ctx.send({ type: 'play', tileId, side, ...(g.free ? { flipped: Boolean(st.flip[tileId]) } : {}) }); };
   const myTurn = Object.keys(g.playable).length > 0; const slot = (side, double) => place.slots[side][double ? 1 : 0];
   const ghosts = sides.map((side) => { const pair = orient(g.chain, ends(st.sel), side, g.free, Boolean(st.flip[st.sel])); return { ...slot(side, pair[0] === pair[1]), side, pair, label: `Colocar ${spoken(st.sel)} ${!g.chain.length ? 'al centro' : side === 'left' ? `junto al ${g.chain[0].a}, al inicio` : `junto al ${g.chain.at(-1).b}, al final`}`, run: () => put(side) }; });
   const marks = play && g.chain.length ? ['left', 'right'].filter((side) => !sides.includes(side)).map((side) => ({ ...slot(side, false), side, value: side === 'left' ? g.chain[0].a : g.chain.at(-1).b })) : [];
-  const backs = g.free && play && !ctx.watch && !st.sel ? [...new Set([g.chain[0], g.chain.at(-1)])].filter((tile) => tile?.owner === ctx.id).map((tile) => ({ id: tile.id, chosen: st.back === tile.id, label: `Recuperar ${spoken(tile.id)}`, run: () => { if (st.back === tile.id) { st.back = null; ctx.send({ type: 'recover', tileId: tile.id }); } else { st.back = tile.id; redraw(); } } })) : [];
+  const backs = g.free && !waiting && play && !ctx.watch && !st.sel ? [...new Set([g.chain[0], g.chain.at(-1)])].filter((tile) => tile?.owner === ctx.id).map((tile) => ({ id: tile.id, chosen: st.back === tile.id, label: `Recuperar ${spoken(tile.id)}`, run: () => { if (st.back === tile.id) { st.back = null; ctx.send({ type: 'recover', tileId: tile.id }); } else { st.back = tile.id; redraw(); } } })) : [];
   if (!backs.some((tile) => tile.id === st.back)) st.back = null;
   const draw = g.canDraw ? () => ctx.send({ type: 'draw' }) : null;
   const model = { variant: `${wide}-${around.length}`, wide, mesa, place, chain: g.chain, colored: st.colored, pool: g.pool, draw, urge: Boolean(draw) && !g.free, ghosts, marks, backs, last: g.last, me: ctx.id, round: g.round, ownPass: passing(ctx.id), myTurn: !g.free && g.turn === ctx.id, hand: own.length, watch: ctx.watch,
-    seats: around.map((id, i) => { const player = g.players[seatIndex.get(id)]; return { ...mesa.seats[i], id, name: player.name, index: seatIndex.get(id), count: player.count, out: player.out, active: !g.free && g.turn === id, passed: passing(id) }; }) };
+    seats: around.map((id, i) => { const player = g.players[seatIndex.get(id)]; return { ...mesa.seats[i], id, name: player.name, index: seatIndex.get(id), count: player.count, out: player.out, active: turn === id, passed: passing(id) }; }) };
   const view = ctx.tres ? { board: board3d(el, 'domino', model, 'Mesa de dominó'), animate() {} } : flat(st, model);
   const frame = frameOf(el, (board, zoom) => { board.style.transform = zoom.k > 1 ? `translate(${(0.5 - zoom.x * zoom.k) * 100}%, ${(0.5 - zoom.y * zoom.k) * 100}%) scale(${zoom.k})` : ''; }); if (frame.node.firstElementChild !== view.board) frame.node.replaceChildren(view.board); frame.reset(g.round); frame.apply();
   const tap = (id) => {
     const at = g.playable[id]; if (!at) { if (myTurn) toast(g.must ? `Se abre con la ${spoken(g.must).toLowerCase()}` : 'Esa ficha no encaja'); else if (g.canDraw) toast('Ninguna encaja: roba del pozo'); return; }
     if (st.sel === id && at.length === 1) { put(at[0]); return; } st.sel = st.sel === id ? null : id; redraw();
   };
-  const hand = h('div', { class: `dm-rack${myTurn || g.canDraw || g.canPass ? ' mine' : ''}${own.length > 14 ? ' many' : ''}`, role: 'group', 'aria-label': 'Tu mano' }, own.length ? own.map((id) => { const pair = ends(id); const can = Boolean(g.playable[id]); return h('button', { type: 'button', class: `dm-tile${st.sel === id ? ' sel' : ''}${can && !g.free ? ' can' : ''}${!can && !g.free && (myTurn || g.canDraw || g.canPass) ? ' dim' : ''}`, 'data-k': `h-${id}`, 'data-m': `h-${id}`, 'data-from': '.zoom-view', 'aria-pressed': String(st.sel === id), 'aria-label': spoken(id), html: face(st.flip[id] ? pair.reverse() : pair, st.colored), onclick: () => tap(id) }); }) : h('p', {}, 'Sin fichas'));
+  const hand = h('div', { class: `dm-rack${myTurn || g.canDraw || g.canPass ? ' mine' : ''}${own.length > 14 ? ' many' : ''}`, role: 'group', 'aria-label': 'Tu mano' }, own.length ? own.map((id) => { const pair = ends(id); const can = Boolean(g.playable[id]); return h('button', { type: 'button', class: `dm-tile${st.sel === id ? ' sel' : ''}${can && !g.free ? ' can' : ''}${waiting || (!can && !g.free && (myTurn || g.canDraw || g.canPass)) ? ' dim' : ''}`, 'data-k': `h-${id}`, 'data-m': `h-${id}`, 'data-from': '.zoom-view', 'aria-pressed': String(st.sel === id), 'aria-disabled': waiting ? 'true' : undefined, 'aria-label': spoken(id), html: face(st.flip[id] ? pair.reverse() : pair, st.colored), onclick: () => tap(id) }); }) : h('p', {}, 'Sin fichas'));
   const big = (key, label, html, run, primary = true) => h('button', { type: 'button', class: `btn${primary ? ' primary' : ''}`, 'data-k': key, html, onclick: run }, h('span', {}, label));
   const main = !play || ctx.watch ? null : g.free ? toolbar(
-    iconButton('draw', `Robar del pozo (${g.pool})`, draw, { html: ICON.pile, disabled: !draw }), iconButton('skip', 'Pasar', () => ctx.send({ type: 'pass' }), { html: ICON.pass }),
+    iconButton('draw', `Robar del pozo (${g.pool})`, draw, { html: ICON.pile, disabled: !draw }), iconButton('skip', 'Pasar', () => ctx.send({ type: 'pass' }), { html: ICON.pass, disabled: waiting }),
     iconButton('flip', 'Voltear la ficha elegida', () => { st.flip[st.sel] = !st.flip[st.sel]; redraw(); }, { html: ICON.flip, disabled: !st.sel }), iconButton('undo', 'Deshacer', () => ctx.send({ type: 'undo' }), { disabled: !g.canUndo }),
     iconButton('count', 'Contar la mano', () => ctx.send({ type: 'count' }), { html: ICON.sum, disabled: !g.canCount, primary: g.canCount }), g.host === ctx.id ? iconButton('shuffle', 'Repartir de nuevo', () => ctx.send({ type: 'deal' })) : null)
     : g.canDraw ? big('draw', 'Robar', ICON.pile, draw) : g.canPass ? big('pass', 'Paso', ICON.pass, () => ctx.send({ type: 'pass' })) : null;

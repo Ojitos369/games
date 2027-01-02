@@ -86,6 +86,14 @@ test('ajustes: meta y parejas; reiniciar los conserva', () => {
   const s = init(people(4), false); action(s, 'p0', { type: 'config', goal: 50, pairs: true }); assert.equal(s.pairs, true); sound(s); const again = init(people(4), false, s); assert.equal(again.goal, 50); assert.equal(again.pairs, true); assert.equal(init(people(3), false, s).pairs, false);
   s.scores.p0 = 60; s.goal = 100; assert.throws(() => action(s, 'p0', { type: 'config', goal: 50 }), /llegó/);
 });
+test('ajustes en parejas: la meta cambia aunque alguien se haya retirado', () => {
+  const s = init(people(4), false, undefined, { pairs: true, goal: 100 }); retire(s, 'p3'); action(s, 'p0', { type: 'config', goal: 150, pairs: true }); assert.equal(s.goal, 150); assert.equal(s.pairs, true); action(s, 'p0', { type: 'config', goal: 200 }); assert.equal(s.goal, 200);
+  action(s, 'p0', { type: 'config', pairs: false }); assert.throws(() => action(s, 'p0', { type: 'config', pairs: true }), /cuatro/);
+});
+test('cada reparto se distingue del anterior aunque vuelva a ser la mano 1', () => {
+  const s = init(people(4), true); const round = () => view(s, 'p0').round; const first = round(); action(s, 'p0', { type: 'play', tileId: s.hands.p0[0], side: 'right' }); action(s, 'p0', { type: 'undo' }); assert.equal(round(), first);
+  action(s, 'p0', { type: 'config', pairs: true }); assert.equal(s.hand, 1); const second = round(); assert.notEqual(second, first); assert.notEqual(view(init(people(4), true, s), 'p0').round, second);
+});
 test('una sola persona puede practicar manos completas', () => { const s = init(people(1), false); for (let i = 0; i < 400; i++) { step(s); sound(s); } assert.ok(s.hand > 3); });
 test('libre: cualquiera coloca, recupera, roba, pasa, deshace, ajusta y cuenta sin duplicar', () => {
   const s = init(people(3), true); assert.equal(view(s, 'p0').turn, null); const start = JSON.stringify(s.hands);
