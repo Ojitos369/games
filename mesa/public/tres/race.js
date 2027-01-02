@@ -2,18 +2,26 @@
 // Una casilla mide 1 unidad: layout() usa 100. La cara de arriba del tablero está en y=0.
 import { THREE, canvasTexture, pawnGeometry, slab } from './escena.js';
 import { figureGeometry, figureMaterial, figureSpec } from './figuras.js';
+import { emojiOf } from '../fichas.js';
+import { follows } from '../tres.js';
 import { inkOn } from '../ui.js';
 const TOP = { cell: 0.16, home: 0.15, goal: 0.34 };
 const SIZE = 0.37; // radio de un peón solo
 const LIFT = 0.3; // altura del peón elegido
 const TRIP = 900; // duración máxima de un recorrido
 const HOPS = 12; // saltos visibles como mucho; en tramos más largos se brincan casillas
+const PACE = 230; const LONGEST = 4000; const WALK = 50; // con la cámara detrás: milisegundos por salto, por recorrido y saltos como mucho
+const COME = 420; const STAY = 700; // lo que la ficha espera a la cámara al salir y lo que la cámara se queda al llegar
+const SINK = 0.6; // la cámara apunta más abajo que la ficha: así queda sobre el dado y no detrás
+const SIDEWAYS = ['moto', 'carrito', 'colibri', 'gato', 'perro']; // modelos que miran a +X; los demás, a +Z
 // Peones por casilla: [tamaño, lugares]. Con más de cuatro se ven tres y un contador.
 const STACK = { 1: [1, [[0, 0]]], 2: [0.68, [[-0.25, 0], [0.25, 0]]], 3: [0.6, [[-0.23, -0.2], [0.23, -0.2], [0, 0.22]]], 4: [0.56, [[-0.23, -0.22], [0.23, -0.22], [-0.23, 0.22], [0.23, 0.22]]] };
 const polygon = (points) => new THREE.ShapeGeometry(new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y)))).rotateX(-Math.PI / 2);
 
 export function create(stage) {
-  const { scene } = stage; const pawns = new Map(); const badges = new Map(); let board = null; let dark = null; let chosen = '';
+  // A lo alto sobra espacio: la mesa baja para que la lista de jugadores no tape una casa, sin encogerse. Acostado falta: sube hasta la orilla.
+  const inset = stage.inset; stage.inset = (next) => { const list = document.querySelector('.hud-players')?.getBoundingClientRect().bottom || 0; inset({ ...next, top: innerHeight < 480 ? 12 : Math.max(next.top, Math.min(list + 4, innerHeight - next.bottom - innerWidth)) }); };
+  const { scene } = stage; const pawns = new Map(); const badges = new Map(); let board = null; let dark = null; let chosen = ''; let live = null; stage.turns = true;
   const spot = ([x, z], y, dx = 0, dz = 0) => new THREE.Vector3(x / 100 + dx, y, z / 100 + dz);
   const matte = () => stage.material(0xffffff, { roughness: 0.9 });
   const mark = new THREE.MeshBasicMaterial(); // elegido y destino: color de la tinta, que contrasta con los doce
@@ -46,9 +54,9 @@ export function create(stage) {
     const check = mesh(polygon([[-0.34, 0.02], [-0.25, 0.11], [-0.08, -0.06], [0.27, 0.29], [0.36, 0.2], [-0.08, -0.24]]), new THREE.MeshBasicMaterial(), new THREE.Vector3(0, TOP.goal + 0.012, 0)); check.scale.setScalar(inner < 2 ? 0.85 : 1.9);
     const goalTarget = ring(radius, 0.08); goalTarget.position.y = TOP.goal;
     const zones = new Map([...map.ring.map((place, cell) => [`p${cell}`, zone(place)]), ...g.players.flatMap((player, index) => map.lanes[player.arm].map((place, step) => [`l${index}-${step}`, zone(place)]))]);
-    board = { body, track, cells, homes, slots, arrows, goal, check, targets: [], goalTarget, zones, paints: g.players.map(() => stage.material(0xffffff, { roughness: 0.42 })), pawn: pawnGeometry(), foot: new THREE.CylinderGeometry(1, 1.08, 0.36, 40).translate(0, 0.18, 0), halo: new THREE.TorusGeometry(1.2, 0.17, 10, 40).rotateX(Math.PI / 2).translate(0, 0.1, 0) };
-    // En tres cuartos las esquinas del tablero quedan vacías: se encuadra un poco por dentro para verlo más grande.
-    stage.frame({ width: half * (map.square ? 1.86 : 1.66), depth: half * 2, height: 0.3, tilt: 60, y: half * -0.17, aspect: 1.1 });
+    const drop = ring(0.47, 0.07);
+    board = { body, drop, track, cells, homes, slots, arrows, goal, check, targets: [], goalTarget, zones, paints: g.players.map(() => stage.material(0xffffff, { roughness: 0.42 })), pawn: pawnGeometry(), foot: new THREE.CylinderGeometry(1, 1.08, 0.36, 40).translate(0, 0.18, 0), halo: new THREE.TorusGeometry(1.2, 0.17, 10, 40).rotateX(Math.PI / 2).translate(0, 0.1, 0) };
+    stage.frame({ width: half * (map.square ? 1.94 : 1.92), depth: half * 2, height: 0.3, tilt: 60, y: half * -0.17 });
   }
   function paint({ g }) {
     const tint = stage.css('--bg'); const now = tint.r * 0.3 + tint.g * 0.59 + tint.b * 0.11 < 0.22; const colors = g.players.map((player) => player.color).join() + tint.getHexString(); if (now === dark && colors === chosen) return; dark = now; chosen = colors;
@@ -65,17 +73,62 @@ export function create(stage) {
     const pale = stage.css('--gb'); board.goal.material.color.copy(dark ? mix(surface, game, 0.55) : mix(pale, ink, 0.06)); board.check.material.color.copy(dark ? pale : game);
   }
 
+  /** Lugar [x, z] de una posición del recorrido, de 0 a la meta. */
+  const cellAt = ({ g, map, cellOf }, player, pos) => (pos < g.ring ? map.ring[cellOf({ player, pos })] : pos < g.max ? map.lanes[g.players[player].arm][pos - g.ring] : map.goals[g.players[player].arm]);
+  const yaw = (angle) => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), angle);
+  /** Giro para que una figura mire hacia (x, z). Un emoji es plano: siempre da la cara a la cámara. */
+  const facing = (figure, x, z, ride) => (!figure ? yaw(0) : emojiOf(figure) ? yaw(ride ? Math.atan2(-x, -z) : 0) : yaw(Math.atan2(x, z) - (SIDEWAYS.includes(figure) ? Math.PI / 2 : 0) - figureSpec(figure).turn));
+  /** Cómo queda una ficha quieta: en casa hacia el jugador; en el recorrido, hacia donde sigue. */
+  const rest = (model, player, pos) => { if (pos < 0) return yaw(0); const from = Math.min(pos, model.g.max - 1); const [x, z] = cellAt(model, player, from); const [u, v] = cellAt(model, player, from + 1); return facing(model.g.players[player].figure, u - x, v - z); };
   /** Casillas que pisa un peón entre dos posiciones, sin contar el destino. Volver a casa es un solo salto. */
-  function steps({ g, map, cellOf }, player, from, to) {
+  function steps(model, player, from, to, most) {
     if (to < 0) return []; const way = Math.sign(to - from); const list = [];
-    for (let pos = from + way; pos !== to; pos += way) if (pos >= 0 && pos < g.max) list.push(spot(pos < g.ring ? map.ring[cellOf({ player, pos })] : map.lanes[g.players[player].arm][pos - g.ring], TOP.cell));
-    const stride = Math.ceil((list.length + 1) / HOPS); return list.filter((_, index) => (list.length - index) % stride === 0);
+    for (let pos = from + way; pos !== to; pos += way) if (pos >= 0 && pos < model.g.max) list.push(spot(cellAt(model, player, pos), TOP.cell));
+    const stride = Math.ceil((list.length + 1) / most); return list.filter((_, index) => (list.length - index) % stride === 0);
   }
   /** Un salto por punto; cada uno reparte el tiempo que queda para no pasarse aunque se pierdan cuadros. */
-  function hop(pawn) {
+  function hop(pawn, delay = 0) {
     while (pawn.route.length > 1 && (pawn.until - performance.now()) / pawn.route.length < 50) pawn.route.shift(); // equipo lento: brinca casillas
-    const next = pawn.route.shift(); if (!next) return; const left = pawn.route.length + 1; const far = pawn.node.position.distanceTo(next); const ms = Math.max(16, Math.min(left === 1 && far > 1.6 ? 520 : 170, (pawn.until - performance.now()) / left));
-    stage.tween(pawn.node, { position: next, scale: left === 1 ? pawn.size : SIZE }, { ms, arc: Math.min(1.8, 0.3 + far * 0.22), done: () => hop(pawn) });
+    const next = pawn.route.shift(); if (!next) { arrive(pawn); return; } const left = pawn.route.length + 1; const from = pawn.node.position; const far = from.distanceTo(next); const ms = Math.max(16, Math.min(left === 1 && far > 1.6 ? 520 : pawn.ride ? PACE : 170, (pawn.until - performance.now()) / left));
+    stage.tween(pawn.node, { position: next, scale: left === 1 ? pawn.size : SIZE, quaternion: left === 1 && !pawn.ride ? pawn.face : facing(pawn.figure, next.x - from.x, next.z - from.z, pawn.ride) }, { ms, delay, arc: Math.min(pawn.ride ? 0.6 : 1.8, 0.3 + far * 0.22), done: () => hop(pawn) });
+  }
+  const settle = (pawn, ms) => stage.tween(pawn.node, { position: pawn.at, scale: pawn.size, quaternion: pawn.face }, { ms, done: () => arrive(pawn) });
+  const leave = (pawn) => { clearTimeout(pawn.timer); pawn.ride?.leave(); pawn.ride = null; };
+  /** Ya llegó: la cámara se queda un momento y vuelve a la mesa; la ficha toma su postura de reposo. */
+  function arrive(pawn) { if (!pawn.ride) return; clearTimeout(pawn.timer); pawn.timer = setTimeout(() => { leave(pawn); if (!pawn.held && !pawn.route.length) settle(pawn, 420); }, STAY); }
+  /** Recorre el camino hasta su nueva posición. La cámara va detrás solo si avanza. */
+  function walk(model, pawn, player, from, to) {
+    const ride = follows() && to > from && to > 0; pawn.route = [...steps(model, player, from, to, ride ? WALK : HOPS), pawn.at]; if (!ride) leave(pawn);
+    clearTimeout(pawn.timer); const wait = ride && !pawn.ride ? COME : 0; if (wait) { const way = pawn.route[0].clone().sub(pawn.node.position); const { node } = pawn; node.add(pawn.aim ||= new THREE.Object3D()); pawn.aim.position.y = (TOP.cell - SINK - node.position.y) / node.scale.x; pawn.ride = stage.follow(pawn.aim, { size: 1.1, dir: way, hold: 0 }); }
+    const ms = ride ? wait + Math.min(LONGEST, pawn.route.length * PACE) : TRIP; pawn.until = performance.now() + ms; model.busy(ms + (ride ? STAY + 500 : 0)); hop(pawn, wait);
+  }
+
+  /** Destino de una ficha suelta en un punto de la mesa: {pos, at, size}, o null si no hay nada cerca. */
+  function landing({ g, map, first }, player, point) {
+    if (!point) return null; const [x, z] = [point.x * 100, point.z * 100]; const gap = ([u, v]) => Math.hypot(u - x, v - z); const home = map.homes[g.players[player].arm].center;
+    if (gap([0, 0]) < map.inner - 22) return { pos: g.max, at: [0, 0], y: TOP.goal, size: map.inner / 100 - 0.22 }; if (gap(home) < map.house) return { pos: -1, at: home, y: TOP.home, size: map.house / 100 };
+    const all = [...map.ring.map((at, cell) => ({ at, pos: (cell - first(player) + g.ring) % g.ring })), ...map.lanes[g.players[player].arm].map((at, step) => ({ at, pos: g.ring + step }))];
+    const best = all.reduce((a, b) => (gap(b.at) < gap(a.at) ? b : a)); return gap(best.at) < 90 ? { ...best, y: TOP.cell, size: 0.47 } : null;
+  }
+  /** Llevar una ficha: entre varias encimadas, la más cercana a donde se tocó. */
+  function carry(list) {
+    if (!live.drag || !list.length) return undefined; let piece = null; let pawn = null;
+    const show = (to) => { board.drop.visible = Boolean(to); if (to) { board.drop.position.copy(spot(to.at, to.y)); board.drop.scale.setScalar(to.size / 0.47); } };
+    const done = () => { pawn.held = false; pawn.halo.visible = live.picked(piece); show(null); };
+    return {
+      start(_, [x, y]) {
+        const r = stage.box.getBoundingClientRect(); const away = (item) => { const p = pawns.get(`${item.player}-${item.piece}`).node.position.clone(); p.y += 0.4; p.project(stage.camera); return Math.hypot(((p.x + 1) / 2) * r.width + r.left - x, ((1 - p.y) / 2) * r.height + r.top - y); };
+        piece = list.filter((item) => pawns.get(`${item.player}-${item.piece}`).node.visible).reduce((a, b) => (away(b) < away(a) ? b : a)); pawn = pawns.get(`${piece.player}-${piece.piece}`);
+        leave(pawn); pawn.route = []; pawn.held = true; pawn.halo.visible = true; stage.tween(pawn.node, { scale: SIZE * 1.15 }, { ms: 120 });
+      },
+      move(point) { if (point) pawn.node.position.set(point.x, 0.75, point.z); show(landing(live, piece.player, point)); },
+      drop(point) {
+        done(); const to = landing(live, piece.player, point); if (!to || to.pos === pawn.pos || !live.drag) { settle(pawn, 240); return; }
+        pawn.dropped = to.pos; stage.tween(pawn.node, { position: spot(to.pos < 0 || to.pos === live.g.max ? [pawn.node.position.x * 100, pawn.node.position.z * 100] : to.at, to.y) }, { ms: 160 }); live.drag(piece, to.pos);
+        const mine = pawn; clearTimeout(mine.timer); mine.timer = setTimeout(() => { if (mine.dropped === undefined) return; mine.dropped = undefined; settle(mine, 300); }, 3000); // el servidor no lo aceptó
+      },
+      cancel() { done(); settle(pawn, 200); },
+    };
   }
   const skins = new Map(); const skin = (name) => { if (!skins.has(name)) skins.set(name, figureMaterial(stage, name)); return skins.get(name); };
   /** Viste la ficha: peón clásico, o la figura elegida sobre una base del color de su dueño. */
@@ -85,13 +138,16 @@ export function create(stage) {
   }
   /** Deja un peón en su sitio: la primera vez sin animar; después salta si avanzó o se acomoda si cambió su grupo. */
   function place(model, { player, piece, pos }, at, size, shown = true) {
-    const id = `${player}-${piece}`; let pawn = pawns.get(id); const chosen = Boolean(model.same(model.sel, { player, piece })); if (chosen) at.y += LIFT; size *= SIZE * (chosen ? 1.1 : 1);
+    const id = `${player}-${piece}`; let pawn = pawns.get(id); const chosen = Boolean(model.same(model.sel, { player, piece })); if (chosen) at.y += LIFT; size *= SIZE * (chosen ? 1.1 : 1); const face = rest(model, player, pos);
     if (!pawn) {
-      const node = new THREE.Group(); const body = new THREE.Mesh(board.pawn, board.paints[player]); body.castShadow = body.receiveShadow = true; const halo = new THREE.Mesh(board.halo, mark); node.add(body, halo); node.position.copy(at); node.scale.setScalar(size); scene.add(node);
-      pawn = { node, body, halo, figure: null, pos, at, size, route: [] }; pawns.set(id, pawn);
-    } else if (pawn.pos !== pos) { pawn.route = [...steps(model, player, pawn.pos, pos), at]; pawn.until = performance.now() + TRIP; Object.assign(pawn, { pos, at, size }); hop(pawn); }
-    else if (!pawn.at.equals(at) || pawn.size !== size) { const busy = pawn.route.length; Object.assign(pawn, { at, size }); if (busy) pawn.route[busy - 1] = at; else stage.tween(pawn.node, { position: at, scale: size }, { ms: 220 }); }
-    dress(pawn, model.g.players[player].figure); pawn.halo.visible = model.picked({ player, piece }); pawn.node.visible = shown; return pawn.node;
+      const node = new THREE.Group(); const body = new THREE.Mesh(board.pawn, board.paints[player]); body.castShadow = body.receiveShadow = true; const halo = new THREE.Mesh(board.halo, mark); node.add(body, halo); node.position.copy(at); node.scale.setScalar(size); node.quaternion.copy(face); scene.add(node);
+      pawn = { node, body, halo, figure: null, pos, at, size, face, route: [] }; pawns.set(id, pawn);
+    } else {
+      const from = pawn.pos; const moved = from !== pos; const still = !moved && pawn.at.equals(at) && pawn.size === size && pawn.face.equals(face); Object.assign(pawn, { pos, at, size, face });
+      if (moved) { const dropped = pawn.dropped === pos; pawn.dropped = undefined; if (pawn.held) leave(pawn); else if (dropped) settle(pawn, 200); else walk(model, pawn, player, from, pos); } // la que solté yo ya está ahí
+      else if (!still && !pawn.held && pawn.dropped === undefined) { if (pawn.route.length) pawn.route[pawn.route.length - 1] = at; else settle(pawn, 220); }
+    }
+    dress(pawn, model.g.players[player].figure); pawn.halo.visible = Boolean(pawn.held) || model.picked({ player, piece }); pawn.node.visible = shown; return pawn.node;
   }
   function badge(key, place, count) {
     const old = badges.get(key); if (old?.count === count) return; if (old) { stage.free(old.node); badges.delete(key); } if (!count) return;
@@ -107,24 +163,25 @@ export function create(stage) {
 
   return {
     update(model) {
-      const { g, map, picked, zones } = model; if (!board) build(model); paint(model);
-      const touch = (object, { key, label, run }) => stage.button(object, { key, label, run });
+      live = model; const { g, map, picked, zones } = model; if (!board) build(model); paint(model);
+      const touch = (object, { key, label, run }, list = []) => stage.button(object, { key, label, run, grab: carry(list) });
       g.players.forEach((player, index) => { if (zones.open[index]) touch(board.homes[index].plate, zones.open[index]); });
-      for (const item of zones.homes) touch(place(model, item.piece, spot(map.homes[g.players[item.piece.player].arm].slots[item.piece.piece], TOP.home), map.slot / 42), item);
+      for (const item of zones.homes) touch(place(model, item.piece, spot(map.homes[g.players[item.piece.player].arm].slots[item.piece.piece], TOP.home), map.slot / 42), item, [item.piece]);
       let aimed = 0; for (const { ring: node, ghost } of board.targets) node.visible = ghost.visible = false;
       for (const item of [...zones.ring, ...zones.lanes]) {
         const many = item.list.length > 4; const list = many ? [...item.list].sort((a, b) => picked(b) - picked(a)) : item.list; const [size, places] = STACK[many ? 4 : list.length] || [0, []];
         list.forEach((piece, index) => { const shown = !many || index < 3; const [dx, dz] = places[shown ? index : 3]; place(model, piece, spot(item.at, TOP.cell, dx, dz), size, shown); });
         badge(item.key, item.at, many ? list.length - 3 : 0); if (item.start !== undefined) board.arrows[item.start].visible = !list.length;
         for (const aim of item.aims) aimAt(aimed++, item.at, aim, !list.length, g.players[aim.player].figure);
-        const node = board.zones.get(item.key); node.children[1].scale.y = list.length ? size * SIZE * 2.6 + TOP.cell : 0.01; touch(node, item);
+        const node = board.zones.get(item.key); node.children[1].scale.y = list.length ? size * SIZE * 2.6 + TOP.cell : 0.01; touch(node, item, item.list);
       }
       // En la meta caben todos: cada jugador junta los suyos frente a su camino, de dos en dos.
       const reach = map.inner / 100; const gap = reach < 2 ? 0.19 : 0.3; const size = reach < 2 ? 0.5 : 0.74;
       const ranks = new Map(); // se ven cuatro por color, primero las elegidas; las demás van en el contador
-      for (const piece of [...zones.goal.list].sort((a, b) => picked(b) - picked(a))) { const rank = ranks.get(piece.player) || 0; ranks.set(piece.player, rank + 1); const turn = map.turns[g.players[piece.player].arm]; const side = (rank % 2 ? 1 : -1) * gap; const out = reach - 0.3 - gap - size * SIZE + (rank % 4 < 2 ? 1 : -1) * gap; place(model, piece, new THREE.Vector3(out * Math.sin(turn) + side * Math.cos(turn), TOP.goal, side * Math.sin(turn) - out * Math.cos(turn)), size, rank < 4); }
+      for (const piece of [...zones.goal.list].sort((a, b) => picked(b) - picked(a))) { const rank = ranks.get(piece.player) || 0; ranks.set(piece.player, rank + 1); const turn = map.turns[g.players[piece.player].arm]; const side = (rank % 2 ? 1 : -1) * gap; const out = reach - 0.3 - gap - size * SIZE + (rank % 4 < 2 ? 1 : -1) * gap; const node = place(model, piece, new THREE.Vector3(out * Math.sin(turn) + side * Math.cos(turn), TOP.goal, side * Math.sin(turn) - out * Math.cos(turn)), size, rank < 4); if (rank < 4) touch(node, { key: `g${piece.player}-${piece.piece}`, label: `Ficha ${piece.piece + 1} de ${g.players[piece.player].name}, en la meta`, run: zones.goal.run }, [piece]); }
       g.players.forEach((player, index) => badge(`goal${index}`, map.goals[player.arm], Math.max(0, (ranks.get(index) || 0) - 4)));
       board.goalTarget.visible = zones.goal.target; touch(board.goal, zones.goal);
     },
+    dispose() { for (const pawn of pawns.values()) clearTimeout(pawn.timer); },
   };
 }

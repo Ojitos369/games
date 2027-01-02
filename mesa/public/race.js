@@ -1,10 +1,11 @@
-import { dialog, h, icon, iconButton, mount, playersBar, status, stepper, tint, toast, toolbar } from './ui.js';
-import { animalPicker, die, figureArt, press, s } from './pawboard.js';
+import { animalIcon, dialog, h, iconButton, stepper, tint, toast } from './ui.js';
+import { animalPicker, die, s } from './pawboard.js';
+import { edge, hud, rule, tally } from './marco.js';
+import { figureButton } from './paw.js';
 import { TRACKS, layout } from './race-mapa.js';
-import { board3d, close3d } from './tres.js';
+import { board3d } from './tres.js';
 import { frameOf } from './zoom.js';
 const local = new WeakMap();
-const SPREAD = { 1: [[0, 0]], 2: [[-21, 0], [21, 0]], 3: [[-20, -18], [20, -18], [0, 20]], 4: [[-20, -20], [20, -20], [-20, 20], [20, 20]] };
 
 /** Color libre para el tuyo y los que no tienen dueño: con el selector o escribiendo el hex. */
 function colorsDialog(g, ctx) {
@@ -31,7 +32,7 @@ function tracksDialog(g, ctx) {
 }
 export function render(el, g, ctx) {
   const st = local.get(el) || {}; local.set(el, st); if (st.deal !== ctx.deal) { st.deal = ctx.deal; st.sel = g.picks[ctx.id] || null; } if (ctx.watch) st.sel = null;
-  const shape = `${g.arms}-${g.side}-${g.track}`; if (st.arms && st.arms !== shape) { st.sel = null; close3d(); } st.arms = shape; // otro tablero: la escena 3D se vuelve a armar
+  const shape = `${g.arms}-${g.side}-${g.track}`; if (st.arms && st.arms !== shape) st.sel = null; st.arms = shape;
   const people = g.players.filter((player) => !player.vacant).length; const least = Math.max(4, people);
   const own = g.players.findIndex((player) => player.id === ctx.id); const map = layout(g.arms, g.players[own]?.arm, g.side, g.track);
   const sel = st.sel; const at = sel ? g.pieces[sel.player]?.[sel.piece] : null;
@@ -54,16 +55,11 @@ export function render(el, g, ctx) {
     if (sel && !pool.some((piece) => same(piece, sel))) return to === null ? undefined : move(sel, to);
     if (pool.length > 1) pickOne(pool); else if (pool.length) choose(same(pool[0], sel) ? null : pool[0]);
   };
-  const pawn = ([x, y], piece, size = 1) => s('g', { 'data-m': `${piece.player}-${piece.piece}` }, s('g', { class: `pawn${same(piece, sel) ? ' selected' : picked(piece) ? ' picked' : ''}`, style: tint(piece.player), transform: `translate(${x} ${y}) scale(${size})` }, s('circle', { r: 36 }), ...(g.players[piece.player].figure ? [s('circle', { r: 28, class: 'pawn-plate' }), figureArt(g.players[piece.player].figure, 56)] : [s('circle', { r: 15, class: 'pawn-top' })])));
-  const text = ([x, y], value, name, player) => s('text', { x, y, class: name, style: player === undefined ? undefined : tint(player) }, String(value));
-  const stack = ([x, y], list) => { const shown = list.length > 4 ? [...list].sort((a, b) => picked(b) - picked(a)).slice(0, 3) : list; const places = SPREAD[list.length > 4 ? 4 : list.length] || [];
-    return [...shown.map((piece, index) => pawn([x + places[index][0], y + places[index][1]], piece, [1, 1, 0.62, 0.56, 0.54][Math.min(4, list.length)])), list.length > 4 ? text([x + 21, y + 22], `+${list.length - 3}`, 'race-more') : null]; };
   const names = (list) => (list.length ? `: ${list.map((piece) => `${g.players[piece.player].name} ${piece.piece + 1}`).join(', ')}` : '');
-  const button = (key, name, label, run, ...children) => { const node = s('g', { class: name, role: 'button', tabindex: 0, 'data-k': key, 'aria-label': label }, ...children); press(node, run); return node; };
 
   const goal = sel ? (at < 0 ? 0 : g.die ? Math.min(g.max, at + g.die) : null) : null;
   const starts = new Map(g.players.map((player, index) => [first(index), index]));
-  // Zonas que se tocan, con su texto y su efecto: las mismas para el tablero plano y el 3D.
+  // Zonas que se tocan, con su texto y su efecto.
   const zones = {
     open: g.players.map((player, index) => (sel?.player === index && at !== -1 ? { key: `h${index}`, label: `Casa de ${player.name}`, run: () => move(sel, -1) } : null)),
     homes: all.filter((piece) => piece.pos === -1).map((piece) => ({ key: `h${piece.player}-${piece.piece}`, piece, label: `Ficha ${piece.piece + 1} de ${g.players[piece.player].name}, en casa`, run: () => (zones.open[piece.player] ? move(sel, -1) : choose(same(piece, sel) ? null : piece)) })),
@@ -74,51 +70,28 @@ export function render(el, g, ctx) {
   };
   const arrived = all.filter((piece) => piece.pos === g.max);
   zones.goal = { key: 'goal', list: arrived, target: aims.some((aim) => aim.pos === g.max), label: `Meta${names(arrived)}`, run: () => tap(arrived, g.max) };
-  const ghosts = ([x, y], list) => list.map((aim) => s('circle', { cx: x, cy: y, r: 34, class: 'race-ghost', style: tint(aim.player) }));
-  const flat = () => {
-    const board = s('svg', { viewBox: `${-map.half} ${-map.half} ${map.half * 2} ${map.half * 2}`, class: `race-board arms-${g.arms}`, role: 'group', 'aria-label': 'Tablero' },
-      s('polygon', { class: 'race-path', points: map.ring.map((point) => point.map(Math.round).join()).join(' ') }));
-    g.players.forEach((player, index) => { // casas
-      const { center: [cx, cy], slots } = map.homes[player.arm];
-      const home = s('g', { class: 'race-home', style: tint(index) }, s('circle', { cx, cy, r: map.house }));
-      if (zones.open[index]) { home.setAttribute('class', 'race-home open'); press(home, zones.open[index].run); }
-      slots.forEach((slot, piece) => { const item = zones.homes.find((candidate) => candidate.key === `h${index}-${piece}`); home.append(s('circle', { cx: slot[0], cy: slot[1], r: map.slot, class: 'race-slot' }));
-        if (item) home.append(button(item.key, 'race-piece', item.label, item.run, pawn(slot, item.piece, map.slot / 42))); });
-      board.append(home);
-    });
-    for (const { key, at: [cx, cy], list, start, aims: here, label, run } of zones.ring) {
-      const arrow = start !== undefined && !list.length ? s('path', { class: 'race-arrow', d: 'M0 20V-18M-15 -4 0 -19 15 -4', transform: `translate(${cx} ${cy}) rotate(${(map.heads[g.players[start].arm] * 180) / Math.PI})` }) : null;
-      const node = button(key, `race-cell${start !== undefined ? ' start' : ''}${here.length ? ' target' : ''}`, label, run, s('circle', { cx, cy, r: 50, class: 'race-hit' }), s('circle', { cx, cy, r: 44 }), arrow, ...ghosts([cx, cy], here), ...stack([cx, cy], list));
-      if (start !== undefined) node.setAttribute('style', tint(start));
-      board.append(node);
-    }
-    for (const { key, at: [cx, cy], list, owner, aims: here, label, run } of zones.lanes) { // camino final
-      const node = button(key, `race-cell lane${here.length ? ' target' : ''}`, label, run, s('circle', { cx, cy, r: 50, class: 'race-hit' }), s('circle', { cx, cy, r: 44 }), ...ghosts([cx, cy], here), ...stack([cx, cy], list));
-      node.setAttribute('style', tint(owner)); board.append(node);
-    }
-    const check = s('g', { class: 'race-check', transform: 'translate(-34 -34) scale(2.85)' }); check.innerHTML = icon('check').replace(/<\/?svg[^>]*>/g, '');
-    board.append(button('goal', `race-goal${zones.goal.target ? ' target' : ''}`, zones.goal.label, zones.goal.run, s('circle', { r: map.inner - 22 }), check,
-      ...g.players.flatMap((player, index) => { const list = arrived.filter((piece) => piece.player === index); const spot = map.goals[player.arm]; return list.length ? [pawn(spot, list.find((piece) => same(piece, sel)) || list[0], 0.9), text([spot[0], spot[1] + 2], list.length, 'race-count', index)] : []; })));
-    return board;
-  };
 
   // Un solo botón para el siguiente paso importante: salir de casa, entrar al camino final o llegar a la meta.
-  const actor = sel || all.find((piece) => piece.player === own && piece.pos === -1); const from = actor ? g.pieces[actor.player][actor.piece] : null;
-  const next = from === null || from === g.max ? null : from < 0 ? 0 : from < g.ring ? g.ring : g.max;
+  const next = !sel || at === g.max ? null : at < 0 ? 0 : at < g.ring ? g.ring : g.max;
   const tipNext = next === g.ring ? 'Entrar a su camino final' : next === g.max ? 'Meter a la meta' : 'Sacar de casa';
-  const none = !sel; const winner = g.winner === null || g.winner === undefined ? null : g.players[g.winner];
-  // El marco del tablero vive entre dibujos para no cortar un gesto a medias.
-  const board = ctx.tres ? board3d(el, 'race', { g, map, sel, same, picked, cellOf, zones, tap, choose, move }, 'Tablero') : flat();
-  const frame = frameOf(el).show(board);
-  mount(el,
-    playersBar(g.players, { me: ctx.id, winner: winner?.id, hide: (player, index) => player.vacant && g.pieces[index].every((pos) => pos < 0), meta: (player, index) => `${g.pieces[index].filter((pos) => pos === g.max).length}/${g.pieces[index].length}` }),
-    frame.node,
-    h('div', { class: 'paw-controls' }, die(g.die, ctx.watch ? 'Dado' : 'Tirar dado', () => ctx.send({ type: 'roll' }), ctx.watch),
-      ctx.watch ? null : toolbar(iconButton('enter', tipNext, () => move(actor, next), { disabled: next === null }),
-        iconButton('send', g.die ? `Avanzar ${g.die}` : 'Avanzar lo que salga', () => move(sel, goal), { disabled: none || !g.die || at >= g.max, primary: !none && Boolean(g.die), label: !none && g.die ? String(g.die) : undefined }),
-        iconButton('left', 'Retroceder una', () => step(-1), { disabled: none || at < 0 }), iconButton('right', 'Avanzar una', () => step(1), { disabled: none || at >= g.max }),
-        iconButton('home', 'Regresar a casa', () => move(sel, -1), { disabled: none || at < 0 }), iconButton('undo', 'Deshacer', () => ctx.send({ type: 'undo' }), { disabled: !g.canUndo }))),
-    h('div', { class: 'race-options' }, ctx.watch ? null : h('div', { class: 'deck-row' }, least < 12 ? h('span', { class: 'race-set' }, h('b', {}, 'Colores'), stepper('colores del tablero', g.arms, least, 12, (arms) => ctx.send({ type: 'size', arms }))) : null, h('span', { class: 'race-set' }, h('b', {}, 'Largo'), stepper('casillas por brazo', g.side, 3, 7, (side) => ctx.send({ type: 'size', side }))), h('span', { class: 'race-set' }, iconButton('track', 'Cambiar pista', () => tracksDialog(g, ctx)), iconButton('palette', 'Cambiar colores', () => colorsDialog(g, ctx)), iconButton('figure', 'Elegir fichas', () => figuresDialog(g, ctx)))), frame.tools()),
-    status(winner ? (winner.id === ctx.id ? 'Ganaste' : `Ganó ${winner.name}`) : sel ? 'Toca a dónde va' : aims.length ? aims.map((aim) => `${g.players.find((player) => player.id === aim.by).name} eligió ${aim.by === g.players[aim.player].id ? 'su ficha' : `${g.players[aim.player].name},`} ${aim.piece + 1}`).join(' · ') : ctx.watch ? '' : 'Toca una ficha'),
-  );
+  const frame = frameOf(el); frame.reset(shape); frame.show(board3d(el, 'race', { variant: shape, g, map, sel, same, picked, cellOf, first, zones, drag: ctx.watch ? null : move, busy(ms) { st.until = performance.now() + ms; } }, 'Tablero'));
+  // El resultado espera a que la última ficha llegue.
+  const winner = g.winner === null ? null : g.players[g.winner]; if (!winner) st.seen = false;
+  clearTimeout(st.timer); const wait = winner ? (st.until || 0) - performance.now() : 0; if (wait > 0) st.timer = setTimeout(() => { if (el.isConnected) render(el, g, ctx); }, wait);
+  const sums = (index) => { const list = g.pieces[index]; const done = list.filter((pos) => pos === g.max).length; const home = list.filter((pos) => pos < 0).length; return [{ n: home, tone: 'home', tip: 'En casa' }, { n: list.length - home - done, tone: 'board', tip: 'En el tablero' }, { n: done, tone: 'done', tip: 'En la meta' }]; };
+  const chosenBy = (player) => { const pick = g.picks[player.id]; return pick ? rule('Ficha elegida', `${pick.piece + 1}${g.players[pick.player].id === player.id ? '' : ` de ${g.players[pick.player].name}`}`) : null; };
+  const room = { ...ctx.room, person: (player, close) => (player.vacant ? [] : ctx.room.person(player, close)) }; // un color sin dueño no es una persona
+  hud(el, { ...ctx, room }, { frame, players: g.players, winner: winner?.id, chase: true, note: sel ? 'Toca a dónde va' : undefined,
+    hide: (player, index) => player.vacant && g.pieces[index].every((pos) => pos < 0),
+    count: (player, index) => tally('figure', sums(index)),
+    detail: (player, index) => [...sums(index).map(({ n, tone, tip }) => rule(tip, h('span', { class: 'tally' }, h('b', { class: tone }, String(n))))), chosenBy(player)],
+    rules: () => (ctx.watch ? [] : [least < 12 ? rule('Colores', stepper('colores del tablero', g.arms, least, 12, (arms) => ctx.send({ type: 'size', arms }))) : null,
+      rule('Largo', stepper('casillas por brazo', g.side, 3, 7, (side) => ctx.send({ type: 'size', side }))), rule('Pista', iconButton('track', 'Cambiar pista', () => tracksDialog(g, ctx), { label: TRACKS[g.track] })),
+      rule('Color de cada jugador', iconButton('palette', 'Cambiar colores', () => colorsDialog(g, ctx), { label: 'Cambiar' }))]),
+    over: winner && !st.seen && wait <= 0 ? [h('h2', {}, winner.id === ctx.id ? '¡Ganaste!' : `Ganó ${winner.name}`), winner.figure ? animalIcon(winner.figure) : h('i', { class: 'race-dot', style: tint(g.winner) }), h('div', { class: 'race-over' }, iconButton('board', 'Ver el tablero', () => { st.seen = true; render(el, g, ctx); }), ctx.room.restart ? iconButton('restart', 'Otra partida', ctx.room.restart, { primary: true, label: 'Otra partida' }) : null)] : null,
+    left: ctx.watch ? null : figureButton(g.players[own]?.figure, () => figuresDialog(g, ctx)),
+    call: [h('i', { class: 'race-space' }), ...(sel ? [edge('home', 'Regresar a casa', () => move(sel, -1), { disabled: at < 0 }), edge('left', 'Retroceder una', () => step(-1), { disabled: at < 0 }), edge('right', 'Avanzar una', () => step(1), { disabled: at >= g.max }),
+      edge('send', g.die ? `Avanzar ${g.die}` : 'Avanzar lo que salga en el dado', () => move(sel, goal), { disabled: !g.die || at >= g.max, primary: Boolean(g.die) && at < g.max, badge: g.die || undefined }), edge('enter', tipNext, () => move(sel, next), { disabled: next === null })] : [])],
+    center: die(g.die, ctx.watch ? 'Dado' : 'Tirar dado', () => ctx.send({ type: 'roll' }), ctx.watch),
+    right: ctx.watch ? null : edge('undo', 'Deshacer', () => ctx.send({ type: 'undo' }), { disabled: !g.canUndo }) });
 }
