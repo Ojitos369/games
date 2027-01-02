@@ -7,7 +7,7 @@ import { board3d } from './tres.js';
 import { frameOf } from './zoom.js';
 const local = new WeakMap();
 
-/** Color libre para el tuyo y los que no tienen dueño: con el selector o escribiendo el hex. */
+/** Color libre para el tuyo y, si creaste la sala, los que no tienen dueño: con el selector o escribiendo el hex. */
 function colorsDialog(g, ctx) {
   const css = getComputedStyle(document.documentElement);
   const row = (player, index) => { const base = () => css.getPropertyValue(`--p${index % 12}`).trim(); const name = player.id === ctx.id ? 'Tú' : player.name;
@@ -17,7 +17,7 @@ function colorsDialog(g, ctx) {
     const pick = h('input', { type: 'color', value: base(), 'data-k': `pick${index}`, 'aria-label': `${name}: elegir`, onchange: () => put(pick.value) });
     const text = h('input', { value: base().toUpperCase(), maxlength: 7, spellcheck: 'false', autocomplete: 'off', 'data-k': `hex${index}`, 'aria-label': `${name}: hex`, onchange: () => put(text.value) });
     return h('li', {}, pick, h('span', {}, name), text, iconButton('restart', 'Color original', () => { ctx.send({ type: 'color', player: index, color: null }); box.close(); })); };
-  const box = dialog('Colores', h('ul', { class: 'color-list' }, g.players.map((player, index) => ({ player, index })).filter(({ player }) => player.id === ctx.id || player.vacant).sort((a, b) => (b.player.id === ctx.id) - (a.player.id === ctx.id)).map(({ player, index }) => row(player, index))));
+  const box = dialog('Colores', h('ul', { class: 'color-list' }, g.players.map((player, index) => ({ player, index })).filter(({ player }) => player.id === ctx.id || (player.vacant && ctx.host === ctx.id)).sort((a, b) => (b.player.id === ctx.id) - (a.player.id === ctx.id)).map(({ player, index }) => row(player, index))));
 }
 /** Pistas disponibles, dibujadas con los colores y el largo de esta mesa. */
 function tracksDialog(g, ctx) {
@@ -28,7 +28,7 @@ function tracksDialog(g, ctx) {
 export function render(el, g, ctx) {
   const st = local.get(el) || {}; local.set(el, st); if (st.deal !== ctx.deal) { st.deal = ctx.deal; st.sel = g.picks[ctx.id] || null; } if (ctx.watch) st.sel = null;
   const shape = `${g.arms}-${g.side}-${g.track}`; if (st.arms && st.arms !== shape) st.sel = null; st.arms = shape;
-  const people = g.players.filter((player) => !player.vacant).length; const least = Math.max(4, people);
+  const admin = ctx.host === ctx.id && !ctx.watch; const people = g.players.filter((player) => !player.vacant).length; const least = Math.max(4, people);
   const own = g.players.findIndex((player) => player.id === ctx.id); const map = layout(g.arms, g.players[own]?.arm, g.side, g.track);
   const sel = st.sel; const at = sel ? g.pieces[sel.player]?.[sel.piece] : null;
   const choose = (next) => { if (ctx.watch) return; st.sel = next; render(el, g, ctx); ctx.send({ type: 'pick', player: next ? next.player : null, piece: next?.piece }); };
@@ -80,9 +80,9 @@ export function render(el, g, ctx) {
     hide: (player, index) => player.vacant && g.pieces[index].every((pos) => pos < 0),
     count: (player, index) => tally('figure', sums(index)),
     detail: (player, index) => [...sums(index).map(({ n, tone, tip }) => rule(tip, h('span', { class: 'tally' }, h('b', { class: tone }, String(n))))), chosenBy(player)],
-    rules: () => (ctx.watch ? [] : [least < 12 ? rule('Colores', stepper('colores del tablero', g.arms, least, 12, (arms) => ctx.send({ type: 'size', arms }))) : null,
-      rule('Largo', stepper('casillas por brazo', g.side, 3, 7, (side) => ctx.send({ type: 'size', side }))), rule('Pista', iconButton('track', 'Cambiar pista', () => tracksDialog(g, ctx), { label: TRACKS[g.track] })),
-      rule('Color de cada jugador', iconButton('palette', 'Cambiar colores', () => colorsDialog(g, ctx), { label: 'Cambiar' }))]),
+    rules: () => [...(!admin ? [rule('Colores', String(g.arms)), rule('Largo', String(g.side)), rule('Pista', TRACKS[g.track])] : [least < 12 ? rule('Colores', stepper('colores del tablero', g.arms, least, 12, (arms) => ctx.send({ type: 'size', arms }))) : null,
+      rule('Largo', stepper('casillas por brazo', g.side, 3, 7, (side) => ctx.send({ type: 'size', side }))), rule('Pista', iconButton('track', 'Cambiar pista', () => tracksDialog(g, ctx), { label: TRACKS[g.track] }))]),
+      ctx.watch ? null : rule(admin ? 'Color de cada jugador' : 'Tu color', iconButton('palette', 'Cambiar colores', () => colorsDialog(g, ctx), { label: 'Cambiar' }))],
     over: winner && !st.seen && wait <= 0 ? [h('h2', {}, winner.id === ctx.id ? '¡Ganaste!' : `Ganó ${winner.name}`), winner.figure ? animalIcon(winner.figure) : h('i', { class: 'race-dot', style: tint(g.winner) }), h('div', { class: 'race-over' }, iconButton('board', 'Ver el tablero', () => { st.seen = true; render(el, g, ctx); }), ctx.room.restart ? iconButton('restart', 'Otra partida', ctx.room.restart, { primary: true, label: 'Otra partida' }) : null)] : null,
     left: ctx.watch ? null : figureButton(g.players[own]?.figure, () => figureDialog(g.players[own]?.figure, (figure) => ctx.send({ type: 'figure', player: own, figure }), 'Peón', h('i', { class: 'race-dot', style: tint(own) }))),
     call: [h('i', { class: 'race-space' }), ...(sel ? [edge('home', 'Regresar a casa', () => move(sel, -1), { disabled: at < 0 }), edge('left', 'Retroceder una', () => step(-1), { disabled: at < 0 }), edge('right', 'Avanzar una', () => step(1), { disabled: at >= g.max }),

@@ -25,6 +25,15 @@ const games = new Set(['pigs', 'faces', 'colors', 'flip', 'tiles', 'trio', 'pair
 const TURN_ACTIONS = { // los juegos que exportan turnActions no van aquí
   pigs: ['roll', 'place', 'move', 'eat_spot', 'undo'], faces: ['ask', 'guess'], colors: ['play', 'draw', 'pass', 'reshuffle'], flip: ['play', 'draw', 'pass', 'reshuffle'],
   race: ['roll', 'pick', 'move', 'undo'], trio: ['place', 'clear'], pairs: ['flip', 'remove', 'hide'] };
+/** ¿La acción cambia las reglas de la mesa, o deshace un cambio de reglas? Solo quien creó la sala puede. Los demás juegos lo revisan en su módulo. */
+function changesRules(game, state, a) {
+  const last = a.type === 'undo' ? state.history?.at(-1) : null;
+  if (game === 'pigs') return ['board', 'deal', 'set_pieces'].includes(a.type) || (a.type === 'begin' && a.initialPieces !== undefined && a.initialPieces !== state.initialPieces)
+    || Boolean(last?.pieces && (last.nextPiece !== state.nextPiece || last.pieces.length !== state.pieces.length)); // repartir o cambiar la cantidad
+  if (game === 'race') return a.type === 'size' || Boolean(last?.arms) || (a.type === 'color' && Boolean(state.players[a.player]?.vacant));
+  if (game === 'trio') return a.type === 'setup' && (a.size !== state.size || a.need !== state.need); // vaciar el tablero es parte del juego
+  return game === 'pairs' && a.type === 'setup';
+}
 // «Reiniciar turno» en guiado: solo lo que no reveló nada al azar. En libre vale cualquier jugada.
 const REWIND = { colors: ['play', 'pass', 'effect', 'swap'], flip: ['play', 'pass', 'effect', 'swap'], barrios: ['build', 'unbuild', 'mortgage', 'lift'], islas: ['build', 'bank'] };
 const UNO = new Set(['colors', 'flip']); // llevan su propio turno: saltos, reversa y castigos
@@ -381,8 +390,8 @@ async function perform(input) {
       room.run = null; room.actor = turnOf(room) ?? room.actor; room.rev++; await broadcast(room); return snapshot(room, player.id);
     }
     const barred = (mod.turnActions ?? TURN_ACTIONS[room.game]).includes(a.type) || (UNO.has(room.game) && a.type === 'undo' && state.by !== player.id); // en Uno el turno avanza solo: quien jugó puede corregir
-    const deals = room.game === 'pigs' && ['deal', 'set_pieces'].includes(a.type) && room.host !== player.id; // repartir de nuevo cambia la mesa de todos
-    if (turn && turn !== player.id && (barred || deals)) fail(`Le toca a ${room.roster.find((p) => p.id === turn).name}`);
+    if (room.host !== player.id && changesRules(room.game, state, a)) fail('Solo la persona anfitriona cambia las reglas');
+    if (turn && turn !== player.id && barred) fail(`Le toca a ${room.roster.find((p) => p.id === turn).name}`);
     const roster = round ? nextRoster(room, Math.min(MAX_PLAYERS, state.deck.length), room.host) : playersOf(room);
     mod.action(state, player.id, a, roster);
     if (a.type === 'roll') { const value = state.die?.value ?? state.die ?? state.lastDie; if (Number.isInteger(value)) room.roll = { n: room.rev + 1, by: player.id, value }; }

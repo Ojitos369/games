@@ -57,7 +57,7 @@ const hole = () => 0.9 * (innerWidth - (innerWidth > innerHeight ? 190 : 16)) / 
 let last = null; // para acomodar otra vez las cartas al girar la pantalla
 export function render(el, g, ctx) {
   const free = g.free && !ctx.watch; const mine = g.turn === ctx.id && !ctx.watch; const blocked = g.mismatch.length > 0; const solo = !g.free && g.players.length === 1; const remove = free && removing.has(el);
-  const setup = !ctx.watch && (g.free || g.finished || (!g.started && !g.cards.some((card) => card.open || card.found)));
+  const setup = !ctx.watch && ctx.host === ctx.id && (g.free || g.finished || (!g.started && !g.cards.some((card) => card.open || card.found)));
   const redraw = again(el, render, g, ctx); const points = (player) => (g.free ? player.score : player.pairs); const person = (id) => g.players.find((player) => player.id === id);
   const cards = g.cards.map((card) => ({ ...card,
     label: `Carta ${card.index + 1}${card.value ? `: ${faceOf(g, card.value)?.name || NAMES[card.value] || card.value}` : ''}`,

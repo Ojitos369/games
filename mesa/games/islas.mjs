@@ -49,7 +49,7 @@ export function init(players, free, previous, config) {
   const size = players.length > 4 ? 3 : 2; const kit = KITS[size]; const ids = players.map((p) => p.id);
   const target = [config?.target, previous?.target].find(validTarget) ?? 10;
   return {
-    host: ids[0], free: Boolean(free), size, target, ...layBoard(size),
+    host: ids[0], free: Boolean(free), size, target, pay: Boolean(previous?.pay), ...layBoard(size),
     players: players.map(({ id, name }) => ({ id, name, cards: none(), dev: [], knights: 0, out: false })),
     nodes: {}, edges: {}, bank: Object.fromEntries(RES.map((r) => [r, kit.bank])), deck: shuffle(spread(kit.deck)), used: [],
     phase: free ? 'free' : 'place', turn: free ? null : ids[0], queue: free ? [] : [...ids, ...[...ids].reverse()], spot: null, starter: ids[0],
@@ -177,16 +177,16 @@ function roll(s, p) { s.dice = [randomInt(1, 7), randomInt(1, 7)]; const sum = s
 function moveRobber(s, p, at) { within(at, s.hexes.length, 'Ese lugar no existe'); need(at !== s.robber, 'Llévalo a otro hexágono'); s.robber = at; tell(s, { type: 'robber', hex: at }); say(s, `${p.name} movió al ladrón`); return neighbours(s, at).filter((id) => id !== p.id && total(person(s, id).cards) > 0); }
 
 function freeAction(s, p, a) {
-  const save = () => { const { history, log, hexes, ports, host: h, tick, events, size, free, ...rest } = s; s.history.push(structuredClone(rest)); if (s.history.length > UNDO) s.history.shift(); };
+  const save = () => { const { history, log, hexes, ports, host: h, tick, events, size, free, pay: charge, ...rest } = s; s.history.push(structuredClone(rest)); if (s.history.length > UNDO) s.history.shift(); };
   switch (a.type) {
     case 'undo': { const old = s.history.pop(); need(old, 'No hay nada que deshacer'); const ids = roster(s); Object.assign(s, old); sortPlayers(s, ids); say(s, `${p.name} deshizo lo último`); return; }
     case 'roll': save(); roll(s, p); return;
-    case 'build': { const kind = kindOf(a.kind); need(a.pay === undefined || typeof a.pay === 'boolean', 'Acción no válida'); need(Number.isInteger(a.at) && spots(s, p.id)[kind].includes(a.at), left(s, p.id, kind) ? 'Ese lugar no está libre' : `Ya no te quedan piezas de ${NAMES[kind]}`); need(!a.pay || covers(p.cards, COST[kind]), 'No te alcanza'); save(); if (a.pay) pay(s, p, COST[kind]); putPiece(s, p, kind, a.at); return; }
+    case 'build': { const kind = kindOf(a.kind); need(Number.isInteger(a.at) && spots(s, p.id)[kind].includes(a.at), left(s, p.id, kind) ? 'Ese lugar no está libre' : `Ya no te quedan piezas de ${NAMES[kind]}`); need(!s.pay || covers(p.cards, COST[kind]), 'No te alcanza'); save(); if (s.pay) pay(s, p, COST[kind]); putPiece(s, p, kind, a.at); return; }
     case 'remove': {
       need(['edge', 'node'].includes(a.on) && Number.isInteger(a.at), 'Pieza desconocida'); const list = a.on === 'edge' ? s.edges : s.nodes; need(Object.hasOwn(list, a.at), 'Ahí no hay nada'); const piece = list[a.at]; need((piece.p ?? piece) === p.id, 'Esa pieza no es tuya');
       save(); if (piece.city && left(s, p.id, 'town') > 0) piece.city = false; else delete list[a.at]; say(s, `${p.name} quitó una pieza`); return; }
-    case 'buy': need(s.deck.length, 'Ya no quedan cartas'); need(a.pay === undefined || typeof a.pay === 'boolean', 'Acción no válida'); need(!a.pay || covers(p.cards, COST.dev), 'No te alcanza'); save(); if (a.pay) pay(s, p, COST.dev); p.dev.push({ k: s.deck.pop(), fresh: false }); tell(s, { type: 'buy', id: p.id }); say(s, `${p.name} tomó una carta`); return;
-    case 'dev': { const copy = structuredClone({ ...s, history: [] }); playCard(s, p, a); const { history, log, hexes, ports, host: h, tick, events, size, free, ...rest } = copy; s.history.push(rest); if (s.history.length > UNDO) s.history.shift(); return; }
+    case 'buy': need(s.deck.length, 'Ya no quedan cartas'); need(!s.pay || covers(p.cards, COST.dev), 'No te alcanza'); save(); if (s.pay) pay(s, p, COST.dev); p.dev.push({ k: s.deck.pop(), fresh: false }); tell(s, { type: 'buy', id: p.id }); say(s, `${p.name} tomó una carta`); return;
+    case 'dev': { const copy = structuredClone({ ...s, history: [] }); playCard(s, p, a); const { history, log, hexes, ports, host: h, tick, events, size, free, pay: charge, ...rest } = copy; s.history.push(rest); if (s.history.length > UNDO) s.history.shift(); return; }
     case 'robber': within(a.hex, s.hexes.length, 'Ese lugar no existe'); need(a.hex !== s.robber, 'Llévalo a otro hexágono'); save(); s.victims = moveRobber(s, p, a.hex); s.loot = true; return;
     case 'steal': need(s.loot && s.victims.includes(a.from) && a.from !== p.id, 'Mueve antes al ladrón junto a esa persona'); save(); s.loot = false; s.victims = []; rob(s, p, a.from); return;
     case 'take': { const cards = bundle(a.cards); need(covers(s.bank, cards), 'El banco no tiene esos recursos'); save(); shift(s.bank, p.cards, cards); tell(s, { type: 'take', id: p.id, cards }); say(s, `${p.name} tomó ${says(cards)}`); return; }
@@ -234,6 +234,7 @@ export function action(s, id, a) {
   const old = s.events; s.events = [];
   try {
     if (a.type === 'target') { host(s, id); need(validTarget(a.value), 'La meta va de 8 a 14'); need(s.free || fresh(s), 'La partida ya empezó'); s.target = a.value; }
+    else if (a.type === 'pay') { host(s, id); need(s.free && typeof a.value === 'boolean', 'Acción no válida'); s.pay = a.value; }
     else if (a.type === 'board') { host(s, id); need(fresh(s), 'Quita antes las piezas'); Object.assign(s, layBoard(s.size)); s.history = []; }
     else if (s.free) freeAction(s, p, a); else guidedAction(s, p, a);
   } catch (reason) { s.events = old; throw reason; }
@@ -270,7 +271,7 @@ export function first(s, id) { if (s.phase !== 'place' || !fresh(s)) return; s.t
 export function view(s, id) {
   const me = person(s, id); const over = Boolean(s.winner) && !s.free;
   return {
-    host: s.host, free: s.free, size: s.size, target: s.target, hexes: s.hexes, ports: s.ports, robber: s.robber, nodes: s.nodes, edges: s.edges, bank: s.bank, deck: s.deck.length,
+    host: s.host, free: s.free, size: s.size, target: s.target, pay: s.pay, hexes: s.hexes, ports: s.ports, robber: s.robber, nodes: s.nodes, edges: s.edges, bank: s.bank, deck: s.deck.length,
     phase: s.phase, turn: s.turn, winner: s.winner, dice: s.dice, step: s.phase === 'place' ? (s.spot === null ? 'town' : 'road') : null, spot: s.spot, roadsLeft: s.roadsLeft, owed: s.owed, victims: s.victims, loot: s.loot, offer: s.offer, reserve: s.reserve, fresh: fresh(s),
     players: s.players.map((p) => ({ id: p.id, name: p.name, out: p.out, count: total(p.cards), dev: p.dev.length, knights: p.knights, road: roadLength(s, p.id), longest: s.road === p.id, largest: s.army === p.id, points: over || p === me ? pointsOf(s, p) : openPoints(s, p.id), left: { road: left(s, p.id, 'road'), town: left(s, p.id, 'town'), city: left(s, p.id, 'city') } })),
     cards: me ? { ...me.cards } : null, hand: me ? me.dev.map((card) => ({ ...card })) : [], played: s.played, rates: me ? rates(s, id) : null, spots: spots(s, id),

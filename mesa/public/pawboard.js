@@ -14,6 +14,7 @@ const press = (node, run) => { node.addEventListener('click', (event) => { event
 const frameArt = ({ frame, stones = [] }) => [s('path', { class: 'paw-frame', d: frame }), ...stones.map(([cx, cy]) => s('circle', { class: 'paw-stone', cx, cy, r: 9 }))];
 const shapeArt = ({ shape, pit }) => { const group = s('g'); group.innerHTML = pit ? shape + pit : shape; if (pit) group.firstChild.setAttribute('class', 'paw-collar'); return group; };
 const mini = (id) => { const board = boardOf(id); return s('svg', { viewBox: board.view, class: 'paw-board mini', 'aria-hidden': 'true' }, ...frameArt(board), ...Object.entries(board.zones).map(([spot, zone]) => s('g', { class: `paw-zone z${spot}` }, shapeArt(zone), ...(zone.pit ? [] : zone.slots.map(([cx, cy]) => s('circle', { cx, cy, r: 41, class: 'paw-slot' })))))); };
+export const boardName = (id) => BOARDS.find((board) => board.id === id)?.name || id;
 /** Elegir el tablero de la mesa: lo cambia para todos. */
 export function boardDialog(current, onpick) {
   const box = dialog('Tablero', h('div', { class: 'boards' }, BOARDS.map(({ id, name }) => h('button', { type: 'button', tip: name, 'data-k': `board-${id}`, 'aria-pressed': String(id === current), onclick: () => { box.close(); if (id !== current) onpick(id); } }, mini(id)))));

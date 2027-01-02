@@ -183,6 +183,6 @@ test('adivina quién guiado: elegir quién empieza mueve el turno de la ronda', 
   const r = await room('ANA', 'BETO'); await r.ANA.act('start', { game: 'faces', free: false }); let s = await r.ANA.act('begin'); if (s.g.phase !== 'playing') return;
   s = await r.ANA.act('first', { id: r.BETO.id }); assert.equal(s.g.turn, r.BETO.id); assert.equal(s.starter, r.BETO.id);
 });
-test('cerditos por turnos: solo quien tiene el turno o creó la sala reparte de nuevo', async () => {
-  const r = await room('ANA', 'BETO', 'CARLA'); await r.ANA.act('start', { game: 'pigs', free: true, turns: true }); await assert.rejects(r.BETO.act('deal', { count: 3 }), /Le toca a ANA/); await r.ANA.act('endturn'); await r.ANA.act('deal', { count: 3 }); await r.BETO.act('deal', { count: 4 });
+test('cerditos por turnos: solo quien creó la sala reparte de nuevo', async () => {
+  const r = await room('ANA', 'BETO', 'CARLA'); await r.ANA.act('start', { game: 'pigs', free: true, turns: true }); await r.ANA.act('endturn'); await r.ANA.act('deal', { count: 3 }); await assert.rejects(r.BETO.act('deal', { count: 4 }), /anfitriona/);
 });

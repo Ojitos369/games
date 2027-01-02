@@ -84,20 +84,20 @@ const figure = (name, n, tip, cls = '') => h('span', { class: `tally isl-tally $
 const costOf = (kind) => h('span', { class: 'isl-cost', 'aria-label': Object.entries(COST[kind]).map(([r, n]) => `${n} de ${r}`).join(', ') }, Object.entries(COST[kind]).flatMap(([r, n]) => Array.from({ length: n }, () => h('i', { html: art(r) }))));
 export function render(el, g, ctx) {
   let st = local.get(el);
-  if (!st) { st = { tool: null, open: null, pay: false, drop: zero(), link: {}, frame: frameOf(el) }; local.set(el, st); st.frame.node.addEventListener('click', () => { if (st.open) { st.open = null; render(el, ...st.last); } }); } // tocar la isla cierra el panel
+  if (!st) { st = { tool: null, open: null, drop: zero(), link: {}, frame: frameOf(el) }; local.set(el, st); st.frame.node.addEventListener('click', () => { if (st.open) { st.open = null; render(el, ...st.last); } }); } // tocar la isla cierra el panel
   const map = islandMap(g.size); const me = g.players.findIndex((p) => p.id === ctx.id); const own = ctx.watch || me < 0 || g.players[me].out ? null : g.players[me]; const name = (id) => g.players.find((p) => p.id === id)?.name || ''; const over = Boolean(g.winner) && !g.free;
   const mine = own && !over && (g.free ? !waits(g, ctx) : g.turn === ctx.id); const again = () => render(el, ...st.last); st.last = [g, ctx]; const send = (action) => { st.tool = st.open = null; ctx.send(action); };
   const owed = own && g.owed[ctx.id] && !over ? g.owed[ctx.id] : 0; if (!owed || RES.some((r) => st.drop[r] > g.cards[r])) st.drop = zero();
 
   // Qué se pone al tocar la isla: solo lo de la fase, o la herramienta elegida.
-  const building = mine && (g.free || ['main', 'special'].includes(g.phase)); const can = (kind) => building && (kind === 'dev' ? g.deck > 0 : g.spots[kind].length > 0) && (g.free && !st.pay || covers(g.cards, COST[kind]));
+  const building = mine && (g.free || ['main', 'special'].includes(g.phase)); const can = (kind) => building && (kind === 'dev' ? g.deck > 0 : g.spots[kind].length > 0) && (g.free && !g.pay || covers(g.cards, COST[kind]));
   if (st.tool && !(st.tool === 'hex' || st.tool === 'remove' ? mine && g.free : can(st.tool))) st.tool = null;
   const shape = !mine ? null : g.phase === 'place' ? g.step : g.phase === 'roads' ? 'road' : g.phase === 'robber' ? 'hex' : st.tool;
   if (owed || (shape && !st.tool)) st.open = null; // primero lo que pide la fase: nada tapa la isla
   const about = (hexes) => hexes.map((i) => `${LAND[g.hexes[i].t]}${g.hexes[i].n ? ` ${g.hexes[i].n}` : ''}`).join(', ');
   const spots = !shape ? [] : shape === 'hex' ? map.hexes.flatMap((_, i) => (i === g.robber ? [] : [{ t: 'hex', i, label: `Ladrón a ${about([i])}`, run: () => send({ type: 'robber', hex: i }) }]))
     : shape === 'remove' ? [...Object.entries(g.edges).filter(([, id]) => id === ctx.id).map(([i]) => ({ t: 'edge', i: Number(i), label: 'Quitar camino', run: () => ctx.send({ type: 'remove', on: 'edge', at: Number(i) }) })), ...Object.entries(g.nodes).filter(([, node]) => node.p === ctx.id).map(([i]) => ({ t: 'node', i: Number(i), label: 'Quitar edificio', run: () => ctx.send({ type: 'remove', on: 'node', at: Number(i) }) }))]
-      : g.spots[shape].map((i) => ({ t: shape === 'road' ? 'edge' : 'node', i, label: `${PIECE[shape]}: ${about(map[shape === 'road' ? 'edges' : 'nodes'][i].hexes)}`, run: () => { if (g.free) ctx.send({ type: 'build', kind: shape, at: i, pay: st.pay }); else send({ type: 'build', kind: shape, at: i }); } }));
+      : g.spots[shape].map((i) => ({ t: shape === 'road' ? 'edge' : 'node', i, label: `${PIECE[shape]}: ${about(map[shape === 'road' ? 'edges' : 'nodes'][i].hexes)}`, run: () => { if (g.free) ctx.send({ type: 'build', kind: shape, at: i }); else send({ type: 'build', kind: shape, at: i }); } }));
   const canRoll = mine && (g.free || g.phase === 'roll'); const roll = canRoll ? () => send({ type: 'roll' }) : null;
   st.frame.show(board3d(el, 'islas', { variant: String(g.size), g, map, me: Math.max(0, me), spots, shape, roll, link: st.link }, 'Isla'));
 
@@ -119,7 +119,7 @@ export function render(el, g, ctx) {
   const shop = st.open === 'build' ? panel('right', 'Construir', ['road', 'town', 'city'].map((kind) => cell(`b-${kind}`, mark(kind), PIECE[kind], why(kind, own?.left[kind]), use(kind), { ok: can(kind), cost: kind })), g.free ? [cell('t-hex', mark('robber'), 'Ladrón', 'Mover al ladrón', use('hex'), { ok: mine }), cell('t-remove', icon('eraser'), 'Quitar', 'Quitar una pieza tuya', use('remove'), { ok: mine })] : null) : null;
   const playable = ({ kind, all }) => mine && kind !== 'point' && (g.free || (!g.played && ['roll', 'main'].includes(g.phase) && all.some((card) => !card.fresh)));
   const kinds = Object.keys(DEV).map((kind) => ({ kind, all: g.hand.filter((card) => card.k === kind) })).filter(({ all }) => all.length);
-  const devs = st.open === 'dev' ? panel('left', 'Cartas de desarrollo', cell('b-dev', icon('plus'), 'Comprar', g.deck ? `Carta al azar · quedan ${g.deck}` : 'Ya no quedan', () => send({ type: 'buy', ...(g.free ? { pay: st.pay } : {}) }), { ok: can('dev'), cost: 'dev' }),
+  const devs = st.open === 'dev' ? panel('left', 'Cartas de desarrollo', cell('b-dev', icon('plus'), 'Comprar', g.deck ? `Carta al azar · quedan ${g.deck}` : 'Ya no quedan', () => send({ type: 'buy' }), { ok: can('dev'), cost: 'dev' }),
     kinds.map((item) => { const node = cell(`d-${item.kind}`, mark(item.kind), SHORT[item.kind], DEV[item.kind], () => { st.open = null; again(); cardDialog(item.kind, g, ctx, playable(item)); }, { badge: item.all.length > 1 ? `×${item.all.length}` : null }); node.classList.add('isl-dev', item.kind); node.classList.toggle('ready', Boolean(playable(item))); return node; })) : null;
 
   const { offer } = g; const deal = offer && !over ? h('div', { class: 'isl-offer', role: 'group', 'aria-label': 'Oferta' },
@@ -138,7 +138,7 @@ export function render(el, g, ctx) {
     detail: (p, i) => [rule('Puntos', `${p.points} de ${g.target}`), rule('Recursos', String(p.count)), rule('Cartas de desarrollo', String(p.dev)), rule('Caballeros', `${p.knights}${p.largest ? ' · mayor ejército' : ''}`), rule('Camino', `${p.road}${p.longest ? ' · el más largo' : ''}`), rule('Piezas restantes', h('span', { class: 'isl-left', style: tint(i) }, ['road', 'town', 'city'].map((kind) => piece(p, kind)))),
       own && !over && !p.out && p.id !== ctx.id && trades ? button(`deal-with-${p.id}`, 'primary', g.free ? 'Darle recursos' : 'La oferta la ven todos', () => { document.querySelector('.person')?.closest('dialog').close(); trade(g, ctx); }, swap, g.free ? 'Dar recursos' : 'Proponer trato') : null],
     rules: () => [rule('Puntos para ganar', setup ? stepper('puntos para ganar', g.target, 8, 14, (value) => ctx.send({ type: 'target', value })) : String(g.target)),
-      setup && g.fresh ? rule('Mapa', iconButton('shuffle', 'Otra isla al azar', () => ctx.send({ type: 'board' }), { label: 'Otra isla' })) : null, own && g.free ? toggle('Construir cobra su costo', st.pay, (value) => { st.pay = value; again(); }) : null],
+      setup && g.fresh ? rule('Mapa', iconButton('shuffle', 'Otra isla al azar', () => ctx.send({ type: 'board' }), { label: 'Otra isla' })) : null, !g.free ? null : setup ? toggle('Construir cobra su costo', g.pay, (value) => ctx.send({ type: 'pay', value })) : rule('Construir cobra su costo', g.pay ? 'Sí' : 'No')],
     history: () => g.log,
     over: over ? [h('h2', {}, g.winner === ctx.id ? '¡Ganaste!' : `Ganó ${name(g.winner)}`), figure('point', g.players.find((p) => p.id === g.winner).points, 'Puntos', 'gold big'), ctx.room.restart ? iconButton('restart', 'Otra partida', () => ctx.send({ type: 'restart' }), { primary: true, label: 'Otra partida' }) : null] : null,
     left: playing ? [edge('trade', g.free ? 'Tomar, devolver o dar recursos' : 'Comerciar', () => { st.open = null; again(); trade(g, ctx); }, { html: swap, disabled: !trades }), edge('dev', 'Cartas de desarrollo', flip('dev'), { html: mark('dev'), pressed: st.open === 'dev', badge: g.hand.length || null }), devs] : null,

@@ -1,6 +1,6 @@
 // Cerditos libre: mesa completa, con las acciones en las orillas.
 import { again, animalIcon, iconButton, stepper } from './ui.js';
-import { boardDialog, die, figureDialog, pawBoard } from './pawboard.js';
+import { boardDialog, boardName, die, figureDialog, pawBoard } from './pawboard.js';
 import { edge, hud, rule, tally } from './marco.js';
 const picked = new WeakMap(); const taking = new WeakSet(); const counts = new WeakMap();
 /** Botón de la esquina con la ficha que se usa. */
@@ -20,11 +20,12 @@ export function render(el, g, ctx) {
   const onDrop = (piece, spot) => { if (spot !== piece.spot) move(piece, spot); };
   const active = ctx.watch ? [] : take ? filled : chosen || hand ? [1, 2, 3, 4, 5, 6] : [1, 2, 3, 4, 5].filter(full);
   const frame = pawBoard({ el, variant: g.board, pieces, players: g.players, selected: chosen?.id, highlight: take, active, onZone, onDrop, onPiece: take ? undefined : (piece) => (full(piece.spot) ? onZone(piece.spot) : pick(piece.id === chosen?.id ? null : piece.id)) });
+  const admin = ctx.host === ctx.id && !ctx.watch;
   const set = (player, count) => ctx.send({ type: 'set_pieces', playerId: player.id, count }); const start = counts.get(el) ?? g.initial;
   hud(el, ctx, { frame, players: g.players, note: take ? 'Toca el número que vas a tomar' : undefined,
     count: (player) => tally('pieces', inHand(player.id)),
-    detail: (player) => [rule('Ficha', animalIcon(g.selected[player.id])), rule('En la mano', String(inHand(player.id))), ctx.watch ? null : rule('Fichas en total', stepper(`fichas de ${player.name}`, player.count, 0, 100, (count) => set(player, count)))],
-    rules: () => ctx.watch ? [] : [rule('Tablero', iconButton('board', 'Elegir tablero', () => boardDialog(g.board, (board) => ctx.send({ type: 'board', board })), { label: 'Elegir' })),
+    detail: (player) => [rule('Ficha', animalIcon(g.selected[player.id])), rule('En la mano', String(inHand(player.id))), ctx.watch ? null : rule('Fichas en total', admin ? stepper(`fichas de ${player.name}`, player.count, 0, 100, (count) => set(player, count)) : String(player.count))],
+    rules: () => !admin ? [rule('Tablero', boardName(g.board)), rule('Fichas iniciales por jugador', String(g.initial))] : [rule('Tablero', iconButton('board', 'Elegir tablero', () => boardDialog(g.board, (board) => ctx.send({ type: 'board', board })), { label: 'Elegir' })),
       rule('Fichas iniciales por jugador', stepper('fichas iniciales', start, 1, g.maxInitial, (count) => { counts.set(el, count); redraw(); }), iconButton('check', 'Repartir esa cantidad a cada jugador', () => { counts.delete(el); ctx.send({ type: 'deal', count: start }); }, { primary: start !== g.initial, label: 'Repartir' }))],
     left: ctx.watch ? null : [chosen ? edge('hand', 'Regresar la ficha a tu mano', () => move(chosen, 'hand')) : null, figureButton(g.selected[ctx.id], () => figureDialog(g.selected[ctx.id], (animal) => ctx.send({ type: 'select_animal', animal })))],
     center: die(g.die?.value, ctx.watch ? 'Dado' : 'Tirar dado', () => ctx.send({ type: 'roll' }), ctx.watch),

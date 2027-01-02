@@ -17,7 +17,7 @@ function markDialog(value, onpick) {
 const erasing = new WeakSet(); const drafts = new WeakMap(); // tablero que se está eligiendo en las reglas
 export function render(el, g, ctx) {
   const mine = g.turn === ctx.id && !g.finished && !ctx.watch; const free = g.free && !ctx.watch; const own = g.symbols[ctx.id]; const clear = free && erasing.has(el);
-  const winner = g.players.find((player) => g.symbols[player.id] === g.winner); const setup = !ctx.watch && (g.free || g.finished || !g.board.some(Boolean));
+  const winner = g.players.find((player) => g.symbols[player.id] === g.winner); const setup = !ctx.watch && ctx.host === ctx.id && (g.free || g.finished || !g.board.some(Boolean));
   const redraw = again(el, render, g, ctx); const { size, need } = drafts.get(el) || g; const draft = (next, line) => { drafts.set(el, { size: next, need: Math.min(line, next) }); redraw(); };
   const start = (next, line) => { drafts.delete(el); ctx.send({ type: 'setup', size: next, need: line }); };
   const frame = frameOf(el); frame.reset(g.size);
