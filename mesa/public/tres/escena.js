@@ -128,7 +128,7 @@ export function createStage(box, onRefresh, onLost) {
     material: (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0, ...extra }),
     /** Libera geometrías y materiales de un objeto retirado. Las texturas compartidas se conservan. */
     free(object) { tweens.delete(object); object.removeFromParent(); object.traverse((node) => { if (!node.userData.shared) { node.geometry?.dispose(); for (const material of [node.material].flat()) material?.dispose?.(); } }); },
-    dispose() { closed = true; letGo(); cancelAnimationFrame(frameId); resize.disconnect(); scheme.removeEventListener('change', recolor); tweens.clear(); scene.traverse((node) => { node.geometry?.dispose(); for (const material of [node.material].flat()) material?.dispose?.(); }); textures.clear(); renderer.dispose(); renderer.forceContextLoss(); box.replaceChildren(); },
+    dispose() { const grab = held; letGo(); grab?.cancel?.(); closed = true; cancelAnimationFrame(frameId); resize.disconnect(); scheme.removeEventListener('change', recolor); tweens.clear(); scene.traverse((node) => { node.geometry?.dispose(); for (const material of [node.material].flat()) material?.dispose?.(); }); textures.clear(); renderer.dispose(); renderer.forceContextLoss(); box.replaceChildren(); },
   };
   return stage;
 }

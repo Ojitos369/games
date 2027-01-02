@@ -131,7 +131,7 @@ export const benched = new Set();
 // Mientras hay un botón pulsado no se redibuja: se perdería el clic. Lo último pedido se aplica al soltar.
 const fingers = new Set(); const waiting = new Map();
 export function settled(key, run) { if (fingers.size) waiting.set(key, run); else run(); }
-const letGo = (event) => { fingers.delete(event.pointerId); setTimeout(() => { if (fingers.size) return; const runs = [...waiting.values()]; waiting.clear(); runs.forEach((run) => run()); }); };
+const letGo = (event) => { if (event.type === 'blur') fingers.clear(); else fingers.delete(event.pointerId); setTimeout(() => { if (fingers.size) return; const runs = [...waiting.values()]; waiting.clear(); runs.forEach((run) => run()); }); };
 document.addEventListener('pointerdown', (event) => { if (event.isPrimary) fingers.clear(); fingers.add(event.pointerId); }, true); for (const name of ['pointerup', 'pointercancel']) document.addEventListener(name, letGo, true);
 addEventListener('blur', letGo);
 // Movimiento: cada pieza lleva data-m con su identidad. Al redibujar se desliza desde donde estaba;

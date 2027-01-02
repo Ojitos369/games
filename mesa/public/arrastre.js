@@ -14,7 +14,9 @@ export function draggable(node, { start, move, drop, cancel, handle = node }) {
   const follow = () => { ghost.style.transform = `translate(${press.now[0] - press.at[0]}px, ${press.now[1] - press.at[1]}px) scale(1.08)`; move?.(...press.now); };
   const finish = (how) => { const was = press; const went = ghost; clearTimeout(press?.timer); press = ghost = null; node.classList.remove('dragging'); went?.remove(); removeEventListener('pointermove', onmove); removeEventListener('pointerup', onup); removeEventListener('pointercancel', oncancel); removeEventListener('blur', onblur); if (!went) return; if (how) { const stop = (event) => { event.stopPropagation(); event.preventDefault(); }; addEventListener('click', stop, { capture: true, once: true }); setTimeout(() => removeEventListener('click', stop, true)); drop?.(...was.now); } else cancel?.(); };
   const onmove = (event) => { if (!press || event.pointerId !== press.id) return; if (!node.isConnected || (!press.touch && !event.buttons)) { finish(false); return; } press.now = [event.clientX, event.clientY]; if (ghost) { follow(); return; } if (Math.hypot(press.now[0] - press.at[0], press.now[1] - press.at[1]) < START) return; if (press.wait) { finish(false); return; } begin(); if (!press) finish(false); };
-  const onup = (event) => { if (event.pointerId === press?.id) finish(node.isConnected); }; const onblur = () => finish(false); // se soltó fuera de la ventana o la mesa se volvió a armar const oncancel = (event) => { if (event.pointerId === press?.id) finish(false); };
+  const onup = (event) => { if (event.pointerId === press?.id) finish(node.isConnected); }; 
+  const onblur = () => finish(false); // se soltó fuera de la ventana
+  const oncancel = (event) => { if (event.pointerId === press?.id) finish(false); };
   handle.addEventListener('pointerdown', (event) => {
     if (event.button || !event.isPrimary) return; const touch = event.pointerType !== 'mouse'; const at = [event.clientX, event.clientY]; press = { id: event.pointerId, at, now: at, touch, wait: touch && handle === node && Boolean(scrolls(node)) };
     if (press.wait) press.timer = setTimeout(() => { if (press) { press.wait = false; begin(); } }, HOLD);
@@ -30,7 +32,7 @@ export function sortable(node, { root, item, done, out, over, handle }) {
   const back = () => { origin.parent.insertBefore(node, origin.next?.parentNode === origin.parent ? origin.next : null); };
   let slide = null; // cerca de la orilla, lo que no cabe en pantalla se desplaza solo
   const creep = (x, y) => {
-    clearInterval(slide); const box = scrolls(node); if (!box) return; const r = box.getBoundingClientRect(); const way = (at, from, to) => (at < from + 34 ? -6 : at > to - 34 ? 6 : 0);
+    clearInterval(slide); const box = scrolls(node); if (!box || (out && !inside(x, y))) return; const r = box.getBoundingClientRect(); const way = (at, from, to) => (at < from + 34 ? -6 : at > to - 34 ? 6 : 0);
     const dx = box.scrollWidth > box.clientWidth + 1 ? way(x, r.left, r.right) : 0; const dy = box.scrollHeight > box.clientHeight + 1 ? way(y, r.top, r.bottom) : 0; if (!dx && !dy) return;
     slide = setInterval(() => { const was = box.scrollLeft + box.scrollTop; box.scrollBy(dx, dy); if (!node.isConnected || box.scrollLeft + box.scrollTop === was) clearInterval(slide); else place(x, y); }, 16);
   };

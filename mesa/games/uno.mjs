@@ -78,7 +78,7 @@ function init(game, players, free = true, previous, config) {
   else if (kind === 'reversa') { s.direction = -1; s.turn = players.length - 1; }
   else if (kind === 'flip') turnOver(s);
   if (!s.color) s.pending = { kind: 'color', by: players[0].id, then: 'stay' };
-  return s;
+  s.lead = s.turn; return s; // lead: a cuántos lugares de quien abre dejó el turno la carta inicial
 }
 
 /** Quien avisó «¡Uno!» pierde el aviso en cuanto su mano vuelve a crecer. */
@@ -185,7 +185,7 @@ function reorder(s, ids) {
 function first(s, id) {
   const at = s.seats.indexOf(id); const was = s.opener || 0; const n = s.seats.length; if (at === was) return;
   const old = s.seats[was]; if (s.out?.includes(old)) { s.turn = s.opener = at; return; }
-  s.turn = (s.turn + at - was + n) % n; s.opener = at; if (s.pending) s.pending.by = id;
+  s.turn = (at + s.lead) % n; s.opener = at; if (s.pending) s.pending.by = id;
   s.hands[id].push(...s.hands[old].splice(7)); // la carta inicial castigó a quien abría: solo pasa el castigo
   settle(s, s.seats.map((seat) => ({ id: seat })));
 }
