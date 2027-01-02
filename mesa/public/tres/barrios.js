@@ -5,7 +5,10 @@ import { GROUPS, ICONS, iconOf, pathOf, seatIn, spotOf } from '../barrios.js';
 const PAPER = '#fbf3e2'; const PEN = '#2b241d'; const WOOD = '#4a3326'; const TOP = 0.02; const DIE = 0.72;
 const FACES = { 1: [0, 1, 0], 2: [0, 0, 1], 3: [1, 0, 0], 4: [-1, 0, 0], 5: [0, 0, -1], 6: [0, -1, 0] }; const ORDER = [3, 4, 1, 6, 2, 5]; // caras de BoxGeometry: +x −x +y −y +z −z
 const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
-const UP = new THREE.Vector3(0, 1, 0);
+const UP = new THREE.Vector3(0, 1, 0); const SIDEWAYS = new Set(['gato', 'perro', 'carrito', 'moto', 'colibri']); // estos modelos miran a +X; los demás, a +Z
+/** Hacia dónde se avanza entre dos casillas vecinas, y el giro que deja a la ficha mirando ahí. */
+const wayOf = (from, to) => { const a = spotOf(from); const b = spotOf(to); return new THREE.Vector3(b.x - a.x, 0, b.z - a.z).normalize(); };
+const facing = (way) => new THREE.Quaternion().setFromAxisAngle(UP, Math.atan2(way.x, way.z));
 
 function stroke(ctx, d, x, y, size, color, width = 1.9) { ctx.save(); ctx.translate(x - size / 2, y - size / 2); ctx.scale(size / 24, size / 24); ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = ctx.lineJoin = 'round'; ctx.stroke(new Path2D(d)); ctx.restore(); }
 /** Nombre en líneas, con la letra más grande que quepa. */
@@ -33,7 +36,7 @@ const hatch = () => canvasTexture('barrio-hipoteca', 128, 128, (ctx, w) => { ctx
 function gable(width, wall, roof, depth) { const x = width / 2; const shape = new THREE.Shape([[-x, 0], [x, 0], [x, wall], [0, roof], [-x, wall]].map(([a, b]) => new THREE.Vector2(a, b))); return new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false }).translate(0, 0, -depth / 2); }
 
 export function create(stage) {
-  const { scene } = stage; const at3 = ({ x, z }, y = TOP) => new THREE.Vector3(x, y, z); const turnOf = ({ turns }) => -turns * Math.PI / 2; const pawns = new Map(); const wait = new Set(); let board = null; let seen = null;
+  stage.turns = true; const { scene } = stage; const at3 = ({ x, z }, y = TOP) => new THREE.Vector3(x, y, z); const turnOf = ({ turns }) => -turns * Math.PI / 2; const pawns = new Map(); const wait = new Set(); let board = null; let seen = null;
   const add = (geometry, material, x = 0, y = 0, z = 0, cast = false) => { const node = new THREE.Mesh(geometry, material); node.position.set(x, y, z); node.receiveShadow = true; node.castShadow = cast; scene.add(node); return node; };
   const flatPlane = (w, d) => new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2); const later = (ms, run) => { if (!ms) { run(); return; } const id = setTimeout(() => { wait.delete(id); run(); }, ms); wait.add(id); };
 
@@ -50,7 +53,7 @@ export function create(stage) {
     const cube = new THREE.BoxGeometry(DIE, DIE, DIE); const skins = ORDER.map((value) => stage.material('#ffffff', { map: pipTexture(value), roughness: 0.35 })); const dice = [-0.55, 0.55].map((x, n) => { const node = add(cube, skins, x, DIE / 2 + 0.01, n ? 0.1 : -0.1, true); node.quaternion.copy(rest(5 - n, n)); return node; });
     const ready = add(new THREE.TorusGeometry(1.45, 0.05, 8, 56).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffb703' }), 0, 0.03, 0); const focus = new THREE.Group(); const gold = new THREE.MeshBasicMaterial({ color: '#ffb703' }); for (const [w, d, x, z] of [[1.08, 0.07, 0, -0.75], [1.08, 0.07, 0, 0.75], [0.07, 1.5, -0.5, 0], [0.07, 1.5, 0.5, 0]]) { const bar = new THREE.Mesh(new THREE.BoxGeometry(w, 0.07, d), gold); bar.position.set(x, 0.05, z); focus.add(bar); } scene.add(focus);
     board = { tiles, houses, hotels, decks, dice, ready, focus, foot: new THREE.CylinderGeometry(0.3, 0.33, 0.11, 32).translate(0, 0.055, 0), ring: new THREE.TorusGeometry(0.36, 0.035, 8, 36).rotateX(Math.PI / 2).translate(0, 0.03, 0) };
-    stage.frame({ width: 12.9, depth: 12.9, height: 0, tilt: 62, y: -0.9, aspect: 1.2 });
+    stage.frame({ width: 12.9, depth: 12.9, height: 0, tilt: 62, y: -0.6 });
   }
   function rest(value, n) { return new THREE.Quaternion().setFromAxisAngle(UP, n ? -0.3 : 0.25).multiply(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(...FACES[value]), UP)); }
   /** Cada dado entra rodando por un lado y queda con su número arriba. */
@@ -60,16 +63,27 @@ export function create(stage) {
   }
   const skins = new Map(); const skin = (name) => { if (!skins.has(name)) skins.set(name, figureMaterial(stage, name)); return skins.get(name); };
   function pawnOf(p, index) {
-    let pawn = pawns.get(p.id); if (!pawn) { const node = new THREE.Group(); const paint = stage.material('#ffffff', { roughness: 0.35 }); const foot = new THREE.Mesh(board.foot, paint); foot.castShadow = true; const ring = new THREE.Mesh(board.ring, new THREE.MeshBasicMaterial({ color: '#ffb703' })); node.add(foot, ring); scene.add(node); pawn = { node, paint, ring, route: [] }; pawns.set(p.id, pawn); }
+    let pawn = pawns.get(p.id); if (!pawn) { const node = new THREE.Group(); const paint = stage.material('#ffffff', { roughness: 0.35 }); const foot = new THREE.Mesh(board.foot, paint); foot.castShadow = true; const ring = new THREE.Mesh(board.ring, new THREE.MeshBasicMaterial({ color: '#ffb703' })); node.add(foot, ring); scene.add(node); node.quaternion.copy(facing(wayOf(p.position, (p.position + 1) % 40))); pawn = { node, paint, ring, run: null, ride: null }; pawns.set(p.id, pawn); }
     pawn.paint.color.copy(stage.css(`--p${index % 12}`));
-    if (pawn.piece !== p.piece) { pawn.piece = p.piece; figureGeometry(p.piece).then((geometry) => { if (pawn.piece !== p.piece || !pawn.node.parent) return; pawn.model?.removeFromParent(); const { size, turn } = figureSpec(p.piece); const model = new THREE.Mesh(geometry, skin(p.piece)); model.castShadow = true; model.scale.setScalar(size * 0.88); model.rotation.y = turn; model.position.y = 0.1; pawn.model = model; pawn.node.add(model); stage.invalidate(); }, console.error); }
+    if (pawn.piece !== p.piece) { pawn.piece = p.piece; figureGeometry(p.piece).then((geometry) => { if (pawn.piece !== p.piece || !pawn.node.parent) return; pawn.model?.removeFromParent(); const { size } = figureSpec(p.piece); const model = new THREE.Mesh(geometry, skin(p.piece)); model.castShadow = true; model.scale.setScalar(size * 0.88); model.rotation.y = SIDEWAYS.has(p.piece) ? -Math.PI / 2 : 0; model.position.y = 0.1; pawn.model = model; pawn.node.add(model); stage.invalidate(); }, console.error); }
     return pawn;
   }
-  function advance(pawn) { const next = pawn.route.shift(); if (!next) return; stage.tween(pawn.node, { position: next.to, scale: pawn.route.length ? 1 : pawn.size }, { ms: next.ms, arc: next.arc, done: () => later(next.rest, () => advance(pawn)) }); }
+  /** La cámara suelta la ficha. data-ride: mientras la sigue, barrios.css esconde la mano y el aviso, que la taparían. */
+  function leave(pawn) { if (!pawn.ride) return; pawn.ride.leave(); pawn.ride = null; delete stage.box.dataset.ride; }
+  /** Una jugada de la ficha: camina casilla por casilla (con la cámara detrás si move.ride) o salta. run cambia si llega otra jugada o la mesa retrocede. */
+  function travel(pawn, run, move, last) {
+    if (pawn.run !== run) return; leave(pawn); const walk = move.k === 'walk'; const way = walk ? pathOf(move) : [move.to];
+    const step = (k) => {
+      if (pawn.run !== run) return; const final = last && k === way.length - 1; const to = { position: final ? pawn.end : at3(seatIn(way[k], 0, 1)), scale: final ? pawn.size : 1 }; if (walk) to.quaternion = facing(wayOf(k ? way[k - 1] : move.from, way[k]));
+      stage.tween(pawn.node, to, { ms: Math.max(16, (move.go / way.length) * 0.9), arc: walk ? 0.42 : 2.2, done: () => { if (pawn.run !== run) return; if (k < way.length - 1) { step(k + 1); return; } leave(pawn); if (last) pawn.run = null; } });
+    };
+    if (move.ride) { const dir = wayOf(move.from, way[0]); pawn.ride = stage.follow(pawn.node, { size: 1, dir, hold: 450 }); stage.box.dataset.ride = ''; stage.tween(pawn.node, { quaternion: facing(dir), scale: 1 }, { ms: move.lead * 0.8 }); } later(move.lead, () => step(0));
+  }
 
   return {
     update(model) {
-      const { g, plan } = model; if (!board) build(g); const fresh = seen !== null && seen !== model.seq; seen = model.seq; if (fresh) { wait.forEach(clearTimeout); wait.clear(); }
+      const { g, plan } = model; if (!board) build(g); const fresh = seen !== null && model.seq > seen; const back = seen !== null && model.seq < seen; seen = model.seq;
+      if (back) { wait.forEach(clearTimeout); wait.clear(); for (const pawn of pawns.values()) { pawn.run = null; leave(pawn); pawn.key = ''; } } // se reinició el turno: cada ficha vuelve a su lugar
       const matrix = new THREE.Object3D(); let houses = 0; let hotels = 0; const tones = g.players.map((_, index) => stage.css(`--p${index % 12}`)); const indexOf = new Map(g.players.map((p, index) => [p.id, index]));
       board.tiles.forEach(({ node, owner, pledge }, at) => { stage.button(node, { key: `t-${at}`, label: model.describe(at), run: () => model.open(at) }); const deed = g.deeds[at]; if (!deed) return; owner.visible = Boolean(deed.owner); if (deed.owner) owner.material.color.copy(tones[indexOf.get(deed.owner)]); pledge.visible = deed.mortgaged;
         const put = (mesh, n, dx) => { const spot = spotOf(at, dx, -0.57); matrix.position.set(spot.x, TOP, spot.z); matrix.rotation.y = turnOf(spot); matrix.updateMatrix(); mesh.setMatrixAt(n, matrix.matrix); }; if (deed.houses === 5) put(board.hotels, hotels++, 0); else for (let n = 0; n < deed.houses; n++) if (houses < 32) put(board.houses, houses++, (n - (deed.houses - 1) / 2) * 0.235); });
@@ -77,15 +91,17 @@ export function create(stage) {
       board.focus.visible = model.focus !== null; if (model.focus !== null) { const spot = spotOf(model.focus); board.focus.position.set(spot.x, 0, spot.z); board.focus.rotation.y = turnOf(spot); }
       board.ready.visible = Boolean(model.roll); if (model.roll) { stage.button(board.dice[0], { key: 'dice', label: 'Tirar dados', run: model.roll }); stage.button(board.dice[1], { key: 'dice2', label: 'Tirar dados (segundo dado)', run: model.roll }); }
       if (model.draw) for (const deck of ['azar', 'vecinos']) stage.button(board.decks[deck], { key: `deck-${deck}`, label: deck === 'azar' ? 'Tomar golpe de suerte' : 'Tomar junta vecinal', run: () => model.draw(deck) });
-      const thrown = fresh ? plan.list.find((item) => item.k === 'dice') : null; if (thrown) roll(thrown.dice, thrown.ms); else if (g.dice && !board.rolled) roll(g.dice, 0); if (g.dice) board.rolled = true;
+      const thrown = fresh ? plan.list.find((item) => item.k === 'dice') : null; const shown = g.dice?.join(); if (thrown) roll(thrown.dice, thrown.ms); else if (g.dice && board.shown !== shown) roll(g.dice, 0); board.shown = shown;
       const drawn = fresh ? plan.list.find((item) => item.k === 'card') : null; if (drawn) later(drawn.at, () => { const pile = board.decks[drawn.deck]; stage.tween(pile, { position: pile.position.clone().setY(0.01) }, { ms: 380, arc: 0.5 }); });
       const groups = Map.groupBy(g.players.filter((p) => !p.out), (p) => p.position); for (const [id, pawn] of pawns) if (!g.players.some((p) => p.id === id && !p.out)) { pawn.model?.removeFromParent(); pawn.node.traverse((node) => { if (node.geometry) node.userData.shared = true; }); pawn.paint.dispose(); pawn.ring.material.dispose(); stage.free(pawn.node); pawns.delete(id); }
       g.players.forEach((p, index) => {
         if (p.out) return; const first = !pawns.has(p.id); const pawn = pawnOf(p, index); const mates = groups.get(p.position); const end = at3(seatIn(p.position, mates.indexOf(p), mates.length)); const size = mates.length > 4 ? 0.52 : mates.length > 2 ? 0.62 : mates.length > 1 ? 0.76 : 1; pawn.ring.visible = p.id === g.turn; const key = `${end.x},${end.z},${size}`; if (first) { pawn.node.position.copy(end); pawn.node.scale.setScalar(size); pawn.key = key; return; }
-        pawn.size = size; const moves = fresh ? plan.list.filter((item) => item.id === p.id && ['walk', 'jump'].includes(item.k)) : [];
-        if (moves.length) { pawn.key = key; pawn.route = []; moves.forEach((move, n) => { const way = move.k === 'walk' ? pathOf(move) : [move.to]; way.forEach((at, k) => pawn.route.push({ to: at3(seatIn(at, 0, 1)), ms: Math.max(16, (move.ms / way.length) * 0.9), arc: move.k === 'jump' ? 2.2 : 0.42, rest: k === way.length - 1 && moves[n + 1] ? moves[n + 1].at - move.at - move.ms : 0 })); }); pawn.route.at(-1).to = end; later(moves[0].at, () => advance(pawn)); }
-        else if (pawn.key !== key) { pawn.key = key; if (pawn.route.length) pawn.route.at(-1).to = end; else stage.tween(pawn.node, { position: end, scale: size }, { ms: 240 }); }
+        Object.assign(pawn, { size, end }); const moves = fresh ? plan.list.filter((item) => item.id === p.id && ['walk', 'jump'].includes(item.k)) : [];
+        if (moves.length) { const run = pawn.run = {}; moves.forEach((move, n) => later(move.at, () => travel(pawn, run, move, n === moves.length - 1))); }
+        else if (!pawn.run && pawn.key !== key) stage.tween(pawn.node, { position: end, scale: size, ...(back ? { quaternion: facing(wayOf(p.position, (p.position + 1) % 40)) } : {}) }, { ms: 240 });
+        pawn.key = key;
       });
+      model.ready();
     },
     dispose() { wait.forEach(clearTimeout); for (const material of skins.values()) material.dispose(); },
   };
