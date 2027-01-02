@@ -1,4 +1,4 @@
-// Geometría del tablero de No te enojes, sin DOM: la comparten la vista plana, la 3D, el servidor (nombres) y las pruebas.
+// Geometría del tablero de No te enojes, sin DOM: la comparten la mesa 3D, las miniaturas, el servidor (nombres) y las pruebas.
 // De 4 a 12 colores. Una casilla mide 100 unidades; cada vista gira para dejar tu casa abajo.
 // Todas las pistas tienen las mismas casillas por color, así que cambiar de pista no mueve ninguna ficha de su avance.
 export const TRACKS = { cruz: 'Cruz', rueda: 'Rueda', flor: 'Flor', estrella: 'Estrella', molino: 'Molino', serpiente: 'Serpiente' };

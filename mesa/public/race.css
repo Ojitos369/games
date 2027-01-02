@@ -1,32 +1,12 @@
-/* Colores vivos y distintos entre sí, iguales en claro y oscuro; valen para el tablero, la barra y el dado. */
+/* Colores vivos y distintos entre sí, iguales en claro y oscuro; valen para el tablero y los jugadores. */
 :root:has(#game-mount[data-g=race]) { --p0: #0c9f55; --p1: #e0263c; --p2: #2a6bf2; --p3: #ff9100; --p4: #9340f0; --p5: #f552a5; --p6: #12b5d8; --p7: #9cc210; }
 [data-g=race] :is(.a3, .a6, .a7) { color: var(--q, #121a17); }
-.race-board { display: block; width: min(600px, 100%); height: auto; max-height: 72vh; }
-.race-board [role=button] { cursor: pointer; outline: none; }
-.race-path { fill: none; stroke: var(--line); stroke-width: 16; stroke-linejoin: round; }
-.race-hit { fill: transparent !important; stroke: none !important; }
-.race-cell > circle { fill: var(--surface); stroke: color-mix(in srgb, var(--ink) 22%, var(--surface)); stroke-width: 4; }
-.race-cell.start > circle { fill: var(--p); stroke: var(--p); }
-.race-cell.lane > circle { fill: var(--p); stroke: color-mix(in srgb, var(--p) 70%, #000); }
-.race-arrow { fill: none; stroke: var(--q, #fff); stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; }
-.race-home > circle:first-child { fill: var(--p); stroke: color-mix(in srgb, var(--p) 70%, #000); stroke-width: 6; }
-.race-home.open { cursor: pointer; }
-.race-home > .race-slot { fill: color-mix(in srgb, var(--p) 16%, var(--surface)); }
-.race-goal > circle { fill: var(--gb); stroke: var(--ga); stroke-width: 5; }
-.race-check { fill: none; stroke: var(--ga); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-.race-board .target > circle:not(.race-hit) { stroke: var(--ink); stroke-width: 12; stroke-dasharray: 20 10; }
-.race-board [role=button]:focus-visible > circle:not(.race-hit), .race-piece:focus-visible .pawn > circle:first-child { stroke: var(--ink); stroke-width: 10; }
-.pawn > circle:first-child { fill: var(--p); stroke: var(--q, #fff); stroke-width: 7; }
-.pawn > .pawn-top { fill: rgb(255 255 255 / .38); }
-.pawn:is(.selected, .picked) > circle:first-child { stroke: var(--ink); stroke-width: 14; } .pawn.picked > circle:first-child { stroke-dasharray: 22 10; }
-.race-board .race-cell > .race-ghost { fill: var(--p); fill-opacity: .55; stroke: var(--q, #fff); stroke-width: 6; stroke-dasharray: none; }
-.race-more, .race-count { text-anchor: middle; dominant-baseline: central; font-weight: 800; fill: var(--ink); font-size: 30px; }
-.race-count { fill: var(--q, #fff); font-size: 38px; }
-.race-goal .pawn-top { display: none; }
-.race-options { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 16px; }
+/* Las acciones de la ficha elegida tienen su lugar apartado: al elegirla la mesa no se mueve. */
+.race-space { width: 0; margin-right: calc(var(--gap) * -1); } [data-g=race] .hud-call { pointer-events: none; }
+@media (orientation: portrait) { [data-g=race] .hud-mid { display: contents; } [data-g=race] .hud-call { grid-area: 1 / 1 / 2 / -1; flex-wrap: nowrap; gap: 8px; } .race-space { height: 54px; } [data-g=race] .hud-left { grid-area: 2 / 1; } [data-g=race] .hud-center { grid-area: 2 / 2; } [data-g=race] .hud-right { grid-area: 2 / 3; } }
+@media (orientation: landscape) { [data-g=race] .hud-mid { grid-template-columns: 1fr auto 1fr; align-items: center; justify-items: start; } [data-g=race] .hud-call { grid-area: 1 / 3; flex-wrap: nowrap; } [data-g=race] .hud-center { grid-area: 1 / 2; } }
+.race-over { display: flex; gap: 10px; } .hud-over > .race-dot { width: 44px; height: 44px; }
 .race-dot { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--p); color: var(--q, #fff); font-style: normal; font-weight: 800; } .access .btn[aria-pressed=true] { box-shadow: inset 0 0 0 2.5px var(--accent); }
-.pawn > .pawn-plate { fill: color-mix(in srgb, var(--p) 22%, #fff); } .figure-emoji { text-anchor: middle; dominant-baseline: middle; pointer-events: none; }
 .race-figures { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; } .race-figures li { display: grid; gap: 6px; } .race-figures b::before { content: ''; display: inline-block; width: 12px; height: 12px; margin-right: 8px; border-radius: 50%; background: var(--p); } .race-figures .animals { justify-content: start; }
-.race-options .deck-row { flex-wrap: wrap; justify-content: center; gap: 4px 10px; } .race-options .deck-row > * { flex: none; }
-.race-set { display: flex; align-items: center; gap: 10px; }
 .race-mini { width: 100%; max-height: 30vh; } .race-mini circle { fill: color-mix(in srgb, var(--ink) 45%, var(--surface)); } .race-mini .own { fill: var(--p); }
+@media (max-width: 500px), (max-height: 479px) { [data-g=race] .hud-note { left: auto; right: calc(var(--r0) + 62px); transform: none; max-width: 112px; } } /* junto al menú: los tres números alargan la lista de jugadores */
