@@ -4,12 +4,19 @@
 
 /* Puntos y pareja en el marcador del jugador */
 .dm-pts { display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 99px; background: var(--raised); color: var(--ink); font-size: .78rem; font-weight: 760; font-variant-numeric: tabular-nums; line-height: 1.35; }
+.person-top .dm-pts { margin-left: 6px; }
 .dm-pts.team-0 { background: color-mix(in srgb, #2f62c9 22%, var(--surface)); color: #1b46a3; box-shadow: inset 0 0 0 1px color-mix(in srgb, #2f62c9 45%, transparent); }
 .dm-pts.team-1 { background: color-mix(in srgb, #c2482e 22%, var(--surface)); color: #9c2f18; box-shadow: inset 0 0 0 1px color-mix(in srgb, #c2482e 45%, transparent); }
 .chip.winner .dm-pts { background: rgb(0 0 0 / .22); color: inherit; box-shadow: none; }
 @media (prefers-color-scheme: dark) {
   .dm-pts.team-0 { color: #8fb4ff; }
   .dm-pts.team-1 { color: #ff9c86; }
+}
+/* En pantallas angostas el marcador compacto y el aviso a la derecha evitan empalmes con los chips. */
+@media (max-width: 480px) {
+  [data-g=domino] .chip { gap: 4px; padding: 3px 7px 3px 4px; font-size: .82rem; }
+  [data-g=domino] .dm-pts { padding: 1px 5px; font-size: .72rem; }
+  [data-g=domino] .hud-note { left: auto; right: calc(var(--r0) + 64px); transform: none; max-width: calc(100% - 210px); }
 }
 
 /* Atril en la mano (fila única con desplazamiento horizontal cuando hay muchas fichas) */
@@ -25,7 +32,17 @@
 .dm-rack .sel { transform: translateY(-9px); box-shadow: 0 0 0 3px #fff, 0 0 0 6px #ffb800, 0 14px 16px #0008; }
 @media (hover: hover) { .dm-rack .dm-tile:not(.sel, .dim):hover { transform: translateY(-4px); } }
 @media (min-width: 760px) { .dm-rack { gap: 5px; padding: 14px 10px 12px; } .dm-rack .dm-tile { --w: 48px; } .dm-rack.many .dm-tile { --w: 44px; } }
-@media (max-height: 480px) { .dm-rack { padding: 10px 6px 7px; } .dm-rack .dm-tile { --w: 36px; margin-bottom: 2px; } .dm-rack .sel { transform: translateY(-7px); } }
+@media (max-height: 480px) { .dm-rack { padding: 8px 6px 6px; } .dm-rack .dm-tile { --w: 34px; margin-bottom: 2px; } .dm-rack .sel { transform: translateY(-6px); } }
+/* En teléfono acostado la mano va entre las esquinas junto al botón de ocultar: la mesa aprovecha el alto. */
+@media (max-height: 480px) and (min-width: 520px) {
+  [data-g=domino] .hud-base:has(.hud-hand) > .hud-mid { display: flex; align-items: flex-end; justify-content: center; gap: var(--gap); }
+  [data-g=domino] .hud-base:has(.hud-hand) > .hud-left,
+  [data-g=domino] .hud-base:has(.hud-hand) > .hud-right,
+  [data-g=domino] .hud-base:has(.hud-hand) .hud-call,
+  [data-g=domino] .hud-base:has(.hud-hand) .hud-hand,
+  [data-g=domino] .hud-base:has(.hud-hand) .hud-center { grid-area: auto; }
+  [data-g=domino] .hud-base:has(.hud-hand) .hud-hand { max-width: calc(100% - 58px); }
+}
 
 /* Recuento en over */
 .dm-over-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; font-size: 1.15rem; line-height: 1.25; }
