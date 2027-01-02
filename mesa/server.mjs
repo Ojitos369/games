@@ -24,7 +24,7 @@ const games = new Set(['pigs', 'faces', 'colors', 'flip', 'tiles', 'trio', 'pair
 // «Por turnos»: reglas libres, pero estas acciones solo las hace quien tiene el turno. Lo demás (tablero, colores, responder) es de todos.
 const TURN_ACTIONS = { // los juegos que exportan turnActions no van aquí
   pigs: ['roll', 'place', 'move', 'eat_spot', 'undo'], faces: ['ask', 'guess'], colors: ['play', 'draw', 'pass', 'reshuffle'], flip: ['play', 'draw', 'pass', 'reshuffle'],
-  tiles: ['play', 'take', 'draw', 'undo'], race: ['roll', 'pick', 'move', 'undo'], trio: ['place', 'clear'], pairs: ['flip', 'remove', 'hide'] };
+  race: ['roll', 'pick', 'move', 'undo'], trio: ['place', 'clear'], pairs: ['flip', 'remove', 'hide'] };
 // «Reiniciar turno» en guiado: solo lo que no reveló nada al azar. En libre vale cualquier jugada.
 const REWIND = { colors: ['play', 'pass', 'effect', 'swap'], flip: ['play', 'pass', 'effect', 'swap'], barrios: ['build', 'unbuild', 'mortgage', 'lift'], islas: ['build', 'bank'] };
 const UNO = new Set(['colors', 'flip']); // llevan su propio turno: saltos, reversa y castigos

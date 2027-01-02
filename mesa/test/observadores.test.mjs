@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { connect } from 'node:net';
-const PORT = 3741; let server; let serial = 0;
+const PORT = 20000 + (process.pid % 20000); let server; let serial = 0;
 before(async () => { server = spawn(process.execPath, ['server.mjs'], { cwd: new URL('..', import.meta.url), env: { ...process.env, PORT }, windowsHide: true }); await once(server.stdout, 'data'); });
 after(() => server.kill());
 const api = async (path, body) => { const data = await (await fetch(`http://localhost:${PORT}/api/${path}`, { method: 'POST', body: JSON.stringify(body) })).json(); if (data.error) throw new Error(data.error); return data; };
@@ -109,9 +109,9 @@ test('uno libre: deshacer no devuelve el turno a quien se retiró', async () => 
   const r = await room('ANA', 'BETO', 'CARLA'); await r.ANA.act('start', { game: 'colors', free: true }); await r.ANA.act('pass'); await r.ANA.act('draw'); await r.BETO.act('watch'); const s = await r.ANA.act('undo'); assert.equal(s.g.turn, 2);
 });
 test('una ausencia larga retira a la persona y la partida sigue', async () => {
-  const slow = spawn(process.execPath, ['server.mjs'], { cwd: new URL('..', import.meta.url), env: { ...process.env, PORT: 3742, IDLE_MS: 700 }, windowsHide: true }); await once(slow.stdout, 'data');
+  const slow = spawn(process.execPath, ['server.mjs'], { cwd: new URL('..', import.meta.url), env: { ...process.env, PORT: PORT + 20000, IDLE_MS: 700 }, windowsHide: true }); await once(slow.stdout, 'data');
   try {
-    const call = async (path, body) => (await fetch(`http://localhost:3742/api/${path}`, { method: 'POST', body: JSON.stringify(body) })).json();
+    const call = async (path, body) => (await fetch(`http://localhost:${PORT + 20000}/api/${path}`, { method: 'POST', body: JSON.stringify(body) })).json();
     const [a, b] = [await call('join', { room: 'X', name: 'ANA' }), await call('join', { room: 'X', name: 'BETO' })]; await call('join', { room: 'X', name: 'CARLA' });
     await call('action', { token: a.token, a: { type: 'start', game: 'colors', free: false } }); let s;
     for (let i = 0; i < 5; i += 1) { await new Promise((done) => { setTimeout(done, 250); }); s = await call('state', { token: a.token }); await call('state', { token: b.token }); }
