@@ -23,6 +23,9 @@ body:has(.game) { overflow: hidden; overscroll-behavior: none; }
 .tally { display: inline-flex; align-items: center; gap: 3px; font-variant-numeric: tabular-nums; } .tally .ico { width: 17px; height: 17px; opacity: .7; } .tally b { font-weight: 760; } .tally i { opacity: .45; font-style: normal; } .tally .home { color: var(--muted); } .tally .board { color: #c2620a; } .tally .done { color: #0b7a5b; } .chip.winner .tally b { color: inherit; }
 @media (prefers-color-scheme: dark) { .tally .board { color: #ffb45e; } .tally .done { color: #5fd6a6; } }
 
+/* De pie, la lista va en renglones y la mesa empieza debajo de ella. */
+@media (orientation: portrait) { .hud-players { display: flex; flex-wrap: wrap; align-items: start; max-width: calc(100% - 76px); } .hud-players .chip { gap: 5px; padding-right: 9px; } }
+
 /* Menú, aviso y resultado */
 .hud-menu { position: absolute; top: var(--top); right: var(--r0); z-index: 2; }
 .hud-note { position: absolute; top: calc(var(--top) + 6px); left: 50%; transform: translateX(-50%); max-width: calc(100% - 250px); padding: 7px 14px; border-radius: 99px; background: var(--ink); color: var(--bg); font-size: .9rem; font-weight: 650; text-align: center; pointer-events: none; z-index: 1; } .hud-note:empty { display: none; }

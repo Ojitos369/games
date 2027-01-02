@@ -64,7 +64,7 @@ export function hud(el, ctx, spec) {
   const now = el.querySelector('.hud-hand > *'); if (now && at) [now.scrollLeft, now.scrollTop] = at; if (scroll) list.scrollTop = scroll;
   current.measure = () => { // la mesa se encuadra en el hueco que dejan los controles
     const wide = innerWidth > innerHeight; const tops = [...base.querySelectorAll('.hud-call > *, .hud-hand > *, .hud-center > *')].map((node) => node.getBoundingClientRect().top); const side = (node) => node.firstElementChild ? node.offsetWidth + 16 : 0;
-    inset3d({ top: 60, bottom: Math.max(16, innerHeight - Math.min(innerHeight, ...tops) + 8), left: wide ? Math.max(side(list), side(base.firstElementChild)) : 0, right: wide ? Math.max(72, side(base.lastElementChild)) : 0 });
+    inset3d({ top: wide ? 60 : Math.max(60, Math.min(innerHeight * 0.3, list.getBoundingClientRect().bottom)), bottom: Math.max(16, innerHeight - Math.min(innerHeight, ...tops) + 8), left: wide ? Math.max(side(list), side(base.firstElementChild)) : 0, right: wide ? Math.max(72, side(base.lastElementChild)) : 0 });
   };
   current.measure(); current.rules?.(); current.person?.();
 }

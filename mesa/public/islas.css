@@ -8,8 +8,8 @@
 /* En el teléfono el aviso va sobre la mano y, desde cuatro personas, el marcador ocupa dos columnas. */
 @media (max-width: 559px) and (orientation: portrait) {
   [data-g=islas] .hud-note { top: auto; bottom: calc(var(--low) + 200px); max-width: calc(100% - 24px); width: max-content; } [data-g=islas]:has(.hud-right > .edge:nth-child(3)) .hud-note { bottom: calc(var(--low) + 264px); } [data-g=islas]:has(.hud-call > *) .hud-note { display: none; }
-  [data-g=islas] .hud-players:has(> :nth-child(4)) { grid-template-columns: auto auto; gap: 6px 5px; } .hud-players:has(> :nth-child(4)) > li > .chip { gap: 4px; padding-right: 8px; font-size: .8rem; } .hud-players:has(> :nth-child(4)) .chip-logo { width: 30px; height: 30px; } .hud-players:has(> :nth-child(4)) .isl-tally { gap: 2px; } .hud-players:has(> :nth-child(4)) .isl-tally svg { width: 13px; height: 13px; }
-  [data-g=islas] .hud-players:has(> :nth-child(7)) { row-gap: 3px; } .hud-players:has(> :nth-child(7)) > li > .chip { min-height: 34px; } .hud-players:has(> :nth-child(7)) .chip-logo { width: 28px; height: 28px; }
+  [data-g=islas] .hud-players:has(> :nth-child(4)) { grid-template-columns: auto auto; gap: 6px 5px; } [data-g=islas] .hud-players:has(> :nth-child(4)) > li > .chip { gap: 4px; padding-right: 8px; font-size: .8rem; } [data-g=islas] .hud-players:has(> :nth-child(4)) .chip-logo { width: 30px; height: 30px; } [data-g=islas] .hud-players:has(> :nth-child(4)) .isl-tally { gap: 2px; } [data-g=islas] .hud-players:has(> :nth-child(4)) .isl-tally svg { width: 13px; height: 13px; }
+  [data-g=islas] .hud-players:has(> :nth-child(7)) { row-gap: 3px; } [data-g=islas] .hud-players:has(> :nth-child(7)) > li > .chip { min-height: 34px; } [data-g=islas] .hud-players:has(> :nth-child(7)) .chip-logo { width: 28px; height: 28px; }
 }
 
 /* Marcador */
