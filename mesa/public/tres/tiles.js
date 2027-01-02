@@ -80,7 +80,7 @@ const slotTexture = (ink, w, h) => canvasTexture(`rummi-slot-${ink}`, w, h, (ctx
 export function create(stage) {
   const root = new THREE.Group(); const carrier = new THREE.Group(); root.add(carrier); stage.scene.add(root); // root: esquina de atrás a la izquierda; carrier: lo que se lleva en la mano
   const tileGeo = slab(TILE_W, TILE_H, TILE_D, 0.13); const faceGeo = new THREE.PlaneGeometry(TILE_W * 0.86, TILE_D * 0.86).rotateX(-Math.PI / 2); const haloGeo = slab(TILE_W + 0.14, 0.075, TILE_D + 0.14, 0.17);
-  const gripGeo = slab(0.6, 0.05, 0.1, 0.05); const addGeo = slab(1, 0.06, LIP - 0.12, 0.16); const plusGeo = new THREE.BufferGeometry(); { const a = new THREE.PlaneGeometry(0.3, 0.07).rotateX(-Math.PI / 2); const b = new THREE.PlaneGeometry(0.07, 0.3).rotateX(-Math.PI / 2); const list = [a, b].map((each) => each.toNonIndexed().getAttribute('position').array); plusGeo.setAttribute('position', new THREE.BufferAttribute(Float32Array.from([...list[0], ...list[1]]), 3)); a.dispose(); b.dispose(); }
+  const gripGeo = slab(0.6, 0.05, 0.1, 0.05); const plusGeo = new THREE.BufferGeometry(); { const a = new THREE.PlaneGeometry(0.3, 0.07).rotateX(-Math.PI / 2); const b = new THREE.PlaneGeometry(0.07, 0.3).rotateX(-Math.PI / 2); const list = [a, b].map((each) => each.toNonIndexed().getAttribute('position').array); plusGeo.setAttribute('position', new THREE.BufferAttribute(Float32Array.from([...list[0], ...list[1]]), 3)); a.dispose(); b.dispose(); }
   const slotGeo = new THREE.PlaneGeometry(CELL - GAP, deep(1)).rotateX(-Math.PI / 2); const unit = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
 
   const tableMat = stage.material(0xd7e3dd, { roughness: 0.82 }); const trayMat = stage.material(0xc5d4cc, { roughness: 0.76 }); const gripMat = stage.material(0x889990); const addMat = stage.material(0x0b6e52, { roughness: 0.5 }); const backMat = stage.material(0xf3ead6, { roughness: 0.5 });
@@ -112,13 +112,13 @@ export function create(stage) {
   }
   function makeTray() { // origen: su esquina de atrás a la izquierda
     const object = new THREE.Group(); const base = mesh(new THREE.BufferGeometry(), trayMat, object); const touch = mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0.5, 0, 0.5), hidden, object, false); touch.visible = false; touch.position.set(-GAP / 2, 0.01, 0);
-    Object.assign(object.userData, { base, touch, grip: mesh(gripGeo, gripMat, object, false), add: mesh(addGeo, addMat, object, false), plus: mesh(plusGeo, plusMat, object, false) }); root.add(object); return object;
+    Object.assign(object.userData, { base, touch, grip: mesh(gripGeo, gripMat, object, false), add: mesh(new THREE.BufferGeometry(), addMat, object, false), plus: mesh(plusGeo, plusMat, object, false) }); root.add(object); return object;
   }
-  const dropTray = (tray) => { tray.userData.base.geometry.dispose(); tray.userData.touch.geometry.dispose(); stage.free(tray); };
+  const dropTray = (tray) => { for (const name of ['base', 'touch', 'add']) tray.userData[name].geometry.dispose(); stage.free(tray); };
 
   /** Columnas con las que la mesa se ve más grande en esta pantalla. */
   function fit() {
-    const w = stage.box.clientWidth || 360; const t = stage.box.clientHeight || 740; const wide = w > t; const aspect = wide ? (w - 220) / Math.max(120, t - (t < 480 ? 136 : 210)) : w / (t - 285); const sin = wide ? 0.87 : 0.98; const min = wide ? 3 : 2; if (min !== least) { least = min; most = 0; }
+    const w = stage.box.clientWidth || 360; const t = stage.box.clientHeight || 740; const wide = w > t; const aspect = wide ? (w - 220) / Math.max(120, t - (t < 480 ? 136 : 210)) : w / (t - 285); const sin = wide ? 0.87 : 0.98; const min = wide ? 3 : 2; if (min !== least || !model.groups.length) { least = min; most = 0; }
     const counts = model.groups.map((group) => group.tiles.length); let best = null;
     for (let cols = Math.max(min, most); cols <= 14; cols++) { const width = cols * CELL - GAP + EDGE * 2 + (wide ? PILE : 0); const top = wide ? EDGE : Math.max(1.75, (model.head * width) / w); const { depth } = layout(counts, cols, top); const need = Math.max(width / aspect, depth * sin); if (!best || need < best.need - 0.01) best = { need, cols, width, top, wide, depth: Math.max(depth, (width / aspect / sin) * 0.97) }; }
     most = best.cols; return best;
@@ -131,7 +131,7 @@ export function create(stage) {
     const list = order(); now = arranged(list); const carried = new Set(carrier.children);
     list.forEach((group, at) => {
       const spot = now.spots[at]; const tray = trays.get(group.id); const { base, touch, grip, add, plus } = tray.userData; const adds = !drag && [...model.picked].some((id) => !group.tileIds.includes(id)); const shape = `${spot.width}|${spot.depth}`;
-      if (tray.userData.shape !== shape) { tray.userData.shape = shape; base.geometry.dispose(); base.geometry = slab(spot.width, TRAY_H, spot.depth, 0.18).translate(spot.width / 2, 0, spot.depth / 2); touch.scale.set(spot.cell + GAP, 1, spot.depth + GAP); add.scale.x = spot.width - 0.16; for (const node of [grip, add, plus]) node.position.set(spot.width / 2, TRAY_H, spot.depth - LIP / 2 + 0.02); plus.position.y += 0.065; }
+      if (tray.userData.shape !== shape) { tray.userData.shape = shape; base.geometry.dispose(); base.geometry = slab(spot.width, TRAY_H, spot.depth, 0.18).translate(spot.width / 2, 0, spot.depth / 2); touch.scale.set(spot.cell + GAP, 1, spot.depth + GAP); add.geometry.dispose(); add.geometry = slab(spot.width - 0.16, 0.06, LIP - 0.12, 0.16); for (const node of [grip, add, plus]) node.position.set(spot.width / 2, TRAY_H, spot.depth - LIP / 2 + 0.02); plus.position.y += 0.065; }
       base.material = drag?.into === group.id || drag?.group === group.id ? haloMat : trayMat; grip.visible = !adds; add.visible = plus.visible = adds;
       if (!carried.has(tray)) put(tray, new THREE.Vector3(spot.x, TABLE_H, spot.z));
       group.tiles.forEach((tile, i) => {
@@ -161,7 +161,7 @@ export function create(stage) {
 
   const dragTile = (id) => ({
     start(point) {
-      clearTimeout(timer); settle(); const ids = model.picked.has(id) ? [...model.picked] : [id]; drag = { ids }; const objects = [id, ...ids.filter((other) => other !== id)].map((other) => tiles.get(other)).filter(Boolean); if (!point) return;
+      clearTimeout(timer); settle(); const ids = model.picked.has(id) ? [...model.picked] : [id]; drag = { ids, main: id }; const objects = [id, ...ids.filter((other) => other !== id)].map((other) => tiles.get(other)).filter(Boolean); if (!point) return;
       take(objects, point, TABLE_H + CARRY); objects.forEach((object, i) => stage.tween(object, { position: new THREE.Vector3(i * 0.5, TABLE_H + CARRY + i * 0.06, 0), quaternion: flat, scale: 1.07 }, { ms: 160 })); place();
     },
     move(point, [x, y]) { if (!point || !drag) return; const at = raise(point, TABLE_H + CARRY); carrier.position.set(at.x, 0, at.z); if (model.hand(x, y, id)) aim(null); else aim(point); },
@@ -187,10 +187,10 @@ export function create(stage) {
     size = seat; stage.frame({ width: size.width, depth: size.depth, height: TILE_Y + TILE_H, tilt: TILT });
     const loose = new Set(model.groups.flatMap((group) => group.tileIds)); const groups = new Set(model.groups.map((group) => group.id));
     for (const [id, object] of tiles) if (!loose.has(id)) { stage.free(object); tiles.delete(id); } for (const [id, tray] of trays) if (!groups.has(id)) { dropTray(tray); trays.delete(id); }
-    if (drag?.group && !groups.has(drag.group)) drag = null; else if (drag?.group) drag.index = Math.min(drag.index, model.groups.length - 1); else if (drag?.into && !groups.has(drag.into)) drag.into = undefined; if (drag?.index > model.groups.length) drag.index = model.groups.length; // otra persona cambió la mesa a medio arrastre
+    if ((drag?.group && !groups.has(drag.group)) || (drag?.main && !loose.has(drag.main))) drag = null; else if (drag?.group) drag.index = Math.min(drag.index, model.groups.length - 1); else if (drag?.into && !groups.has(drag.into)) drag.into = undefined; if (drag?.index > model.groups.length) drag.index = model.groups.length; // otra persona cambió la mesa a medio arrastre
     for (const group of model.groups) if (!trays.has(group.id)) trays.set(group.id, makeTray());
-    const landed = model.table.landed; model.table.landed = null;
-    for (const tile of model.groups.flatMap((group) => group.tiles)) if (!tiles.has(tile.id)) { const object = makeTile(tile); tiles.set(tile.id, object); if (landed?.ids.includes(tile.id) && landed.point) object.position.copy(raise(landed.point, TABLE_H + CARRY)); else object.position.set(size.width / 2, TILE_Y + 0.6, size.depth + 1.3); } // de donde se soltó, o del frente
+    const { landed } = model.table;
+    for (const tile of model.groups.flatMap((group) => group.tiles)) if (!tiles.has(tile.id)) { const object = makeTile(tile); tiles.set(tile.id, object); if (landed?.ids.includes(tile.id) && landed.point) { object.position.copy(raise(landed.point, TABLE_H + CARRY)); model.table.landed = null; } else object.position.set(size.width / 2, TILE_Y + 0.6, size.depth + 1.3); } // de donde se soltó, o del frente
     if (!drag) { clearTimeout(timer); for (const object of [...carrier.children]) root.attach(object); } place(); for (const tray of trays.values()) if (!tray.userData.born) { tray.userData.born = true; if (!first) { const { position } = tray.userData.goal; tray.position.copy(position); tray.userData.goal = null; tray.scale.setScalar(0.85); put(tray, position, { ms: 240 }); } }
 
     const many = Math.min(6, Math.ceil(model.bag / 15)); stack.forEach((node, i) => { node.visible = i < many; }); if (size.wide) pile.position.set(size.width - PILE / 2, TABLE_H, size.depth - STEP * 1.5 - 0.3); else pile.position.set(size.width - STEP * 1.5 - 0.3, TABLE_H, size.top - TILE_D / 2 - 0.25); pile.rotation.y = size.wide ? Math.PI / 2 : 0;
@@ -211,7 +211,7 @@ export function create(stage) {
     },
     dispose() {
       clearTimeout(timer); turned.disconnect(); for (const tray of trays.values()) dropTray(tray);
-      for (const geometry of [table.geometry, tileGeo, faceGeo, haloGeo, gripGeo, addGeo, plusGeo, slotGeo, unit]) geometry.dispose(); for (const material of [tableMat, trayMat, gripMat, addMat, backMat, haloMat, markMat, plusMat, slotMat, hidden, ...Object.values(bodies), ...faces.values()]) material.dispose();
+      for (const geometry of [table.geometry, tileGeo, faceGeo, haloGeo, gripGeo, plusGeo, slotGeo, unit]) geometry.dispose(); for (const material of [tableMat, trayMat, gripMat, addMat, backMat, haloMat, markMat, plusMat, slotMat, hidden, ...Object.values(bodies), ...faces.values()]) material.dispose();
     },
   };
 }
