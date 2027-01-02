@@ -161,5 +161,7 @@ export function create(stage) {
       for (const spot of model.spots) stage.button(new THREE.Object3D(), { key: `${spot.t}${spot.i}`, label: spot.label, run: spot.run });
       model.link.at = (i) => { const r = canvas.getBoundingClientRect(); const { x, z } = map.hexes[i]; const p = new THREE.Vector3(x, TOP, z).project(stage.camera); return [r.left + ((p.x + 1) / 2) * r.width, r.top + ((1 - p.y) / 2) * r.height]; };
     },
+    /** Lo compartido puede no estar en la escena al cerrar; lo demás lo libera stage.dispose(). */
+    dispose() { for (const item of [...Object.values(shapes), ...Object.values(marks).flat(), ...paints.values()]) item.dispose(); },
   };
 }
