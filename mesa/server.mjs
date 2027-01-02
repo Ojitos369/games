@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { resolve, join, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomInt } from 'node:crypto';
 import { WebSocket, WebSocketServer } from 'ws';
 import { isAnimal } from './public/fichas.js';
 
@@ -17,7 +17,7 @@ const IDLE_MS = Number(process.env.IDLE_MS) || 15 * 60 * 1000;
 const MAX_ROOMS = 1000;
 const MAX_SOCKETS = 2000;
 const MAX_STATE = 5 * 1024 * 1024;
-const MAX_STATES = 64 * 1024 * 1024;
+const MAX_STATES = 40 * 1024 * 1024; // cada sala guarda además el estado previo de «Reiniciar turno»
 const MAX_BODIES = 32 * 1024 * 1024;
 const PHOTO_GAMES = new Set(['faces', 'pairs']); // reciben catálogos con fotos: mensajes grandes
 const games = new Set(['pigs', 'faces', 'colors', 'flip', 'tiles', 'trio', 'pairs', 'race', 'domino', 'barrios', 'islas', 'botiquin']);
@@ -25,6 +25,8 @@ const games = new Set(['pigs', 'faces', 'colors', 'flip', 'tiles', 'trio', 'pair
 const TURN_ACTIONS = { // los juegos que exportan turnActions no van aquí
   pigs: ['roll', 'place', 'move', 'eat_spot', 'undo'], faces: ['ask', 'guess'], colors: ['play', 'draw', 'pass', 'reshuffle'], flip: ['play', 'draw', 'pass', 'reshuffle'],
   tiles: ['play', 'take', 'draw', 'undo'], race: ['roll', 'pick', 'move', 'undo'], trio: ['place', 'clear'], pairs: ['flip', 'remove', 'hide'] };
+// «Reiniciar turno» en guiado: solo lo que no reveló nada al azar. En libre vale cualquier jugada.
+const REWIND = { colors: ['play', 'pass', 'effect', 'swap'], flip: ['play', 'pass', 'effect', 'swap'], barrios: ['build', 'unbuild', 'mortgage', 'lift'], islas: ['build', 'bank'] };
 const UNO = new Set(['colors', 'flip']); // llevan su propio turno: saltos, reversa y castigos
 const loaded = new Map();
 const rooms = new Map();
@@ -114,7 +116,7 @@ function resetLobby(room) {
   room.roster = null;
   room.out = [];
   room.free = true;
-  room.turns = false; room.turn = null;
+  room.turns = false; room.turn = null; room.starter = null; room.actor = null; room.run = null; room.moves = 0;
 }
 function setState(room, state) {
   const bytes = state === null ? 0 : Buffer.byteLength(JSON.stringify(state));
@@ -138,7 +140,9 @@ function removePlayer(room, player) {
 }
 /** Retira a alguien de la partida en curso para poder quitarlo de la sala sin cerrarla. */
 async function withdraw(room, target) {
+  if (room.next === target.id) room.next = null;
   if (!room.game || !plays(room, target.id)) return;
+  room.run = null;
   const mod = await gameModule(room.game, room.free);
   const state = structuredClone(room.state);
   if (['setup', 'config'].includes(state.phase)) { // aún se prepara: su lugar pasa a quien esperaba
@@ -190,13 +194,13 @@ function nextRoster(room, max, keep) {
   const chosen = new Set([...room.players].sort((a, b) => rank(a) - rank(b) || won(room.state, b.id) - won(room.state, a.id)).slice(0, max));
   return room.players.filter((p) => chosen.has(p)).map(({ id, name }) => ({ id, name }));
 }
-function seat(room, roster, round) {
-  room.roster = roster; room.out = []; room.turn = room.turns ? roster[0].id : null;
+function seat(room, roster, round, starter = roster[0].id) {
+  room.roster = roster; room.out = []; room.starter = starter; room.actor = starter; room.run = null; room.moves = 0; room.turn = room.turns ? starter : null;
   for (const p of room.players) if (roster.some((r) => r.id === p.id)) p.played = round;
 }
 async function snapshot(room, id) {
   const g = room.game ? (await gameModule(room.game, room.free)).view(room.state, id) : null;
-  return { id, room: room.name, host: room.host, players: playersOf(room), out: room.out, watchers: room.game ? room.players.filter((p) => !plays(room, p.id)).map(({ id, name }) => ({ id, name })) : [], game: room.game, deal: room.deal, roll: room.roll, free: room.free, turns: room.turns, turn: turnOf(room), order: room.players.map((p) => p.id), avatars: Object.fromEntries(room.players.filter((p) => p.avatar).map((p) => [p.id, p.avatar])), g, rev: room.rev };
+  return { id, room: room.name, host: room.host, players: playersOf(room), out: room.out, watchers: room.game ? room.players.filter((p) => !plays(room, p.id)).map(({ id, name }) => ({ id, name })) : [], game: room.game, deal: room.deal, roll: room.roll, free: room.free, turns: room.turns, turn: turnOf(room), starter: room.starter, next: room.next, actor: room.actor, canRewind: room.run?.by === id, order: room.players.map((p) => p.id), avatars: Object.fromEntries(room.players.filter((p) => p.avatar).map((p) => [p.id, p.avatar])), g, rev: room.rev };
 }
 function send(ws, value) {
   if (ws.readyState !== WebSocket.OPEN) return;
@@ -236,7 +240,7 @@ async function joinRoom(input) {
   }
   if (!room) {
     if (rooms.size >= MAX_ROOMS) fail('No hay espacio para más salas');
-    room = { name: roomName, players: [], host: null, game: null, state: null, roster: null, out: [], free: true, turns: false, turn: null, rev: 0 };
+    room = { name: roomName, players: [], host: null, game: null, state: null, roster: null, out: [], free: true, turns: false, turn: null, starter: null, next: null, actor: null, run: null, moves: 0, rev: 0 };
     rooms.set(roomName, room);
   }
   const same = room.players.find((p) => p.name === name);
@@ -303,9 +307,25 @@ async function perform(input) {
     if (room.game) {
       const mod = await gameModule(room.game, room.free); const state = structuredClone(room.state);
       if (mod.reorder) mod.reorder(state, ids); else if (state.players) sort(state.players);
-      setState(room, state); sort(room.roster); if (room.turns && ['setup', 'config'].includes(state.phase)) room.turn = room.roster[0].id; // aún no empieza: abre la primera persona
+      setState(room, state); sort(room.roster); room.run = null;
     }
     sort(room.players); room.rev++; await broadcast(room); return snapshot(room, player.id);
+  }
+  if (a.type === 'first') { // quién empieza: en la sala, la siguiente partida (null: al azar); en la mesa, la actual
+    if (room.host !== player.id) fail('Solo la persona anfitriona puede elegir quién empieza');
+    if (!room.game) {
+      if (a.id !== null && !room.players.some((p) => p.id === a.id)) fail('Esa persona ya no está en la sala');
+      room.next = a.id;
+    } else {
+      if (!plays(room, a.id)) fail('Esa persona no está jugando');
+      const mod = await gameModule(room.game, room.free); const state = structuredClone(room.state);
+      if (mod.first && (!room.free || UNO.has(room.game))) {
+        if (room.moves && !['setup', 'config'].includes(state.phase)) fail('La partida ya empezó: reiníciala para elegir quién abre');
+        mod.first(state, a.id); setState(room, state);
+      }
+      room.starter = room.actor = a.id; room.run = null; if (room.turns) room.turn = a.id;
+    }
+    room.rev++; await broadcast(room); return snapshot(room, player.id);
   }
   if (a.type === 'turns') { // cambia entre libre y por turnos sin reiniciar
     if (room.host !== player.id) fail('Solo la persona anfitriona puede cambiar los turnos');
@@ -326,13 +346,15 @@ async function perform(input) {
       const mod = await gameModule(game, free);
       const roster = nextRoster(room, SEATS[game] || MAX_PLAYERS, game === 'faces' ? room.host : null);
       const state = mod.init(roster, free, a.type === 'restart' ? room.state : undefined, a.config);
+      const chosen = [a.first, room.next].find((id) => roster.some((p) => p.id === id)); const starter = chosen ?? roster[randomInt(roster.length)].id;
+      const opener = mod.first?.(state, starter, !chosen) ?? starter; room.next = null; // el dominó guiado abre con la mula más alta si nadie eligió
       if (state.host) state.host = room.host; // puede no ser quien tiene el primer turno
       setState(room, state);
       room.turns = turns;
       room.game = game;
       room.deal = room.rev + 1;
       room.free = free;
-      seat(room, roster, room.deal);
+      seat(room, roster, room.deal, opener);
     }
   } else {
     if (!room.game) fail('La sala está en el lobby');
@@ -340,6 +362,11 @@ async function perform(input) {
     const state = structuredClone(room.state);
     const round = room.game === 'faces' && a.type === 'next'; // otra ronda sin reiniciar: entran quienes esperaban
     if (!round && !plays(room, player.id)) fail('Estás mirando: juegas en la siguiente ronda');
+    if (a.type === 'rewind') { // la mesa vuelve a como estaba cuando esta persona empezó a jugar
+      if (room.run?.by !== player.id) fail('No hay jugadas tuyas que regresar');
+      setState(room, room.run.state); room.turn = room.run.turn; room.moves = room.run.moves; room.run = null;
+      room.rev++; await broadcast(room); return snapshot(room, player.id);
+    }
     if (a.type === 'watch') {
       if (['setup', 'config'].includes(state.phase)) fail('La partida todavía no empieza');
       mod.retire?.(state, player.id, playersOf(room));
@@ -351,7 +378,7 @@ async function perform(input) {
       if (!turn) fail('Ahora no hay turnos');
       if (turn !== player.id && room.host !== player.id) fail(`Le toca a ${room.roster.find((p) => p.id === turn).name}`);
       if (UNO.has(room.game)) { mod.action(state, turn, { type: 'pass' }, playersOf(room)); setState(room, state); } else passTurn(room);
-      room.rev++; await broadcast(room); return snapshot(room, player.id);
+      room.run = null; room.actor = turnOf(room) ?? room.actor; room.rev++; await broadcast(room); return snapshot(room, player.id);
     }
     const barred = (mod.turnActions ?? TURN_ACTIONS[room.game]).includes(a.type) || (UNO.has(room.game) && a.type === 'undo' && state.by !== player.id); // en Uno el turno avanza solo: quien jugó puede corregir
     if (turn && turn !== player.id && barred) fail(`Le toca a ${room.roster.find((p) => p.id === turn).name}`);
@@ -360,8 +387,13 @@ async function perform(input) {
     if (a.type === 'roll') { const value = state.die?.value ?? state.die ?? state.lastDie; if (Number.isInteger(value)) room.roll = { n: room.rev + 1, by: player.id, value }; }
     if (Array.isArray(state.history)) state.history = state.history.slice(-100);
     if (Array.isArray(state.log)) state.log = state.log.slice(0, 100);
+    const before = { by: player.id, state: room.state, turn: room.turn, moves: room.moves };
     setState(room, state);
     if (round) seat(room, roster, room.rev + 1);
+    else if (a.type !== 'pick') {
+      if ((mod.turnActions ?? TURN_ACTIONS[room.game]).includes(a.type)) { room.moves++; room.actor = player.id; }
+      if (!room.free && !REWIND[room.game]?.includes(a.type)) room.run = null; else if (room.run?.by !== player.id) room.run = before;
+    }
   }
   room.rev++;
   await broadcast(room);

@@ -259,6 +259,8 @@ export function retire(s, id) {
 }
 export function reorder(s, ids) { s.players.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)); s.history.forEach((old) => old.players.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id))); }
 
+/** Abre id. */
+export function first(s, id) { if (!s.free) s.turn = id; }
 export function view(s, id) {
   const me = s.players.find((p) => p.id === id && !p.out);
   return {

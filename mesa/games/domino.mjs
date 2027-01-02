@@ -127,6 +127,12 @@ export function retire(state, id) {
   if (state.must) firstTile(state); else if (state.turn === id) { state.turn = next; if (!state.chain.length) state.opener = next; }
   if (blocked(state)) finish(state);
 }
+/** Abre id la primera mano. Si se eligió al azar (random) en guiado manda la regla: la mula más alta. */
+export function first(state, id, random) {
+  if (state.free || state.hand !== 1 || state.chain.length) return undefined;
+  if (!random) { state.turn = state.opener = id; state.must = null; }
+  return state.opener;
+}
 export function reorder(state, ids) {
   const fresh = state.hand === 1 && !state.chain.length; state.players.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
   if (fresh && state.pairs) state.teams = Object.fromEntries(state.players.map(({ id }, i) => [id, i % 2])); // antes de la primera ficha el orden decide las parejas

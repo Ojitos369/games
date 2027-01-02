@@ -37,7 +37,7 @@ function startRound(s, players) {
   s.questions = [];
   s.winner = null;
   s.lastGuess = null;
-  s.turn = s.order[0];
+  s.turn = s.order.includes(s.opener) ? s.opener : s.order[0]; s.opener = null;
   s.phase = 'playing';
   s.log = [];
   addLog(s, 'Mesa', `Comenzó la ronda ${s.round}.`);
@@ -121,6 +121,8 @@ export function retire(s, id) {
   }
 }
 
+/** Abre id la próxima ronda que se prepare. */
+export function first(s, id) { s.opener = id; }
 export function view(s, id) {
   const pending = s.questions.filter((item) => item.to === id && !item.answer);
   const visibleQuestion = s.free ? pending[0] : s.questions.find((item) => !item.answer);

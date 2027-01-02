@@ -265,6 +265,8 @@ export function reorder(s, ids) {
   s.queue = [...order, ...[...order].reverse()]; s.starter = s.turn;
 }
 
+/** Abre id, antes de la primera aldea. */
+export function first(s, id) { if (s.phase !== 'place' || !fresh(s)) return; s.turn = id; reorder(s, s.players.map((p) => p.id)); }
 export function view(s, id) {
   const me = person(s, id); const over = Boolean(s.winner) && !s.free;
   return {

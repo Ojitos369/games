@@ -50,4 +50,6 @@ export function retire(s, id) {
   if (s.free || s.out.includes(id)) return; s.out.push(id); if (s.finished) return; const left = s.players.filter((p) => !s.out.includes(p.id));
   if (left.length < 2) { s.finished = true; s.winner = left.length ? s.symbols[left[0].id] : null; s.message = 'Los demás pasaron a mirar.'; } else if (s.turn === id) s.turn = next(s);
 }
+/** Abre id. */
+export function first(s, id) { s.turn = id; }
 export function view(s, id) { return { ...s, you: id, board: [...s.board], players: s.players.map((p) => ({ ...p })) }; }

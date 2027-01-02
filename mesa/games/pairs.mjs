@@ -67,4 +67,6 @@ export function retire(s, id) {
   s.turn = next(s);
 }
 /** Con catálogo: el mazo en juego va completo (solo cartas repartidas); el catálogo, solo nombre y tamaño. */
+/** Abre id. */
+export function first(s, id) { s.turn = id; }
 export function view(s, id) { return { ...s, you: id, catalog: s.catalog && { name: s.catalog.name, size: s.catalog.cards.length }, cards: s.cards.map((c) => ({ index: c.index, value: c.removed || (!c.open && !c.found) ? null : c.value, open: c.open, found: c.found, removed: c.removed })), players: s.players.map((p) => ({ ...p })) }; }

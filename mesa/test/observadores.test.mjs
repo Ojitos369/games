@@ -10,7 +10,7 @@ after(() => server.kill());
 const api = async (path, body) => { const data = await (await fetch(`http://localhost:${PORT}/api/${path}`, { method: 'POST', body: JSON.stringify(body) })).json(); if (data.error) throw new Error(data.error); return data; };
 async function room(...names) {
   const code = `T${++serial}`; const people = {};
-  const join = async (name) => { const { token, id } = await api('join', { room: code, name }); people[name] = { id, act: (type, more) => api('action', { token, a: { type, ...(type === 'start' ? { config: PLAIN } : {}), ...more } }), see: () => api('state', { token }) }; return people[name]; };
+  const join = async (name) => { const { token, id } = await api('join', { room: code, name }); people[name] = { id, act: async (type, more) => api('action', { token, a: { type, ...(type === 'start' ? { config: PLAIN } : {}), ...(['start', 'restart'].includes(type) ? { first: (await api('state', { token })).order[0] } : {}), ...more } }), see: () => api('state', { token }) }; return people[name]; };
   for (const name of names) await join(name);
   return { ...people, join, people };
 }

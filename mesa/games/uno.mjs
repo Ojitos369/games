@@ -178,7 +178,13 @@ function settle(s, players) {
 }
 /** Cambia el orden de la mesa sin mover el turno de quien lo tiene. Deshacer se olvida: guardaba el orden anterior. */
 function reorder(s, ids) {
-  const now = s.seats[s.turn]; s.seats.sort((a, b) => ids.indexOf(a) - ids.indexOf(b)); s.turn = s.seats.indexOf(now); s.undo = [];
+  const now = s.seats[s.turn]; const opened = s.seats[s.opener || 0]; s.seats.sort((a, b) => ids.indexOf(a) - ids.indexOf(b)); s.opener = s.seats.indexOf(s.seats.includes(opened) ? opened : now); s.turn = s.seats.indexOf(now); s.undo = [];
+}
+/** Antes de la primera jugada: abre id. Lo que hizo la carta inicial se recorre a su lugar. */
+function first(s, id) {
+  const at = s.seats.indexOf(id); const was = s.opener || 0; const n = s.seats.length; if (at === was) return;
+  const old = s.seats[was]; s.turn = (s.turn + at - was + n) % n; s.opener = at; if (s.pending) s.pending.by = id;
+  if (s.hands[old].length !== s.hands[id].length) [s.hands[old], s.hands[id]] = [s.hands[id], s.hands[old]]; // la carta inicial castigó a quien abría
 }
 /** id deja de jugar y se queda mirando. */
 function retire(s, id, players) {
@@ -196,4 +202,4 @@ function view(s, id) {
     message: s.message, canUndo: s.free && s.undo.length > 0, deckCount: s.deck.length, discardCount: s.discard.length - 1, discardTop: shown(s.discard.at(-1)), hand: (s.hands[id] || []).map(shown), hands: each((seat) => s.hands[seat].length), history: s.history.slice(-8),
     ...(flip ? { side: s.side, deckBack: s.deck.length ? back(s.deck.at(-1)) : null, backs: each((seat) => s.hands[seat].map(back)), scores: { ...s.scores }, gain: s.gain, goal: GOAL, points: s.winner ? each((seat) => points(s, seat)) : null } : {}) };
 }
-export const make = (game) => ({ init: (...args) => Object.assign(init(game, ...args), { game }), action, retire, reorder, view });
+export const make = (game) => ({ init: (...args) => Object.assign(init(game, ...args), { game }), action, retire, reorder, first, view });

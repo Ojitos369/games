@@ -190,6 +190,8 @@ export function action(s, id, a) {
   advance(s, s.players.findIndex((player) => player.id === id));
 }
 
+/** Abre id. */
+export function first(s, id) { if (!s.free) s.turn = id; }
 export function view(s, id) {
   const mine = s.players.some((player) => player.id === id) && Object.hasOwn(s.hands, id) ? s.hands[id] : []; const active = s.free || (s.phase === 'playing' && s.turn === id);
   return {

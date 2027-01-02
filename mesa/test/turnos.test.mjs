@@ -10,7 +10,7 @@ after(() => server.kill());
 const api = async (path, body) => { const data = await (await fetch(`http://localhost:${PORT}/api/${path}`, { method: 'POST', body: JSON.stringify(body) })).json(); if (data.error) throw new Error(data.error); return data; };
 async function room(...names) {
   const code = `T${++serial}`; const people = {};
-  const join = async (name) => { const { token, id } = await api('join', { room: code, name }); people[name] = { id, act: (type, more) => api('action', { token, a: { type, ...(type === 'start' ? { config: PLAIN } : {}), ...more } }), see: () => api('state', { token }) }; return people[name]; };
+  const join = async (name) => { const { token, id } = await api('join', { room: code, name }); people[name] = { id, act: async (type, more) => api('action', { token, a: { type, ...(type === 'start' ? { config: PLAIN } : {}), ...(['start', 'restart'].includes(type) ? { first: (await api('state', { token })).order[0] } : {}), ...more } }), see: () => api('state', { token }) }; return people[name]; };
   for (const name of names) await join(name);
   return { ...people, join, people };
 }
@@ -70,7 +70,7 @@ test('uno por turnos: deshace quien jugó o quien tiene el turno; sin nadie juga
 });
 test('adivina quién por turnos: ordenar antes o durante la ronda cambia quién sigue', async () => {
   const { ANA, BETO, CARLA } = await room('ANA', 'BETO', 'CARLA'); await ANA.act('start', { game: 'faces', free: true, turns: true });
-  await ANA.act('order', { ids: [BETO.id, ANA.id, CARLA.id] }); let s = await ANA.act('begin'); assert.equal(s.turn, BETO.id);
+  await ANA.act('order', { ids: [BETO.id, ANA.id, CARLA.id] }); await ANA.act('first', { id: BETO.id }); let s = await ANA.act('begin'); assert.equal(s.turn, BETO.id);
   s = await ANA.act('order', { ids: [CARLA.id, BETO.id, ANA.id] }); assert.equal(names(s.g.players), 'CARLA,BETO,ANA'); s = await BETO.act('endturn'); assert.equal(s.turn, ANA.id);
   await ANA.act('start', { game: 'faces', free: false }); await ANA.act('begin'); const rival = (await ANA.see()).g.rival; s = await ANA.act('order', { ids: [ANA.id, BETO.id, CARLA.id] }); assert.equal(s.g.rival, rival);
 });

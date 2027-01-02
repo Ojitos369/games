@@ -55,7 +55,7 @@ export function init(players, free, previous) {
     if (!player || typeof player.id !== 'string' || !/^[\w-]{1,80}$/u.test(player.id)) throw new Error('Identificador de jugador inválido.');
     return { id: player.id, name: String(player.name || 'Jugador').slice(0, 40), character: null, hand: 0, placed: 0, eaten: 0 };
   });
-  return { title: 'Huella · Cerditos', board: previous?.board || 'huella', phase: 'setup', players: clean, initialPieces: Math.min(20, Math.max(1, Math.floor(60 / clean.length))), capacities: [...CAPACITIES], corrals: [[], [], [], [], []], exit: [], current: clean[0].id, round: 0, rolls: 0, pending: null, lastDie: null, winner: null, message: 'Cada jugador elige su pieza. Después, quien creó la sala puede comenzar.' };
+  return { title: 'Huella · Cerditos', board: previous?.board || 'huella', phase: 'setup', host: clean[0].id, players: clean, initialPieces: Math.min(20, Math.max(1, Math.floor(60 / clean.length))), capacities: [...CAPACITIES], corrals: [[], [], [], [], []], exit: [], current: clean[0].id, round: 0, rolls: 0, pending: null, lastDie: null, winner: null, message: 'Cada jugador elige su pieza. Después, quien creó la sala puede comenzar.' };
 }
 export function action(state, id, a, players) {
   if (!state || !a || typeof a.type !== 'string') throw new Error('Acción inválida.');
@@ -69,13 +69,14 @@ export function action(state, id, a, players) {
   }
   if (a.type === 'begin') {
     if (state.phase !== 'setup') throw new Error('La partida ya comenzó.');
-    if (id !== state.players[0].id) throw new Error('Empieza quien tiene el primer turno.');
+    if (id !== state.host && id !== state.players[0].id) throw new Error('Empieza la partida quien creó la sala.');
     if (state.players.some((player) => !player.character)) throw new Error('Todos los jugadores deben elegir una pieza.');
     const count = a.initialPieces ?? state.initialPieces;
     if (!Number.isInteger(count) || count < 1 || count > 60) throw Error('Elige entre 1 y 60 fichas.');
     state.initialPieces = count;
     state.players.forEach((player) => { player.hand = state.initialPieces; player.placed = 0; player.eaten = 0; });
-    state.current = state.players[0].id; state.phase = 'playing'; state.message = `Comienza ${state.players[0].name}: tiene una tirada.`; return state;
+    const opener = state.players.find((player) => player.id === state.starter) || state.players[0];
+    state.current = opener.id; state.phase = 'playing'; state.message = `Comienza ${opener.name}: tiene una tirada.`; return state;
   }
   const turn = requireTurn(state, id);
   if (a.type === 'roll') {
@@ -117,7 +118,9 @@ export function retire(state, id) {
   if (left.length === 1) { state.phase = 'finished'; state.winner = left[0].id; state.pending = null; state.message = text; }
   else if (state.current === id) advance(state, text); else state.message = text;
 }
+/** Abre id. */
+export function first(state, id) { if (['setup', 'playing'].includes(state.phase) && !state.round) state.current = state.starter = id; }
 export function view(state, id) {
   const me = state.players.find((player) => player.id === id);
-  return { title: state.title, board: state.board, phase: state.phase, players: state.players.map((player) => ({ id: player.id, name: player.name, character: player.character, hand: player.id === id ? player.hand : null, handCount: player.hand, placed: player.placed, eaten: player.eaten })), me: me ? { id: me.id, name: me.name, character: me.character, hand: me.hand, placed: me.placed, eaten: me.eaten } : null, initialPieces: state.initialPieces, capacities: [...state.capacities], corrals: clone(state.corrals), exit: clone(state.exit), current: state.current, round: state.round, rolls: state.rolls, maxRolls: rollsFor(state) === Infinity ? null : rollsFor(state), pending: state.pending, lastDie: state.lastDie, winner: state.winner, message: state.message, canRoll: state.phase === 'playing' && state.current === id && state.pending === null && state.rolls < rollsFor(state), canPlace: state.phase === 'playing' && state.current === id && state.pending !== null, canPass: state.phase === 'playing' && state.current === id && state.round >= 2 && state.pending === null && state.rolls > 0 };
+  return { title: state.title, host: state.host, board: state.board, phase: state.phase, players: state.players.map((player) => ({ id: player.id, name: player.name, character: player.character, hand: player.id === id ? player.hand : null, handCount: player.hand, placed: player.placed, eaten: player.eaten })), me: me ? { id: me.id, name: me.name, character: me.character, hand: me.hand, placed: me.placed, eaten: me.eaten } : null, initialPieces: state.initialPieces, capacities: [...state.capacities], corrals: clone(state.corrals), exit: clone(state.exit), current: state.current, round: state.round, rolls: state.rolls, maxRolls: rollsFor(state) === Infinity ? null : rollsFor(state), pending: state.pending, lastDie: state.lastDie, winner: state.winner, message: state.message, canRoll: state.phase === 'playing' && state.current === id && state.pending === null && state.rolls < rollsFor(state), canPlace: state.phase === 'playing' && state.current === id && state.pending !== null, canPass: state.phase === 'playing' && state.current === id && state.round >= 2 && state.pending === null && state.rolls > 0 };
 }
