@@ -7,11 +7,11 @@ const CARD_W = 2.6;
 const CARD_D = 3.74;
 const CARD_H = 0.055;
 const CARD_R = 0.36;
-const TABLE_W = 8.4;
-const TABLE_D = 5.5;
+const TABLE_W = 7;
+const TABLE_D = 4.9;
 const TABLE_H = 0.24;
-const DECK_X = -1.85;
-const DISCARD_X = 1.85;
+const DECK_X = -1.6;
+const DISCARD_X = 1.6;
 
 const PALETTE = { // los colores de las cartas se agregan al armar la mesa: cada quien puede cambiarlos
   none: { bg: '#37423d', fg: '#ffffff' },
@@ -79,7 +79,7 @@ function strokeRoundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-const SIGNS = { // los mismos trazos del tablero plano, en una caja de 40
+const SIGNS = { // trazos en una caja de 40, iguales a los de la mano
   reversa: ['M12 30V11m-7 7 7-7 7 7M28 10v19m-7-7 7 7 7-7'], saltatodos: ['M33 14A15 15 0 1 0 35 22M34 5v10H24M12 28 28 14'],
   flip: ['M8 8h9a3 3 0 0 1 3 3v16a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V11a3 3 0 0 1 3-3z', 'M26 11h6a3 3 0 0 1 3 3v15a3 3 0 0 1-3 3H19m5-5-5 5 5 5'],
 };
@@ -229,6 +229,8 @@ export function create(stage) {
   for (const name of COLORS) PALETTE[name] = { bg: colorOf(name), fg: inkOn(colorOf(name)) };
   const root = new THREE.Group();
   stage.scene.add(root);
+  const sit = new ResizeObserver(() => { root.position.z = stage.box.clientHeight > stage.box.clientWidth ? 1.2 : 0; stage.invalidate(); }); // en vertical sobra alto: baja para librar a los jugadores
+  sit.observe(stage.box);
 
   // Geometrías compartidas
   const cardBodyGeo = slab(CARD_W, CARD_H, CARD_D, CARD_R).translate(0, -CARD_H / 2, 0);
@@ -241,7 +243,7 @@ export function create(stage) {
     curveSegments: 6,
   }).rotateX(-Math.PI / 2);
 
-  // Materiales compartidos (albedo suavizado para compensar la luz intensa de escena.js y empatar con 2D)
+  // Materiales compartidos (albedo suavizado para compensar la luz intensa de escena.js y empatar con la mano)
   const tableMat = stage.material(0xffffff, { roughness: 0.88 });
   const slotMat = stage.material(0x000000, { roughness: 0.92, transparent: true, opacity: 0.12 });
   const cardEdgeMat = stage.material(0xe6e4dc, { roughness: 0.72 });
@@ -337,10 +339,11 @@ export function create(stage) {
 
   let prev = null;
   let lastDeckText = null;
+  let lifted = false;
   let disposed = false;
 
-  const deckHeightOf = (count) => (count > 0 ? Math.min(1.65, 0.04 + count * 0.02) : 0);
-  const discardHeightOf = (count) => (count > 0 ? Math.min(0.85, count * 0.014) : 0);
+  const deckHeightOf = (count) => (count > 0 ? Math.min(1.3, 0.04 + count * 0.005) : 0);
+  const discardHeightOf = (count) => (count > 0 ? Math.min(0.85, count * 0.005) : 0);
 
   function applyTheme() {
     const surface = stage.css('--surface');
@@ -381,7 +384,11 @@ export function create(stage) {
     if (disposed || !model) return;
     if (model.side) model = { ...model, discardTop: { ...model.discardTop, id: `${model.discardTop.id}-${model.side}`, side: model.side } }; // la misma carta por el otro lado es otra
     applyTheme();
-    stage.frame({ width: TABLE_W + 0.5, depth: TABLE_D + 0.6, height: 2.0, tilt: 56, aspect: 1.38 });
+    stage.frame({ width: TABLE_W + 0.3, depth: TABLE_D + 0.3, height: 1.1, tilt: 58 });
+    // Carta que se arrastra desde la mano (colors.js): lift levanta el aro del descarte; at es donde se soltó.
+    const { landing } = model;
+    landing.lift = (on) => { if (lifted === on) return; lifted = on; stage.tween(discardRing, { scale: on ? 1.09 : 1 }, { ms: 140 }); };
+    landing.table = [TABLE_W / 2, TABLE_D / 2];
 
     const first = !prev || prev.deal !== model.deal;
     const deckH = deckHeightOf(model.deckCount);
@@ -405,11 +412,9 @@ export function create(stage) {
       if (first) deckCap.position.copy(capTarget);
       else stage.tween(deckCap, { position: capTarget }, { ms: 260 });
     }
-    deckCapTop.material.opacity = model.ready ? 1 : 0.78;
-    deckCapTop.material.transparent = !model.ready;
 
     // Toda la mesa lleva el color activo
-    tableMat.color.set((PALETTE[model.color] || PALETTE.none).bg);
+    tableMat.color.set((PALETTE[model.color] || PALETTE.none).bg).multiplyScalar(0.62); // más oscura que el fondo, para distinguirla
     if (!first && prev.color !== model.color) {
       discardRing.scale.setScalar(1.07);
       stage.tween(discardRing, { scale: 1 }, { ms: 320 });
@@ -449,7 +454,8 @@ export function create(stage) {
       }
     } else {
       // 1. Al revolver: el descarte vuelve al mazo en abanico girando boca abajo
-      const reshuffled = model.deckCount > prev.deckCount && model.discardCount < prev.discardCount;
+      const sameTop = topId === prev.discardTop?.id;
+      const reshuffled = sameTop && model.deckCount > prev.deckCount && model.discardCount < prev.discardCount;
       if (reshuffled) {
         const burst = Math.min(6, Math.max(2, prev.discardCount));
         const fromQuat = new THREE.Quaternion();
@@ -466,10 +472,10 @@ export function create(stage) {
       }
 
       // 2. Al robar: una o varias cartas salen del mazo hacia el jugador
-      const collected = prev.discardCount > 0 && model.discardCount === 0 && model.deckCount === prev.deckCount && drewAmount > 0;
-      const drew = !collected && (drewAmount > 0 || model.deckCount < prev.deckCount);
+      const back = !sameTop && model.discardCount < prev.discardCount; // deshacer o reiniciar turno: la carta jugada regresa a su dueño
+      const drew = !back && drewAmount > 0 && (reshuffled || model.deckCount < prev.deckCount);
       if (drew) {
-        const count = Math.min(4, Math.max(1, drewAmount || prev.deckCount - model.deckCount));
+        const count = Math.min(4, drewAmount);
         const start = new THREE.Vector3(DECK_X, TABLE_H + Math.max(deckH, 0.12) + CARD_H, 0);
         const dest = seatOffset(model, drawerId);
         const startQ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI);
@@ -483,8 +489,15 @@ export function create(stage) {
             scale: 0.82,
           });
         }
-      } else if (collected) {
-        const count = Math.min(4, prev.discardCount);
+      } else if (back) {
+        clearFlyers();
+        for (const obj of cards.values()) stage.free(obj);
+        cards.clear();
+        const mesh = makeCard(model.discardTop);
+        mesh.position.copy(discardPos);
+        root.add(mesh);
+        cards.set(topId, mesh);
+        const count = drawerId ? Math.min(4, prev.discardCount - model.discardCount) : 0;
         const dest = seatOffset(model, drawerId);
         const startQ = new THREE.Quaternion();
         const endQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.28, 0.2, Math.PI));
@@ -494,7 +507,7 @@ export function create(stage) {
       }
 
       // 3. Al jugar: la carta vuela y gira al descarte
-      if (model.discardTop && topId !== prev.discardTop?.id) {
+      if (!back && !sameTop) {
         // Retira cartas viejas excepto la anterior inmediata, que queda debajo mientras vuela la nueva
         const prevTopId = prev.discardTop?.id;
         for (const [id, obj] of [...cards]) {
@@ -511,7 +524,8 @@ export function create(stage) {
           root.add(mesh);
           cards.set(topId, mesh);
         }
-        const origin = seatOffset(model, playerId);
+        const origin = playerId === model.me && landing.at ? new THREE.Vector3(landing.at.x, 1.2, landing.at.z) : seatOffset(model, playerId);
+        landing.at = null;
         const startQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.38, -0.85, Math.PI * 0.78));
         const endQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ((topId.charCodeAt(1) || 0) % 5 - 2) * 0.015, 0));
         mesh.position.copy(origin);
@@ -537,7 +551,7 @@ export function create(stage) {
       }
     }
 
-    // Botón accesible y raycast del mazo (mismo data-k que en 2D)
+    // Botón accesible y raycast del mazo 
     stage.button(deckGroup, {
       key: 'deck',
       label: 'Robar una carta',
@@ -558,6 +572,7 @@ export function create(stage) {
   function dispose() {
     if (disposed) return;
     disposed = true;
+    sit.disconnect();
     clearFlyers();
     for (const obj of cards.values()) stage.free(obj);
     cards.clear();

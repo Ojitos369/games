@@ -43,3 +43,11 @@ test('deshacer o retirarse nunca deja la partida esperando a quien ya no juega',
   const w = card('comodin4'); s = game({ a: [w, card('number', 'rojo', 1)] }, { free: true }); put(s, 'a', w); go(s, 'a', { type: 'effect', color: 'azul' }); go(s, 'b', { type: 'draw' }); retire(s, 'a', P); go(s, 'c', { type: 'undo' }); assert.equal(s.chain.dare, null); assert.throws(() => go(s, 'b', { type: 'challenge' })); go(s, 'b', { type: 'draw' });
   const m = card('cambiomano'); s = game({ a: [m] }, { free: true }); put(s, 'a', m); retire(s, 'b', P); retire(s, 'c', P); go(s, 'a', { type: 'effect', color: 'azul' }); assert.deepEqual([s.pending, s.turn], [null, 0]);
 });
+test('libre: la vista deja pasar solo a quien ya comió; deshacer y «Terminar turno» siguen valiendo', () => {
+  const s = game({ b: [card('number', 'rojo', 3)] }, { free: true }); const can = () => P.map(({ id }) => view(s, id).canPass); assert.deepEqual(can(), [false, false, false]);
+  go(s, 'a', { type: 'draw' }); assert.deepEqual(can(), [true, false, false]); go(s, 'a', { type: 'undo' }); assert.deepEqual(can(), [false, false, false]);
+  go(s, 'a', { type: 'draw' }); go(s, 'a', { type: 'pass' }); assert.deepEqual([can(), s.turn], [[false, false, false], 1]);
+  go(s, 'b', { type: 'draw' }); put(s, 'b', s.hands.b[0]); assert.deepEqual([can(), s.turn], [[false, false, false], 2]); go(s, 'c', { type: 'pass' }); assert.equal(s.turn, 0); // el servidor pasa sin comer
+  s.chain = { n: 2, hunts: 0, dare: null }; go(s, 'a', { type: 'draw' }); assert.equal(s.turn, 1); assert.deepEqual(can(), [false, false, false]); // comer un castigo ya termina el turno
+  s.deck = []; s.discard = s.discard.slice(-1); assert.deepEqual(can(), [true, true, true]); // no hay nada que comer
+});
