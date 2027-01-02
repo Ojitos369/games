@@ -290,7 +290,8 @@ export function create(stage) {
     const { cols, rows } = gridFor(count);
     const gridW = (cols - 1) * COL_STEP + CW;
     const width = gridW + TRAY_PAD_X * 2;
-    const depth = (rows - 1) * ROW_STEP + BACK_PAD + FRONT_LIP + TRAY_RIM * 2 + PLATE;
+    const grow = THREE.MathUtils.clamp(rows / 5, 1, 1.6); // en mazos grandes el letrero crece para seguir legible
+    const depth = (rows - 1) * ROW_STEP + BACK_PAD + FRONT_LIP + TRAY_RIM * 2 + PLATE * grow;
     const zBackEdge = -depth / 2;
     const zHingeRow0 = zBackEdge + TRAY_RIM + BACK_PAD;
 
@@ -306,7 +307,7 @@ export function create(stage) {
       slots.push({ x, y, z, row, col });
     }
 
-    return { cols, rows, width, depth, zBackEdge, zHingeRow0, slots };
+    return { cols, rows, width, depth, grow, zBackEdge, zHingeRow0, slots };
   }
 
   function clearTrayOwnGeos() {
@@ -400,15 +401,15 @@ export function create(stage) {
 
   /** Letrero del frente con el color de la persona. */
   let plate = null; let plateKey = '';
-  function setPlate(next, { width, depth }) {
-    const wide = Math.min(width - 0.5, 5.2); const fill = next && `#${stage.css(`--p${next.seat % 12}`).getHexString()}`; const key = next ? `${next.text}|${fill}|${wide}|${depth}` : '';
+  function setPlate(next, { width, depth, grow }) {
+    const wide = Math.min((width - 0.5) / grow, 5.2); const fill = next && `#${stage.css(`--p${next.seat % 12}`).getHexString()}`; const key = next ? `${next.text}|${fill}|${wide}|${depth}|${grow}` : '';
     if (key === plateKey) return; plateKey = key; if (plate) { plate.material.map.dispose(); stage.free(plate); plate = null; } if (!next) return;
     const map = canvasTexture(null, Math.round(wide * 128), 102, (ctx, w, h) => {
       roundRectPath(ctx, 0, 0, w, h, 34); ctx.fillStyle = fill; ctx.fill(); let size = 66; const font = () => { ctx.font = `800 ${size}px system-ui, sans-serif`; }; font(); while (size > 24 && ctx.measureText(next.text).width > w - 60) { size -= 2; font(); }
       ctx.fillStyle = inkOn(fill); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(next.text, w / 2, h / 2 + 4, w - 60);
     });
     plate = new THREE.Mesh(new THREE.PlaneGeometry(wide, 0.8), new THREE.MeshBasicMaterial({ map, transparent: true }));
-    plate.position.set(0, BASE_H + 0.2, depth / 2 - TRAY_RIM - PLATE / 2 + 0.05); plate.rotation.x = -1.1; root.add(plate);
+    plate.scale.setScalar(grow); plate.position.set(0, BASE_H + 0.2 * grow, depth / 2 - TRAY_RIM - (PLATE / 2 - 0.05) * grow); plate.rotation.x = -1.1; root.add(plate);
   }
 
   function createCardEntry(card) {

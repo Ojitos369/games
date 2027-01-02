@@ -165,7 +165,7 @@ function playing(st) {
     const box = dialog(`Pregunta a ${nameOf(rival)}`, h('form', { class: 'access', onsubmit: (event) => { event.preventDefault(); const text = input.value.trim(); if (text.length < 3) return; st.question = ''; box.close(); ctx.send({ type: 'ask', text, rivalId: rival }); } },
       input, h('button', { type: 'submit', class: 'btn primary', html: icon('send') }, h('span', {}, 'Preguntar')))); input.focus();
   };
-  const plate = choosing ? { text: 'Elige tu personaje', seat: seat(ctx.id) } : rival ? { text: tool === 'guess' ? `¿Quién es ${nameOf(rival)}?` : `Tablero de ${nameOf(rival)}`, seat: seat(rival) } : null;
+  const plate = ctx.watch ? null : choosing ? { text: 'Elige tu personaje', seat: seat(ctx.id) } : rival ? { text: tool === 'guess' ? `¿Quién es ${nameOf(rival)}?` : `Tablero de ${nameOf(rival)}`, seat: seat(rival) } : null;
   const frame = frameOf(el); frame.show(board3d(el, 'faces', {
     cards: g.deck.map((card) => ({
       id: card.id, name: card.name, image: card.image,
@@ -185,7 +185,7 @@ function playing(st) {
   const close = (event) => event.currentTarget.closest('dialog').close();
   hud(el, ctx, { frame, players: g.players, turn: active ? undefined : null, winner: winner?.id, ...say, ...(asked ? { call: h('div', { class: 'question' }, h('p', {}, h('b', {}, `${nameOf(asked.by)}: `), asked.text),
       h('div', { class: 'answers' }, ['Sí', 'No', 'Tal vez', 'No sé'].map((answer) => h('button', { type: 'button', class: 'btn', 'data-k': answer, onclick: () => ctx.send({ type: 'answer', questionId: asked.id, answer }) }, answer)))) } : null),
-    badge: (player) => (player.id === rival && !choosing ? h('span', { class: 'face-looking', html: icon('eye'), 'data-tip': 'Ves su tablero' }) : null),
+    badge: (player) => (player.id === rival && !choosing && !ctx.watch ? h('span', { class: 'face-looking', html: icon('eye'), 'data-tip': 'Ves su tablero' }) : null),
     detail: (player) => (player.id === ctx.id
       ? [secret && !st.hush ? h('div', { class: `${faceClass(secret)} face-big` }, front(secret)) : null, !g.free && g.rivalName ? rule('Adivinas a', g.rivalName) : null,
         plays && g.free && secret ? h('div', {}, iconButton('person', 'Cambiar tu personaje', (event) => { close(event); setTool('mine'); }, { label: 'Cambiar tu personaje' })) : null]
