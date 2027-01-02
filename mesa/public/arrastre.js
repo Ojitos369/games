@@ -19,7 +19,7 @@ export function draggable(node, { start, move, drop, cancel, handle = node }) {
     if (press.wait) press.timer = setTimeout(() => { if (press) { press.wait = false; begin(); } }, HOLD);
     addEventListener('pointermove', onmove); addEventListener('pointerup', onup); addEventListener('pointercancel', oncancel);
   });
-  handle.addEventListener('touchmove', (event) => { if (event.cancelable && (ghost || !press?.wait)) event.preventDefault(); }, { passive: false }); // ya se lleva la pieza: la lista no se desplaza
+  handle.addEventListener('touchmove', (event) => { if (event.cancelable && (ghost || (press && !press.wait))) event.preventDefault(); }, { passive: false }); // ya se lleva la pieza: la lista no se desplaza; si el dedo deslizó antes, sí
   handle.addEventListener('dragstart', (event) => event.preventDefault()); handle.addEventListener('contextmenu', (event) => { if (press?.touch) event.preventDefault(); });
 }
 /** Reordena node entre los elementos que cumplen item dentro de root: se abre el hueco mientras se arrastra.
