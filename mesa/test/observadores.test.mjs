@@ -100,7 +100,7 @@ test('se puede sacar a alguien mientras se prepara el juego sin perder la partid
     s = await r.ANA.act('begin'); assert.equal(s.g.phase, 'playing'); assert.equal(s.g.players.length, 2); }
 });
 test('cerditos guiado: sacar a quien abría la ronda no atasca el turno y entra quien esperaba', async () => {
-  const r = await room(...Array.from({ length: 16 }, (_, i) => `K${i}`)); await r.K0.act('start', { game: 'pigs', free: false }); await r.K0.act('restart');
+  const r = await room(...Array.from({ length: 16 }, (_, i) => `K${i}`)); await r.K0.act('start', { game: 'pigs', free: false }); await r.K0.act('restart', { first: r.K8.id });
   let s = await r.K0.act('kick', { playerId: r.K8.id }); assert.equal(s.players.length, 8); assert.equal(s.players.at(-1).name, 'K0');
   for (const p of s.players) await r[p.name].act('character', { character: 'gato' });
   s = await r.K9.act('begin'); assert.equal(s.g.current, r.K9.id); await r.K9.act('roll');
