@@ -93,7 +93,7 @@ export function create(stage) {
       const standingTiles = []; model.seats.forEach((seat, i) => { const size = Math.min(RACK, seat.len / Math.max(1, seat.count) / 1.06); const turn = standing(seat.ox, seat.oy); for (let n = 0; n < seat.count; n++) { const shift = (n - (seat.count - 1) / 2) * size * 1.06; standingTiles.push({ position: new THREE.Vector3(seat.x + (seat.ox ? 0 : shift), FLOOR + size, seat.y + (seat.ox ? shift : 0)), quaternion: turn, scale: size }); } plate(built.plates[i], seat); });
       instances(built.hands, standingTiles);
       instances(built.pool, piles(model.pool).map(([x, level], i) => ({ position: new THREE.Vector3(model.mesa.pool.x + x * 0.95, FLOOR + (level + 1) * THICK * 0.82, model.mesa.pool.y), quaternion: new THREE.Quaternion().setFromAxisAngle(UP, Math.sin(i * 7.1) * 0.05).multiply(facedown), scale: 0.82 })));
-      built.ring.visible = Boolean(model.draw && model.pool); built.badge.visible = model.pool > 0;
+      built.ring.visible = model.urge && model.pool > 0; built.badge.visible = model.pool > 0;
       built.badge.material.map = canvasTexture(`domino-pozo-${model.pool}`, 96, 96, (ctx) => { ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.beginPath(); ctx.arc(48, 48, 44, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = '800 50px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(model.pool), 48, 52); }); built.badge.material.needsUpdate = true;
       if (model.pool) stage.button(built.zone, { key: 'pool', label: `Robar del pozo: ${model.pool} fichas`, disabled: !model.draw, run: () => model.draw?.() });
       // Extremos abiertos y fichas fantasma.

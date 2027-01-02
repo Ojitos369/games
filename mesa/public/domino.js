@@ -37,7 +37,7 @@ function flat(st, m) {
     h('div', { class: 'dm-felt' }),
     m.seats.map((seat) => { const many = Math.max(seat.count, 1); const size = Math.min(0.5, seat.len / many / 1.1); return h('div', { class: `dm-seat ${seat.side}${seat.active ? ' active' : ''}${seat.out ? ' out' : ''}`, style: at(seat.x - seat.ox * 0.3, seat.y - seat.oy * 0.3, `${tint(seat.index)};--s:${size}`), 'aria-label': `${seat.name}: ${seat.count} fichas`, role: 'img' },
       h('span', { class: 'dm-backs' }, Array.from({ length: seat.count }, () => h('i'))), h('b', { class: 'dm-name' }, seat.name), seat.passed ? h('em', { class: 'dm-pass' }, 'Paso') : null); }),
-    m.pool ? h('button', { type: 'button', class: `dm-pool${m.draw ? ' on' : ''}`, 'data-k': 'pool', tip: `Pozo: ${m.pool}`, 'aria-disabled': m.draw ? undefined : 'true', style: at(m.mesa.pool.x, m.mesa.pool.y), onclick: () => m.draw?.() }, h('span', { class: 'dm-piles' }, piles(m.pool).map(([x, level]) => h('i', { style: `--x:${x};--l:${level}` }))), h('b', {}, String(m.pool))) : null,
+    m.pool ? h('button', { type: 'button', class: `dm-pool${m.urge ? ' on' : ''}`, 'data-k': 'pool', tip: `Pozo: ${m.pool}`, 'aria-disabled': m.draw ? undefined : 'true', style: at(m.mesa.pool.x, m.mesa.pool.y), onclick: () => m.draw?.() }, h('span', { class: 'dm-piles' }, piles(m.pool).map(([x, level]) => h('i', { style: `--x:${x};--l:${level}` }))), h('b', {}, String(m.pool))) : null,
     [...pieces.values()],
     m.marks.map((mark) => h('span', { class: 'dm-end', style: at(mark.x, mark.y), 'aria-hidden': 'true' }, String(mark.value))),
     m.ghosts.map((ghost) => { const node = tile(ghost.pair, ghost, u, 'ghost'); node.replaceChildren(h('button', { type: 'button', class: 'dm-hit', 'data-k': `end-${ghost.side}`, 'aria-label': ghost.label, onclick: ghost.run }, node.firstElementChild)); return node; }),
@@ -79,7 +79,7 @@ function recount(st) {
 function paint(st) {
   const { el, g, ctx } = st; const play = g.phase === 'playing'; const redraw = () => paint(st); const own = g.hand; if (!own.includes(st.sel)) st.sel = null; const seatIndex = new Map(g.players.map((player, i) => [player.id, i]));
   const wide = el.clientWidth >= 640; const from = Math.max(0, g.ring.indexOf(ctx.id)); const around = [...g.ring.slice(from), ...g.ring.slice(0, from)].filter((id) => id !== ctx.id); const nameOf = (id) => g.players[seatIndex.get(id)]?.name || '';
-  const mesa = table(wide, around.length, g.pool); const place = layout(g.chain, g.anchor, mesa.area); const passing = (id) => g.last?.type === 'pass' && g.last.by === id;
+  const mesa = table(wide, around.length, g.pool); const place = layout(g.chain, g.anchor, mesa.area); const passing = (id) => g.last?.type === 'pass' && g.last.by === id && g.last.n !== st.shouted; // el aviso sale una sola vez
   const sides = (st.sel && g.playable[st.sel]) || []; const put = (side) => { const tileId = st.sel; st.sel = null; ctx.send({ type: 'play', tileId, side, ...(g.free ? { flipped: Boolean(st.flip[tileId]) } : {}) }); };
   const myTurn = Object.keys(g.playable).length > 0; const slot = (side, double) => place.slots[side][double ? 1 : 0];
   const ghosts = sides.map((side) => { const pair = orient(g.chain, ends(st.sel), side, g.free, Boolean(st.flip[st.sel])); return { ...slot(side, pair[0] === pair[1]), side, pair, label: `Colocar ${spoken(st.sel)} ${!g.chain.length ? 'al centro' : side === 'left' ? `junto al ${g.chain[0].a}, al inicio` : `junto al ${g.chain.at(-1).b}, al final`}`, run: () => put(side) }; });
@@ -87,7 +87,7 @@ function paint(st) {
   const backs = g.free && play && !ctx.watch && !st.sel ? [...new Set([g.chain[0], g.chain.at(-1)])].filter((tile) => tile?.owner === ctx.id).map((tile) => ({ id: tile.id, chosen: st.back === tile.id, label: `Recuperar ${spoken(tile.id)}`, run: () => { if (st.back === tile.id) { st.back = null; ctx.send({ type: 'recover', tileId: tile.id }); } else { st.back = tile.id; redraw(); } } })) : [];
   if (!backs.some((tile) => tile.id === st.back)) st.back = null;
   const draw = g.canDraw ? () => ctx.send({ type: 'draw' }) : null;
-  const model = { variant: `${wide}-${around.length}`, wide, mesa, place, chain: g.chain, colored: st.colored, pool: g.pool, draw, ghosts, marks, backs, last: g.last, me: ctx.id, round: g.round, ownPass: passing(ctx.id), myTurn: !g.free && g.turn === ctx.id, hand: own.length, watch: ctx.watch,
+  const model = { variant: `${wide}-${around.length}`, wide, mesa, place, chain: g.chain, colored: st.colored, pool: g.pool, draw, urge: Boolean(draw) && !g.free, ghosts, marks, backs, last: g.last, me: ctx.id, round: g.round, ownPass: passing(ctx.id), myTurn: !g.free && g.turn === ctx.id, hand: own.length, watch: ctx.watch,
     seats: around.map((id, i) => { const player = g.players[seatIndex.get(id)]; return { ...mesa.seats[i], id, name: player.name, index: seatIndex.get(id), count: player.count, out: player.out, active: !g.free && g.turn === id, passed: passing(id) }; }) };
   const view = ctx.tres ? { board: board3d(el, 'domino', model, 'Mesa de dominó'), animate() {} } : flat(st, model);
   const frame = frameOf(el, (board, zoom) => { board.style.transform = zoom.k > 1 ? `translate(${(0.5 - zoom.x * zoom.k) * 100}%, ${(0.5 - zoom.y * zoom.k) * 100}%) scale(${zoom.k})` : ''; }); if (frame.node.firstElementChild !== view.board) frame.node.replaceChildren(view.board); frame.reset(g.round); frame.apply();
@@ -106,7 +106,7 @@ function paint(st) {
   const bar = playersBar(g.players, { me: ctx.id, turn: g.turn, winner: g.winners, meta: (player) => h('span', { 'data-tip': `${player.score} de ${g.goal} puntos` }, `${g.pairs ? `${TEAM[player.team]} ` : ''}${player.score}`) }); if (g.players.length > 3) bar.classList.add('crowd');
   const nodes = [bar, h('div', { class: `dm-stage${play ? '' : ' ended'}` }, frame.node), play ? (main && !g.free ? null : status(text)) : recount(st), play && main ? h('div', { class: 'dm-main' }, main) : null, play && !ctx.watch ? hand : null,
     h('div', { class: 'dm-tools' }, frame.tools(), toolbar(iconButton('settings', `Ajustes: a ${g.goal} puntos${g.pairs ? ', en parejas' : ''}`, () => settings(st)), iconButton('history', 'Movimientos', () => showHistory(g.log))))];
-  mount(el, ...nodes.filter(Boolean)); view.animate();
+  mount(el, ...nodes.filter(Boolean)); view.animate(); st.shouted = g.last?.n;
 }
 export function render(el, g, ctx) {
   let st = local.get(el); if (!st) { st = { el, sel: null, back: null, flip: {}, spots: null, colored: localStorage.getItem(KEY) === '1' }; local.set(el, st); let wide = el.clientWidth >= 640; new ResizeObserver(() => { const now = el.clientWidth >= 640; if (now !== wide && el.isConnected) { wide = now; st.spots = null; paint(st); } }).observe(el); }
