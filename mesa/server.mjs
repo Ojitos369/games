@@ -134,7 +134,7 @@ function removePlayer(room, player) {
     ws.close(1000, 'Sesión terminada');
   }
   player.sockets.clear();
-  if (room.host === player.id) room.host = room.players[0]?.id || null; // el orden de turnos no cambia quién es anfitrión
+  if (room.host === player.id) { room.host = room.players[0]?.id || null; room.run = null; } // el orden de turnos no cambia quién es anfitrión
   if (room.state?.host) room.state.host = room.host;
   room.rev++;
 }
@@ -330,7 +330,7 @@ async function perform(input) {
   if (a.type === 'turns') { // cambia entre libre y por turnos sin reiniciar
     if (room.host !== player.id) fail('Solo la persona anfitriona puede cambiar los turnos');
     if (typeof a.value !== 'boolean' || !room.game || !room.free) fail('Esta partida ya lleva sus propios turnos');
-    room.turns = a.value; room.turn = a.value ? room.roster.find((p) => plays(room, p.id))?.id ?? null : null;
+    room.run = null; room.turns = a.value; room.turn = a.value ? room.roster.find((p) => plays(room, p.id))?.id ?? null : null;
     room.rev++; await broadcast(room); return snapshot(room, player.id);
   }
   if ((a.type === 'start' && a.game) || a.type === 'lobby' || a.type === 'restart') {
@@ -370,7 +370,7 @@ async function perform(input) {
     if (a.type === 'watch') {
       if (['setup', 'config'].includes(state.phase)) fail('La partida todavía no empieza');
       mod.retire?.(state, player.id, playersOf(room));
-      setState(room, state); room.out.push(player.id); skipGone(room);
+      setState(room, state); room.out.push(player.id); room.run = null; skipGone(room);
       room.rev++; await broadcast(room); return snapshot(room, player.id);
     }
     const turn = turnOf(room);
@@ -381,7 +381,8 @@ async function perform(input) {
       room.run = null; room.actor = turnOf(room) ?? room.actor; room.rev++; await broadcast(room); return snapshot(room, player.id);
     }
     const barred = (mod.turnActions ?? TURN_ACTIONS[room.game]).includes(a.type) || (UNO.has(room.game) && a.type === 'undo' && state.by !== player.id); // en Uno el turno avanza solo: quien jugó puede corregir
-    if (turn && turn !== player.id && barred) fail(`Le toca a ${room.roster.find((p) => p.id === turn).name}`);
+    const deals = room.game === 'pigs' && ['deal', 'set_pieces'].includes(a.type) && room.host !== player.id; // repartir de nuevo cambia la mesa de todos
+    if (turn && turn !== player.id && (barred || deals)) fail(`Le toca a ${room.roster.find((p) => p.id === turn).name}`);
     const roster = round ? nextRoster(room, Math.min(MAX_PLAYERS, state.deck.length), room.host) : playersOf(room);
     mod.action(state, player.id, a, roster);
     if (a.type === 'roll') { const value = state.die?.value ?? state.die ?? state.lastDie; if (Number.isInteger(value)) room.roll = { n: room.rev + 1, by: player.id, value }; }
@@ -389,10 +390,10 @@ async function perform(input) {
     if (Array.isArray(state.log)) state.log = state.log.slice(0, 100);
     const before = { by: player.id, state: room.state, turn: room.turn, moves: room.moves };
     setState(room, state);
-    if (round) seat(room, roster, room.rev + 1);
+    if (round) seat(room, roster, room.rev + 1, state.turn || undefined);
     else if (a.type !== 'pick') {
       if ((mod.turnActions ?? TURN_ACTIONS[room.game]).includes(a.type)) { room.moves++; room.actor = player.id; }
-      if (!room.free && !REWIND[room.game]?.includes(a.type)) room.run = null; else if (room.run?.by !== player.id) room.run = before;
+      if (!room.free && (!REWIND[room.game]?.includes(a.type) || mod.reveals?.(before.state, state))) room.run = null; else if (room.run?.by !== player.id) room.run = before;
     }
   }
   room.rev++;

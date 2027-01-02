@@ -157,3 +157,32 @@ test('memorama: un catálogo con fotos grandes llega por el socket sin cortar la
   ws.send(JSON.stringify({ a: { type: 'setup', theme: 'mazo', pairs: 24, layout: 'cuadro', deck: { name: 'Familia', cards } } }));
   const [event] = await Promise.race([once(ws, 'message'), once(ws, 'close').then(() => { throw new Error('se cortó'); })]); const s = JSON.parse(event.data); assert.deepEqual(s.g.catalog, { name: 'Familia', size: 24 }); assert.equal(s.g.cards.length, 48); ws.close();
 });
+
+// «Reiniciar turno» y «Quién empieza» no resucitan a nadie, no enseñan cartas y no dejan la mesa sin turno.
+test('reiniciar turno: mirar, cambiar los turnos o salir quien creó la sala lo cancelan', async () => {
+  const r = await room('ANA', 'BETO', 'CARLA'); await r.ANA.act('start', { game: 'trio', free: true }); await r.ANA.act('place', { index: 0, value: 'X' });
+  let s = await r.ANA.see(); assert.equal(s.canRewind, true); await r.BETO.act('watch'); s = await r.ANA.see(); assert.equal(s.canRewind, false);
+  await r.ANA.act('place', { index: 1, value: 'X' }); s = await r.ANA.act('turns', { value: true }); assert.equal(s.canRewind, false); assert.ok(s.turn);
+  const q = await room('ANA', 'BETO', 'CARLA'); await q.ANA.act('start', { game: 'barrios', free: true }); await q.ANA.act('watch'); await q.BETO.act('roll'); await q.ANA.act('leave').catch(() => {});
+  s = await q.BETO.see(); assert.equal(s.canRewind, false); assert.equal(s.host, s.g.host);
+});
+test('uno guiado: un +2 que hace comer no se puede regresar; quien salió no se queda con el turno', async () => {
+  const traps = { traps: { claro: { ...PLAIN.traps.claro, mas2: 8 } }, chain: false }; const r = await room('ANA', 'BETO', 'CARLA'); let hit = false;
+  for (let i = 0; i < 60 && !hit; i++) {
+    let s = await r.ANA.act('start', { game: 'colors', free: false, config: traps }); if (s.players[s.g.turn].id !== r.ANA.id || s.g.chain) continue;
+    const card = s.g.hand.find((each) => each.kind === 'mas2' && s.g.playable.includes(each.id)); if (!card) continue; hit = true;
+    s = await r.ANA.act('play', { cardId: card.id }); if (s.g.chain) s = await r.BETO.act('draw'); s = await r.ANA.see(); assert.equal(s.g.hands[r.BETO.id], 9); assert.equal(s.canRewind, false);
+  }
+  assert.ok(hit); await r.ANA.act('start', { game: 'colors', free: false }); await r.ANA.act('kick', { playerId: r.BETO.id }); let s = await r.ANA.act('watch'); s = await r.ANA.see(); assert.equal(s.out.includes(r.ANA.id), true);
+});
+test('uno guiado: si salió quien abría, se puede elegir a otra persona', async () => {
+  const r = await room('ANA', 'BETO', 'CARLA', 'DANI'); await r.ANA.act('start', { game: 'colors', free: false }); await r.ANA.act('watch');
+  const s = await r.ANA.act('first', { id: r.CARLA.id }); assert.equal(s.players[s.g.turn].id, r.CARLA.id); await skip(r.CARLA);
+});
+test('adivina quién guiado: elegir quién empieza mueve el turno de la ronda', async () => {
+  const r = await room('ANA', 'BETO'); await r.ANA.act('start', { game: 'faces', free: false }); let s = await r.ANA.act('begin'); if (s.g.phase !== 'playing') return;
+  s = await r.ANA.act('first', { id: r.BETO.id }); assert.equal(s.g.turn, r.BETO.id); assert.equal(s.starter, r.BETO.id);
+});
+test('cerditos por turnos: solo quien tiene el turno o creó la sala reparte de nuevo', async () => {
+  const r = await room('ANA', 'BETO', 'CARLA'); await r.ANA.act('start', { game: 'pigs', free: true, turns: true }); await assert.rejects(r.BETO.act('deal', { count: 3 }), /Le toca a ANA/); await r.ANA.act('endturn'); await r.ANA.act('deal', { count: 3 }); await r.BETO.act('deal', { count: 4 });
+});

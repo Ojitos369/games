@@ -184,9 +184,13 @@ function reorder(s, ids) {
 /** Antes de la primera jugada: abre id. Lo que hizo la carta inicial se recorre a su lugar. */
 function first(s, id) {
   const at = s.seats.indexOf(id); const was = s.opener || 0; const n = s.seats.length; if (at === was) return;
-  const old = s.seats[was]; s.turn = (s.turn + at - was + n) % n; s.opener = at; if (s.pending) s.pending.by = id;
-  if (s.hands[old].length !== s.hands[id].length) [s.hands[old], s.hands[id]] = [s.hands[id], s.hands[old]]; // la carta inicial castigó a quien abría
+  const old = s.seats[was]; if (s.out?.includes(old)) { s.turn = s.opener = at; return; }
+  s.turn = (s.turn + at - was + n) % n; s.opener = at; if (s.pending) s.pending.by = id;
+  s.hands[id].push(...s.hands[old].splice(7)); // la carta inicial castigó a quien abría: solo pasa el castigo
+  settle(s, s.seats.map((seat) => ({ id: seat })));
 }
+/** ¿La jugada enseñó algo nuevo (otra mano, cartas comidas, el otro lado) o terminó la partida? Entonces ya no se puede regresar. */
+const reveals = (was, s) => Boolean(s.winner) || was.side !== s.side || s.seats.some((id) => s.hands[id].some((card) => !was.hands[id].some((old) => old.id === card.id)));
 /** id deja de jugar y se queda mirando. */
 function retire(s, id, players) {
   s.out = [...(s.out || []), id]; if (s.winner) return;
@@ -211,4 +215,4 @@ function view(s, id) {
     message: s.message, canUndo: s.free && s.undo.length > 0, deckCount: s.deck.length, discardCount: s.discard.length - 1, discardTop: shown(s.discard.at(-1)), hand: (s.hands[id] || []).map(shown), hands: each((seat) => s.hands[seat].length), history: s.history.slice(-8),
     ...(flip ? { side: s.side, deckBack: s.deck.length ? back(s.deck.at(-1)) : null, backs: each((seat) => s.hands[seat].map(back)), scores: { ...s.scores }, gain: s.gain, goal: GOAL, points: s.winner ? each((seat) => points(s, seat)) : null } : {}) };
 }
-export const make = (game) => ({ init: (...args) => Object.assign(init(game, ...args), { game }), action, skip, retire, reorder, first, view });
+export const make = (game) => ({ init: (...args) => Object.assign(init(game, ...args), { game }), action, skip, reveals, retire, reorder, first, view });

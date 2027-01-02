@@ -51,7 +51,7 @@ const chip = (spec, ctx, turn) => (player, index) => {
  *  note: aviso corto de arriba · tone: color CSS de toda la pantalla · over: nodos del resultado · pass: false si el juego pone su propio botón de pasar */
 export function hud(el, ctx, spec) {
   let st = local.get(el); if (!st) { st = { hidden: false }; local.set(el, st); }
-  const keep = current?.el === el ? current : null; current = { el, ctx, spec, rules: keep?.rules || null, person: keep?.person || null }; const { room } = ctx;
+  const keep = current?.el === el ? current : null; const old = current; current = { el, ctx, spec, rules: keep?.rules || null, person: keep?.person || null }; if (!keep) { old?.rules?.(); old?.person?.(); } const { room } = ctx;
   const turn = spec.turn === undefined ? ctx.turn : spec.turn; const players = spec.players || ctx.players; const mine = turn === ctx.id && !ctx.watch && !spec.over; const pass = spec.pass === false ? null : room.endTurn;
   const column = (name, nodes) => h('div', { class: `hud-${name}` }, ...[nodes].flat(2).filter(Boolean));
   const name = spec.handName || 'cartas'; const show = spec.hand && !st.hidden;

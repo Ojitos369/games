@@ -129,8 +129,8 @@ export function retire(s, id) {
   }
 }
 
-/** Abre id la próxima ronda que se prepare. */
-export function first(s, id) { s.opener = id; }
+/** Abre id: la ronda en curso si ya se reparte por turnos, o la próxima que se prepare. */
+export function first(s, id) { if (s.phase === 'playing' && !s.free) s.turn = id; else s.opener = id; }
 export function view(s, id) {
   const pending = s.questions.filter((item) => item.to === id && !item.answer);
   const visibleQuestion = s.free ? pending[0] : s.questions.find((item) => !item.answer);

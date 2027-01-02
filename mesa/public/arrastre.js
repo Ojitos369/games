@@ -6,18 +6,18 @@ const scrolls = (node) => { for (let item = node.parentElement; item && item !==
 export function draggable(node, { start, move, drop, cancel, handle = node }) {
   let press = null; let ghost = null;
   const begin = () => {
-    clearTimeout(press.timer); if (start?.() === false) { press = null; return; }
+    clearTimeout(press.timer); if (!node.isConnected || start?.() === false) { press = null; return; }
     const r = node.getBoundingClientRect(); ghost = node.cloneNode(true); for (const name of ['data-m', 'data-card', 'data-id', 'data-k']) ghost.removeAttribute(name); getSelection()?.removeAllRanges(); ghost.classList.add('drag-ghost'); Object.assign(ghost.style, { width: `${r.width}px`, height: `${r.height}px`, left: `${r.left}px`, top: `${r.top}px` });
     node.parentElement.append(ghost); node.classList.add('dragging'); press.at = [press.now[0], press.now[1]]; if (press.touch) navigator.vibrate?.(8); follow(); // junto a la original: conserva su estilo
   };
   const follow = () => { ghost.style.transform = `translate(${press.now[0] - press.at[0]}px, ${press.now[1] - press.at[1]}px) scale(1.08)`; move?.(...press.now); };
-  const finish = (how) => { const was = press; const went = ghost; clearTimeout(press?.timer); press = ghost = null; node.classList.remove('dragging'); went?.remove(); removeEventListener('pointermove', onmove); removeEventListener('pointerup', onup); removeEventListener('pointercancel', oncancel); if (!went) return; if (how) { const stop = (event) => { event.stopPropagation(); event.preventDefault(); }; addEventListener('click', stop, { capture: true, once: true }); setTimeout(() => removeEventListener('click', stop, true)); drop?.(...was.now); } else cancel?.(); };
-  const onmove = (event) => { if (!press || event.pointerId !== press.id) return; press.now = [event.clientX, event.clientY]; if (ghost) { follow(); return; } if (Math.hypot(press.now[0] - press.at[0], press.now[1] - press.at[1]) < START) return; if (press.wait) { finish(false); return; } begin(); if (!press) finish(false); };
-  const onup = (event) => { if (event.pointerId === press?.id) finish(true); }; const oncancel = (event) => { if (event.pointerId === press?.id) finish(false); };
+  const finish = (how) => { const was = press; const went = ghost; clearTimeout(press?.timer); press = ghost = null; node.classList.remove('dragging'); went?.remove(); removeEventListener('pointermove', onmove); removeEventListener('pointerup', onup); removeEventListener('pointercancel', oncancel); removeEventListener('blur', onblur); if (!went) return; if (how) { const stop = (event) => { event.stopPropagation(); event.preventDefault(); }; addEventListener('click', stop, { capture: true, once: true }); setTimeout(() => removeEventListener('click', stop, true)); drop?.(...was.now); } else cancel?.(); };
+  const onmove = (event) => { if (!press || event.pointerId !== press.id) return; if (!node.isConnected || (!press.touch && !event.buttons)) { finish(false); return; } press.now = [event.clientX, event.clientY]; if (ghost) { follow(); return; } if (Math.hypot(press.now[0] - press.at[0], press.now[1] - press.at[1]) < START) return; if (press.wait) { finish(false); return; } begin(); if (!press) finish(false); };
+  const onup = (event) => { if (event.pointerId === press?.id) finish(node.isConnected); }; const onblur = () => finish(false); // se soltó fuera de la ventana o la mesa se volvió a armar const oncancel = (event) => { if (event.pointerId === press?.id) finish(false); };
   handle.addEventListener('pointerdown', (event) => {
     if (event.button || !event.isPrimary) return; const touch = event.pointerType !== 'mouse'; const at = [event.clientX, event.clientY]; press = { id: event.pointerId, at, now: at, touch, wait: touch && handle === node && scrolls(node) };
     if (press.wait) press.timer = setTimeout(() => { if (press) { press.wait = false; begin(); } }, HOLD);
-    addEventListener('pointermove', onmove); addEventListener('pointerup', onup); addEventListener('pointercancel', oncancel);
+    addEventListener('pointermove', onmove); addEventListener('pointerup', onup); addEventListener('pointercancel', oncancel); addEventListener('blur', onblur);
   });
   handle.addEventListener('touchmove', (event) => { if (event.cancelable && (ghost || !press?.wait)) event.preventDefault(); }, { passive: false }); // ya se lleva la pieza: la lista no se desplaza
   handle.addEventListener('dragstart', (event) => event.preventDefault()); handle.addEventListener('contextmenu', (event) => { if (press?.touch) event.preventDefault(); });
@@ -26,7 +26,7 @@ export function draggable(node, { start, move, drop, cancel, handle = node }) {
  *  done() al soltar dentro (el nuevo orden se lee del DOM); out(x, y) al soltar fuera de root, con todo en su lugar; over(x, y) mientras va fuera (null al volver). */
 export function sortable(node, { root, item, done, out, over, handle }) {
   let origin = null; const inside = (x, y) => { const r = root.getBoundingClientRect(); return x > r.left - 24 && x < r.right + 24 && y > r.top - 24 && y < r.bottom + 24; };
-  const back = () => { origin.parent.insertBefore(node, origin.next); };
+  const back = () => { origin.parent.insertBefore(node, origin.next?.parentNode === origin.parent ? origin.next : null); };
   draggable(node, { handle,
     start() { origin = { parent: node.parentElement, next: node.nextSibling }; },
     move(x, y) {

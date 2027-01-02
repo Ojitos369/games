@@ -109,7 +109,7 @@ function snapshot(state) {
   const changed = state.rev !== lastRev || !root.querySelector('.room');
   roomState = state; lastRev = state.rev ?? lastRev;
   if (state.game && byId[state.game]) selected = state.game;
-  if (changed) { renderRoom(); paintPeople(); }
+  if (changed) { renderRoom(); settled('people', () => paintPeople()); }
 }
 function online(value) {
   socketReady = value; clearTimeout(offlineTimer);
@@ -149,11 +149,12 @@ async function sendAction(action) {
   if (socketReady && socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ a: action }));
   else snapshot(await api('action', { token, a: action }));
 }
+const closeBoxes = () => { document.querySelectorAll('dialog').forEach((box) => box.close()); document.querySelectorAll('.menu').forEach((box) => box.hidePopover()); };
 function resetSession() {
   sessionStorage.removeItem('sobremesa-token'); sessionStorage.removeItem('sobremesa-room'); token = null;
   const old = socket; socket = null; online(false); old?.close();
   clearInterval(polling); polling = null; clearTimeout(reconnectTimer); roomState = null; lastRev = -1;
-  document.querySelectorAll('dialog').forEach((box) => box.close());
+  closeBoxes();
   history.replaceState({}, '', './'); catalog();
 }
 
@@ -222,7 +223,7 @@ function roomTools() {
 function renderRoom() {
   paintPlayers(roomState.game === 'race' ? roomState.g?.players : []);
   const state = roomState; const host = state.host === state.id; const game = byId[state.game];
-  hideTip(); close3d();
+  hideTip(); if (root.querySelector('#game-mount')) closeBoxes(); close3d(); // lo abierto era de la mesa anterior
   if (!game) { renderLobby(state, host); return; }
   root.replaceChildren(h('main', { class: 'room playing' }, h('h1', { class: 'sr-only' }, game.title), h('div', { id: 'game-mount', class: 'game', 'data-g': game.id })));
   loadGame();

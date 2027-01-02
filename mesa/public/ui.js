@@ -129,10 +129,10 @@ export function stepper(label, value, min, max, onset, by = 1) {
 export const benched = new Set();
 
 // Mientras hay un botón pulsado no se redibuja: se perdería el clic. Lo último pedido se aplica al soltar.
-let held = false; const waiting = new Map();
-export function settled(key, run) { if (held) waiting.set(key, run); else run(); }
-const letGo = () => { held = false; setTimeout(() => { if (held) return; const runs = [...waiting.values()]; waiting.clear(); runs.forEach((run) => run()); }); };
-document.addEventListener('pointerdown', () => { held = true; }, true); for (const name of ['pointerup', 'pointercancel']) document.addEventListener(name, letGo, true);
+const fingers = new Set(); const waiting = new Map();
+export function settled(key, run) { if (fingers.size) waiting.set(key, run); else run(); }
+const letGo = (event) => { fingers.delete(event.pointerId); setTimeout(() => { if (fingers.size) return; const runs = [...waiting.values()]; waiting.clear(); runs.forEach((run) => run()); }); };
+document.addEventListener('pointerdown', (event) => { if (event.isPrimary) fingers.clear(); fingers.add(event.pointerId); }, true); for (const name of ['pointerup', 'pointercancel']) document.addEventListener(name, letGo, true);
 addEventListener('blur', letGo);
 // Movimiento: cada pieza lleva data-m con su identidad. Al redibujar se desliza desde donde estaba;
 // si es nueva, vuela desde data-from (un selector), gira (data-enter=flip) o aparece.
