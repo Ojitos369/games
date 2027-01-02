@@ -51,12 +51,13 @@ function flatBoard(st, model) {
   const { map, g, spots } = model; const key = JSON.stringify([g.hexes, g.ports]); const reach = (Math.sqrt(3) * map.n + 2.2) * S;
   if (!st.svg || st.paper !== key) {
     st.svg = document.createElementNS(NS, 'svg'); st.svg.setAttribute('class', 'isl-flat'); st.svg.setAttribute('role', 'group'); st.svg.setAttribute('aria-label', 'Isla'); st.svg.append(group(paper(map, g)), group('')); st.paper = key; st.drawn = null;
-    st.svg.addEventListener('click', (event) => { const at = new DOMPoint(event.clientX, event.clientY).matrixTransform(st.svg.getScreenCTM().inverse()); let best = null; let least = 75; for (const spot of st.model.spots) { const [x, z] = where(st.model.map, spot); const far = Math.hypot(at.x - x * S, at.y - z * S); if (far < (spot.t === 'hex' ? 95 : least)) { least = far; best = spot; } } best?.run(); });
+    st.svg.addEventListener('click', (event) => { const at = new DOMPoint(event.clientX, event.clientY).matrixTransform(st.svg.getScreenCTM().inverse()); let best = null; let least = 80; for (const spot of st.model.spots) { const [x, z] = where(st.model.map, spot); const far = Math.hypot(at.x - x * S, at.y - z * S); if (far < (spot.t === 'hex' ? 95 : least)) { least = far; best = spot; } } best?.run(); });
   }
   st.model = model; st.reach = reach; const layer = st.svg.lastChild; const nodes = []; const now = new Set(); const index = (id) => g.players.findIndex((p) => p.id === id);
   const put = (k, kind, id, x, z, turn = 0) => { now.add(`${k}${kind}`); const node = group(`<g class="isl-piece">${pieceShape(kind)}</g>`, { transform: `translate(${point(x)} ${point(z)}) rotate(${(-turn * 180) / Math.PI})`, style: tint(index(id)) }); if (st.drawn && !st.drawn.has(`${k}${kind}`)) node.firstChild.classList.add('new'); nodes.push(node); };
   for (const [at, id] of Object.entries(g.edges)) { const e = map.edges[at]; put(`e${at}`, 'road', id, e.x, e.z, e.turn); }
   for (const [at, { p, city }] of Object.entries(g.nodes)) put(`n${at}`, city ? 'city' : 'town', p, map.nodes[at].x, map.nodes[at].z);
+  if (st.tick !== undefined && g.tick > st.tick) { const late = g.events.some((event) => event.type === 'roll'); for (const event of g.events) if (event.type === 'gain') for (const i of event.hexes) nodes.push(group(`<polygon points="${corners(0, 0, 0.92)}"/>`, { class: 'isl-glow', style: `animation-delay:${late ? 0.8 : 0}s`, transform: `translate(${point(map.hexes[i].x)} ${point(map.hexes[i].z)})` })); }
   const den = map.hexes[g.robber]; nodes.push(group('<ellipse cy="22" rx="20" ry="6" fill="#0005"/><path d="M-9-4h18l8 26h-34z"/><circle cy="-12" r="12"/>', { class: 'isl-robber', transform: `translate(${point(den.x) + 44} ${point(den.z) + 8})` }));
   st.drawn = now;
   for (const spot of spots) {
@@ -75,7 +76,7 @@ const magnify = (st) => (node, { k, x, y }) => { const w = (st.reach * 2) / k; c
 // --- Cartas que viajan ---
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 function fly(from, to, r, delay) {
-  if (!from || !to || document.hidden) return; const node = h('div', { class: 'isl-fly', style: `--c:${r ? TONE[r] : '#7b4fa3'}`, 'aria-hidden': 'true', html: r ? art(r) : mark('cards') }); document.body.append(node); const at = ([x, y], scale) => `translate(${x - 17}px, ${y - 23}px) scale(${scale})`;
+  if (!from || !to || document.hidden || document.querySelectorAll('.isl-fly').length > 24) return; const node = h('div', { class: 'isl-fly', style: `--c:${r ? TONE[r] : '#7b4fa3'}`, 'aria-hidden': 'true', html: r ? art(r) : mark('cards') }); document.body.append(node); const at = ([x, y], scale) => `translate(${x - 17}px, ${y - 23}px) scale(${scale})`;
   const done = node.animate([{ transform: at(from, 0.3), opacity: 0 }, { transform: at([from[0], from[1] - 22], 1.15), opacity: 1, offset: 0.25 }, { transform: at([from[0], from[1] - 22], 1.1), opacity: 1, offset: 0.4 }, { transform: at(to, 0.55), opacity: 0.9 }], { duration: 950, delay, easing: 'cubic-bezier(.4,.1,.3,1)', fill: 'both' }); done.onfinish = done.oncancel = () => node.remove();
 }
 function replay(el, st, g, me) {
@@ -152,7 +153,7 @@ export function render(el, g, ctx) {
   const playable = ({ kind, all }) => mine && kind !== 'point' && (g.free || (!g.played && ['roll', 'main'].includes(g.phase) && all.some((card) => !card.fresh)));
   const hand = kinds.length ? h('div', { class: 'isl-devs', role: 'group', 'aria-label': 'Tus cartas de desarrollo' }, kinds.map((item) => h('button', { type: 'button', class: `isl-dev ${item.kind}${playable(item) ? ' ready' : ''}`, 'data-k': `d-${item.kind}`, 'aria-label': `${DEV[item.kind]}${item.all.length > 1 ? `, ${item.all.length}` : ''}`, onclick: () => cardDialog(item.kind, g, ctx, playable(item)) }, h('i', { html: mark(item.kind) }), h('span', {}, { knight: 'Caballero', point: 'Punto', roads: 'Caminos', plenty: 'Cosecha', monopoly: 'Monopolio' }[item.kind]), item.all.length > 1 ? h('b', {}, `×${item.all.length}`) : null))) : null;
 
-  const shop = own && !over && g.phase !== 'place' ? h('div', { class: 'isl-shop', role: 'group', 'aria-label': 'Construir' }, ['road', 'town', 'city', 'dev'].map((kind) => { const ok = can(kind); const stock = kind === 'dev' ? g.deck : own.left[kind];
+  const shop = own && !over && g.phase !== 'place' ? h('div', { class: `isl-shop${canRoll && !g.free ? ' later' : ''}`, role: 'group', 'aria-label': 'Construir' }, ['road', 'town', 'city', 'dev'].map((kind) => { const ok = can(kind); const stock = kind === 'dev' ? g.deck : own.left[kind];
     return h('button', { type: 'button', class: 'isl-build', style: tint(me), 'data-k': `b-${kind}`, 'aria-pressed': kind === 'dev' ? undefined : String(st.tool === kind), 'aria-disabled': ok ? undefined : 'true', tip: !stock ? 'Ya no quedan' : `${PIECE[kind]} · quedan ${stock}`, onclick: () => { if (!ok) return; if (kind === 'dev') send({ type: 'buy', ...(g.free ? { pay: st.pay } : {}) }); else { st.tool = st.tool === kind ? null : kind; again(); } } },
       h('i', { class: 'isl-mark', html: mark(kind) }), h('span', { class: 'isl-cost', 'aria-label': Object.entries(COST[kind]).map(([r, n]) => `${n} de ${r}`).join(', ') }, Object.entries(COST[kind]).flatMap(([r, n]) => Array.from({ length: n }, () => h('i', { html: art(r) }))))); })) : null;
 
@@ -175,8 +176,8 @@ export function render(el, g, ctx) {
   ].flat().filter(Boolean) : [];
   const setup = own && g.host === ctx.id && (g.fresh || g.free) ? h('div', { class: 'isl-setup' }, h('span', { tip: 'Puntos para ganar', html: mark('point') }), stepper('puntos para ganar', g.target, 8, 14, (value) => ctx.send({ type: 'target', value })), g.fresh ? button('board', '', 'Otra isla al azar', () => ctx.send({ type: 'board' }), icon('shuffle'), 'Otra isla') : null) : null;
 
-  const tools = st.frame.tools(); tools.append(iconButton('history', 'Movimientos', () => showHistory(st.last[0].log)));
-  mount(el, h('div', { class: 'isl' }, people, h('div', { class: 'isl-table' }, st.frame.node, dice, sum, tools),
-    h('div', { class: 'isl-dock' }, h('p', { class: `isl-say${mine || owed ? ' mine' : ''}`, role: 'status' }, text), setup, deal, five, hand, acts.length ? h('div', { class: 'isl-row isl-acts' }, ...acts) : null, shop)));
+  const tools = st.frame.tools(); const past = iconButton('history', 'Movimientos', () => showHistory(st.last[0].log)); past.classList.add('isl-past');
+  mount(el, h('div', { class: 'isl' }, people, h('div', { class: 'isl-table' }, st.frame.node, dice, sum, past, tools),
+    h('div', { class: 'isl-dock' }, h('p', { class: `isl-say${mine || owed ? ' mine' : ''}${over ? ' won' : ''}`, role: 'status' }, text), g.free ? null : setup, deal, five, hand || acts.length ? h('div', { class: 'isl-moves' }, hand, acts.length ? h('div', { class: 'isl-row isl-acts' }, ...acts) : null) : null, shop, g.free ? setup : null)));
   replay(el, st, g, ctx.id);
 }

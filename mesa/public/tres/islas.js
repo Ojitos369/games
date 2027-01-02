@@ -71,7 +71,7 @@ const dieTexture = (value) => canvasTexture(`islas-dado${value}`, 128, 128, (ctx
 
 export function create(stage) {
   const { scene } = stage; const canvas = stage.box.querySelector('canvas');
-  const shapes = { road: new THREE.BoxGeometry(0.66, 0.13, 0.13).translate(0, 0.065, 0), town: outline([[-0.15, 0], [0.15, 0], [0.15, 0.19], [0, 0.34], [-0.15, 0.19]], 0.26), city: outline([[-0.27, 0], [0.27, 0], [0.27, 0.22], [0.02, 0.22], [0.02, 0.42], [-0.125, 0.56], [-0.27, 0.42]], 0.3) };
+  const shapes = { road: new THREE.BoxGeometry(0.66, 0.13, 0.13).translate(0, 0.065, 0), town: outline([[-0.15, 0], [0.15, 0], [0.15, 0.19], [0, 0.34], [-0.15, 0.19]], 0.26).scale(1.25, 1.2, 1.15).rotateY(0.5), city: outline([[-0.27, 0], [0.27, 0], [0.27, 0.22], [0.02, 0.22], [0.02, 0.42], [-0.125, 0.56], [-0.27, 0.42]], 0.3).scale(1.2, 1.2, 1.15).rotateY(0.35) };
   const marks = { edge: [new THREE.PlaneGeometry(0.62, 0.22), new THREE.PlaneGeometry(0.55, 0.13)].map((g) => g.rotateX(-Math.PI / 2)), node: [new THREE.CircleGeometry(0.19, 24), new THREE.CircleGeometry(0.135, 24)].map((g) => g.rotateX(-Math.PI / 2)), town: [new THREE.RingGeometry(0.28, 0.4, 32), new THREE.RingGeometry(0.31, 0.37, 32)].map((g) => g.rotateX(-Math.PI / 2)), hex: [hexRing(0.72, 0.93), hexRing(0.77, 0.88)] };
   let land = null; let landKey = ''; let model = null; let tick = null; let dice = []; let marked = []; const pieces = new Map(); const paints = new Map(); let robber = null; let ghost = null; let pointer = null;
   const pad = new THREE.Mesh(new THREE.PlaneGeometry(40, 40).rotateX(-Math.PI / 2).translate(0, SAND, 0), new THREE.MeshBasicMaterial()); pad.visible = false; scene.add(pad);
@@ -101,7 +101,7 @@ export function create(stage) {
     }
     const grow = big ? 1.3 : 1; const corner = [-reach * 0.83, reach * 0.66]; if (!dice.length) dice = [0, 1].map(() => { const order = FACES.map(([value]) => stage.material(0xffffff, { map: dieTexture(value), roughness: 0.35 })); const node = solid(new THREE.BoxGeometry(0.62, 0.62, 0.62), order); node.scale.setScalar(grow); return node; });
     dice.forEach((node, i) => { node.userData.home = new THREE.Vector3(corner[0] + i * 0.78 * grow, 0.31 * grow - 0.4, corner[1] + i * 0.34 * grow); node.position.copy(node.userData.home); });
-    stage.frame({ width: reach * 1.9, depth: reach * 1.72, height: 0.2, tilt: 62, y: 0, aspect: 1.1 });
+    stage.frame({ width: reach * 1.9, depth: reach * 1.72, height: 0.2, tilt: 62, y: big ? -0.6 : -0.45, aspect: 1.1 });
   }
   const faceUp = (value, yaw) => { const [, x, y, z] = FACES.find(([face]) => face === value); return new THREE.Quaternion().setFromAxisAngle(UP, yaw).multiply(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(x, y, z), UP)); };
   /** Caen rodando desde fuera de la mesa y siempre terminan con la cara pedida. */
@@ -122,7 +122,7 @@ export function create(stage) {
   /** Lugar válido más cercano al dedo: así basta tocar cerca, también en pantallas pequeñas. */
   function nearest() {
     if (!pointer || !model?.spots.length) return null; const r = canvas.getBoundingClientRect(); ray.setFromCamera(new THREE.Vector2(((pointer[0] - r.left) / r.width) * 2 - 1, 1 - ((pointer[1] - r.top) / r.height) * 2), stage.camera); const hit = ray.intersectObject(pad)[0]; if (!hit) return null;
-    let best = null; let least = model.spots[0].t === 'hex' ? 1 : 0.7; for (const spot of model.spots) { const [x, z] = spotAt(spot); const far = Math.hypot(hit.point.x - x, hit.point.z - z); if (far < least) { least = far; best = spot; } } return best;
+    let best = null; let least = model.spots[0].t === 'hex' ? 1 : 0.8; for (const spot of model.spots) { const [x, z] = spotAt(spot); const far = Math.hypot(hit.point.x - x, hit.point.z - z); if (far < least) { least = far; best = spot; } } return best;
   }
   function preview() {
     const spot = nearest(); if (ghost) ghost.visible = false; if (!spot) { stage.invalidate(); return; } const shape = model.shape === 'hex' ? robber.geometry : shapes[model.shape]; if (!shape) return;
@@ -137,8 +137,10 @@ export function create(stage) {
     const style = spots[0].t === 'node' && shape === 'city' ? 'town' : spots[0].t; const colors = [new THREE.Color(0xffffff), style === 'hex' ? new THREE.Color(0xffb703) : stage.css(`--p${me % 12}`)];
     marked = ['edge', 'node', 'hex'].flatMap((t) => { const list = spots.filter((spot) => spot.t === t); if (!list.length) return []; return marks[t === 'node' ? (style === 'town' ? 'town' : 'node') : t].map((geometry, layer) => { const node = many(geometry, new THREE.MeshBasicMaterial({ color: colors[layer], transparent: true, opacity: 0.92, depthTest: false }), list.map((spot) => { const [x, z] = spotAt(spot); return [x, 0.27 + layer * 0.01, z, 1, t === 'edge' ? model.map.edges[spot.i].turn : 0]; }), scene); node.renderOrder = 3 + layer; return node; }); });
   }
+  let glow = [];
   function shine(hexes, delay) {
-    for (const i of hexes) { const { x, z } = model.map.hexes[i]; const node = new THREE.Mesh(hexRing(0.8, 0.98), new THREE.MeshBasicMaterial({ color: 0xffe066, depthTest: false, transparent: true })); node.renderOrder = 6; node.position.set(x, 0.3, z); node.scale.setScalar(0.001); scene.add(node); stage.tween(node, { scale: 1 }, { ms: 380, delay, done: () => stage.tween(node, { scale: 1.06 }, { ms: 1100, done: () => stage.free(node) }) }); }
+    for (const node of glow) stage.free(node); glow = [];
+    for (const i of hexes) { const { x, z } = model.map.hexes[i]; const node = new THREE.Mesh(hexRing(0.8, 0.98), new THREE.MeshBasicMaterial({ color: 0xffe066, depthTest: false, transparent: true })); node.renderOrder = 6; node.position.set(x, 0.3, z); node.scale.setScalar(0.001); scene.add(node); glow.push(node); stage.tween(node, { scale: 1 }, { ms: 380, delay, done: () => stage.tween(node, { scale: 1.06 }, { ms: 1100, done: () => stage.free(node) }) }); }
   }
   return {
     update(next) {
