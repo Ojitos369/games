@@ -29,8 +29,9 @@ export function create(stage) {
   // Hueco que dejan los controles: decide el acomodo de los tapetes. En vertical el aviso va bajo los jugadores; el resultado, en el lugar de la mano.
   let hole = { w: 0, h: 0 }; const inset = stage.inset;
   stage.inset = (next) => {
-    const game = box.closest('.game'); const note = game?.querySelector('.hud-note')?.getBoundingClientRect(); const over = game?.querySelector('.hud-over')?.getBoundingClientRect(); const { clientWidth: w, clientHeight: h } = box;
-    const pad = { top: 0, bottom: 0, left: 0, right: 0, ...next }; if (note) pad.top = Math.max(innerHeight < 480 ? 46 : 60, note.top + 40); if (over) pad.bottom = Math.max(16, innerHeight - over.top + 8);
+    const over = box.closest('.game')?.querySelector('.hud-over')?.getBoundingClientRect(); const { clientWidth: w, clientHeight: h } = box;
+    const pad = { top: 0, bottom: 0, left: 0, right: 0, ...next }; pad.top = innerHeight < 480 ? 46 : innerWidth < 760 && innerHeight > innerWidth ? 102 : 60; // en vertical, el lugar del aviso se reserva aunque no haya: el acomodo no salta
+    if (over) pad.bottom = Math.max(16, innerHeight - over.top + 8);
     inset(pad); hole = { w: Math.max(w * 0.3, w - pad.left - pad.right), h: Math.max(h * 0.3, h - pad.top - pad.bottom) }; if (model && w) stage.refresh();
   };
   const body = slab(1, THICK, 1.4, 0.11); const flat = new THREE.PlaneGeometry(1, 1.4).rotateX(-Math.PI / 2); const rim = slab(1.13, 0.03, 1.53, 0.16); const matShape = slab(W, 0.08, D, 0.3); const matRim = slab(W + 0.16, 0.06, D + 0.16, 0.36); const bead = new THREE.SphereGeometry(0.09, 10, 8); const halo = new THREE.TorusGeometry(0.75, 0.05, 8, 40).rotateX(Math.PI / 2); const strip = new THREE.PlaneGeometry(W - 0.24, 0.52).rotateX(-Math.PI / 2); const disc = new THREE.PlaneGeometry(0.5, 0.5).rotateX(-Math.PI / 2);
@@ -142,7 +143,8 @@ export function create(stage) {
             live.add(card.id); const to = cardSpot(seat.id, at, total, level, organ.condition); if (aimed || (t.lifted === card.id)) to.position.y += 0.22; if (!level) spots.set(organ.id, to);
             let item = cards.get(card.id); const fresh = !item; if (fresh) { item = { node: makeCard(card) }; cards.set(card.id, item); }
             const goal = [...to.position.toArray(), to.scale, to.quaternion.y].map((value) => value.toFixed(3)).join();
-            if (first || moved || (fresh && back)) settle(item.node, to); else if (fresh) { item.node.position.copy(handSpot(g.event?.by)); item.node.scale.setScalar(0.7); stage.tween(item.node, to, { ms: 560, arc: 1.2 }); } else if (item.goal !== goal) stage.tween(item.node, to, { ms: 420, arc: Math.hypot(item.node.position.x - to.position.x, item.node.position.z - to.position.z) > 1 ? 1.2 : 0 });
+            if (first || moved || (fresh && back)) { settle(item.node, to); stage.tween(item.node, to, { ms: 1 }); } // el vuelo que llevaba iba al lugar anterior
+             else if (fresh) { item.node.position.copy(handSpot(g.event?.by)); item.node.scale.setScalar(0.7); stage.tween(item.node, to, { ms: 560, arc: 1.2 }); } else if (item.goal !== goal) stage.tween(item.node, to, { ms: 420, arc: Math.hypot(item.node.position.x - to.position.x, item.node.position.z - to.position.z) > 1 ? 1.2 : 0 });
             item.goal = goal; group.push(item.node);
           });
           const base = spots.get(organ.id); const hot = model.hot === organ.id; const edge = hot ? gold : aimed ? glow : picked ? gold : organ.condition === 'inmune' ? gold : organ.condition === 'infectado' ? sick : null;

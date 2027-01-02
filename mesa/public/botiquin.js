@@ -41,7 +41,7 @@ function targetsOf(st) {
   if (!card) return { ...none, deck, hint: null };
   const options = g.options[card.id] || {}; const base = { ...none, deck, discard: () => send({ type: 'discard', cards: [card.id] }) }; const play = (extra) => send({ type: 'play', card: card.id, ...extra });
   if (options.bodies) {
-    const hint = card.kind === 'organo' ? 'Ponlo en tu cuerpo' : card.color === 'guante' ? 'Va para todos los demás' : '¿Con quién cambias tu cuerpo?';
+    const hint = card.kind === 'organo' ? (g.free ? '¿En qué cuerpo?' : 'Ponlo en tu cuerpo') : card.color === 'guante' ? 'Va para todos los demás' : '¿Con quién cambias tu cuerpo?';
     return { ...base, bodies: new Set(options.bodies), ghost: card.kind === 'organo' ? card : null, hint: options.bodies.length ? hint : card.kind === 'organo' ? 'Ya lo tienes: puedes tirarlo' : 'No hay a quién', onBody: (player) => play({ player }) };
   }
   if (options.organs) return { ...base, organs: new Set(options.organs), ghost: card.kind === 'cuidado' ? null : card, hint: !options.organs.length ? 'No hay dónde usarla' : card.kind === 'virus' ? '¿Qué órgano infectas?' : card.kind === 'medicina' ? '¿Qué órgano cuidas?' : '¿Qué órgano te llevas?', onOrgan: (organ) => play({ organ }) };
@@ -85,6 +85,7 @@ function landing(st, t, key) {
 /** Una carta de la mano va por encima de la mesa: se iluminan sus destinos y el que recibiría la carta. */
 function dragOver(st, card, x, y) {
   const say = (text) => { const note = st.el.querySelector('.hud-note'); if (note) note.textContent = text || ''; };
+  st.el.querySelector('.bq-hand')?.classList.toggle('away', x !== null);
   if (x === null) { if (st.drag) { clear(st); st.drag = false; st.hot = null; paintTable(st, targetsOf(st)); say(st.note); } return; }
   if (!myTurn(st)) return; const start = !st.drag; if (start) { clear(st); st.card = card.id; st.drag = true; paintTable(st, targetsOf(st)); }
   const t = targetsOf(st); const spot = landing(st, t, under3d(x, y)?.key); const hot = spot && (spot.pile ? 'discard' : spot.body || spot.organ); if (start) say(t.hint);
