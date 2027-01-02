@@ -69,7 +69,7 @@ function init(game, players, free = true, previous, config) {
   const rules = normalize(game, config ?? previous?.config); const deck = shuffle(buildDeck(game, rules)); const hands = Object.fromEntries(players.map((player) => [player.id, deck.splice(-7)]));
   while (WILD.has(deck.at(-1).claro.kind) && deck.at(-1).claro.kind !== 'comodin') shuffle(deck);
   const first = deck.pop(); const old = previous?.scores && Object.values(previous.scores).every((score) => score < GOAL) ? previous.scores : {};
-  const s = { free: Boolean(free), config: rules, seats: players.map(({ id }) => id), status: 'jugando', side: 'claro', deck, discard: [first], hands, turn: 0, direction: 1, color: first.claro.color, pending: null, chain: null, drawn: null, winner: null, gain: 0,
+  const s = { free: Boolean(free), config: rules, seats: players.map(({ id }) => id), status: 'jugando', side: 'claro', deck, discard: [first], hands, turn: 0, direction: 1, color: first.claro.color, pending: null, chain: null, drawn: null, ate: [], winner: null, gain: 0,
     scores: Object.fromEntries(players.map(({ id }) => [id, old[id] || 0])), message: '', history: [], undo: [] };
   say(s, `Se descubrió ${named(first.claro)}.`);
   const { kind } = first.claro; // quien reparte es la última persona de la lista
@@ -84,7 +84,8 @@ function init(game, players, free = true, previous, config) {
 /** Quien avisó «¡Uno!» pierde el aviso en cuanto su mano vuelve a crecer. */
 function action(s, id, a, players) {
   const before = Object.fromEntries(Object.entries(s.hands).map(([key, cards]) => [key, cards.length]));
-  move(s, id, a, players); if (!['undo', 'uno', 'catch'].includes(a.type)) s.by = id; // quien hizo la última jugada
+  const chained = Boolean(s.chain); move(s, id, a, players); if (!['undo', 'uno', 'catch'].includes(a.type)) s.by = id; // quien hizo la última jugada
+  if (a.type === 'draw' && !chained) s.ate = [...new Set([...(s.ate || []), id])]; else if (['draw', 'play', 'pass'].includes(a.type)) s.ate = (s.ate || []).filter((key) => key !== id); // en libre se pasa después de comer
   s.uno = (s.uno || []).filter((key) => s.hands[key].length <= before[key]);
   return s;
 }
@@ -198,7 +199,7 @@ function view(s, id) {
   const players = s.seats.map((seat) => ({ id: seat })); const flip = s.game === 'flip'; const shown = (card) => ({ id: card.id, ...card[s.side] }); const back = (card) => card[other(s.side)];
   const each = (run) => Object.fromEntries(s.seats.map((seat) => [seat, run(seat)])); const mine = players[s.turn]?.id === id; const live = Boolean(s.hands[id]) && !s.winner && !s.pending; const { kind, by } = s.pending || {};
   return { free: s.free, config: s.config, status: s.status, colors: DECKS[s.game].sides[s.side].colors, uno: [...(s.uno || [])], turn: s.turn, direction: s.direction, color: s.color, pending: s.pending ? { kind, by } : null, winner: s.winner,
-    chain: s.chain ? { n: s.chain.n, hunts: s.chain.hunts, from: s.chain.dare?.from ?? null } : null, playable: playable(s, id, players), canDraw: live && (s.chain ? mine : s.free || (mine && !s.drawn)), canPass: live && !s.chain && (s.free || (mine && Boolean(s.drawn))),
+    chain: s.chain ? { n: s.chain.n, hunts: s.chain.hunts, from: s.chain.dare?.from ?? null } : null, playable: playable(s, id, players), canDraw: live && (s.chain ? mine : s.free || (mine && !s.drawn)), canPass: live && !s.chain && (s.free ? Boolean(s.ate?.includes(id)) || (!s.deck.length && s.discard.length <= 1) : mine && Boolean(s.drawn)),
     message: s.message, canUndo: s.free && s.undo.length > 0, deckCount: s.deck.length, discardCount: s.discard.length - 1, discardTop: shown(s.discard.at(-1)), hand: (s.hands[id] || []).map(shown), hands: each((seat) => s.hands[seat].length), history: s.history.slice(-8),
     ...(flip ? { side: s.side, deckBack: s.deck.length ? back(s.deck.at(-1)) : null, backs: each((seat) => s.hands[seat].map(back)), scores: { ...s.scores }, gain: s.gain, goal: GOAL, points: s.winner ? each((seat) => points(s, seat)) : null } : {}) };
 }

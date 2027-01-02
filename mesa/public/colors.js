@@ -1,7 +1,8 @@
-import { avatar, benched, dialog, h, icon, iconButton, mount, playersBar, showHistory, status, stepper } from './ui.js';
+import { avatar, benched, dialog, h, iconButton, menu, mount, stepper, toast } from './ui.js';
 import { DECKS, MAX_DECKS, MAX_TRAP, NAMES, WILD, normalize, sizeOf } from './mazos.js';
 import { organizer } from './mano.js';
-import { board3d } from './tres.js';
+import { edge, hud, rule, tally } from './marco.js';
+import { board3d, under3d } from './tres.js';
 import { frameOf } from './zoom.js';
 import { paletteDialog, paletteKey } from './colores.js';
 const skip = '<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="4.5" aria-hidden="true"><circle cx="20" cy="20" r="16"/><path d="M9 31 31 9"/></svg>';
@@ -17,6 +18,9 @@ const face = (card) => {
 };
 const KINDS = Object.keys(NAMES);
 const sides = new WeakMap(); // último lado visto en Uno Flip, para animar la vuelta
+const latest = new WeakMap(); // última partida recibida: un diálogo abierto redibuja con ella
+const landing = {}; // lo llena tres/colors.js: {lift(sí/no), table: [medio ancho, medio fondo]}; at: dónde se soltó una carta
+const BOLT = '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M13 2.500 5 13.500h6l-1 8 8-11h-6z"/></svg>';
 const corner = (card) => card.kind === 'number' ? String(card.value) : '';
 const describe = (card) => (card.kind === 'number' ? card.label : `${card.label}${card.color ? ` ${card.color}` : ''}`);
 const cardProps = (card) => ({ class: `card${card.color ? '' : ' wild'}${card.side === 'oscuro' ? ' dark' : ''}`, 'data-c': card.color, html: face(card), 'aria-label': describe(card) });
@@ -39,51 +43,51 @@ export function deckDialog(game, saved, label, onsave) {
   paint(); const box = dialog('Mazo y trampas', body);
 }
 export function render(el, g, ctx) {
-  const flip = Boolean(g.side); const sided = (card, side = g.side) => (flip ? { ...card, side } : card); const behind = g.side === 'claro' ? 'oscuro' : 'claro';
+  latest.set(el, [g, ctx]); const redraw = () => { if (el.isConnected) render(el, ...latest.get(el)); };
+  const flip = Boolean(g.side); const sided = (card, side = g.side) => (flip ? { ...card, side } : card); const behind = g.side === 'claro' ? 'oscuro' : 'claro'; const game = flip ? 'flip' : 'colors';
   const turned = flip && sides.has(el) && sides.get(el) !== `${ctx.deal}-${g.side}` && sides.get(el).startsWith(`${ctx.deal}-`); if (flip) sides.set(el, `${ctx.deal}-${g.side}`);
-  const turn = ctx.players[g.turn]?.id; const over = Boolean(g.winner); const { pending, chain } = g; const canDraw = g.canDraw && !ctx.watch; const solving = pending?.by === ctx.id && !ctx.watch;
-  const mine = organizer(el, { key: `${ctx.id}-${ctx.deal}`, items: g.hand.map((card) => sided(card)), suit: (card) => (card.color ? g.colors.indexOf(card.color) : 9), rank: (card) => (card.kind === 'number' ? card.value : 20 + KINDS.indexOf(card.kind)), redraw: () => render(el, g, ctx), className: 'hand',
-    card: (card, edit) => { const ok = Boolean(edit) || (!ctx.watch && g.playable.includes(card.id)); const props = cardProps(card);
-      return h('button', { ...props, type: 'button', class: `${props.class}${ok ? '' : ' dim'}`, 'data-k': card.id, 'data-m': card.id, 'data-from': '[data-k=deck]', 'aria-pressed': edit ? String(edit.pressed) : undefined, 'aria-disabled': ok ? undefined : 'true', onclick: edit ? edit.onclick : () => ok && ctx.send({ type: 'play', cardId: card.id }) }, h('b', {}, corner(card))); } });
-  const count = (player) => g.hands[player.id] ?? 0; const said = (id) => g.uno.includes(id);
-  const own = !ctx.watch && !over && g.hand.length <= 2 && g.hand.length > 0 && !said(ctx.id);
-  const silent = ctx.watch || over ? [] : ctx.players.filter((player) => player.id !== ctx.id && count(player) === 1 && !said(player.id) && !benched.has(player.id));
-  const left = (player) => h('span', { class: `cards-left${count(player) !== 1 ? '' : said(player.id) ? ' said' : ' last'}`, 'aria-label': `${count(player)} ${count(player) === 1 ? 'carta' : 'cartas'}${said(player.id) ? ', dijo uno' : ''}` }, said(player.id) && count(player) === 1 ? '¡Uno!' : String(count(player)));
-  // Encabezado de la mesa: de quién es el turno o, al terminar, quién ganó y cuántas le quedaron a cada quien.
-  const seat = ctx.players.findIndex((player) => player.id === (over ? g.winner : turn)); const shown = ctx.players[seat]; const you = shown?.id === ctx.id;
-  const champion = over && flip && g.scores[g.winner] >= g.goal;
-  const head = h('div', { class: 'uno-turn', role: 'status' }, avatar(shown, seat), h('b', {}, over ? (champion ? (you ? '¡Ganaste la partida!' : `¡${shown.name} ganó la partida!`) : you ? '¡Ganaste!' : `¡Ganó ${shown.name}!`) : you ? 'Te toca' : `Le toca a ${shown.name}`), chain ? h('span', { class: 'uno-chain' }, `+${chain.n || ''}${chain.hunts ? '?' : ''}`) : null);
-  const score = over ? h('ol', { class: 'uno-score', 'aria-label': 'Cartas que le quedaron a cada quien' }, ctx.players.map((player, index) => ({ player, index })).filter(({ player }) => player.id === g.winner || !benched.has(player.id)).sort((a, b) => count(a.player) - count(b.player))
-    .map(({ player, index }) => h('li', {}, avatar(player, index), h('span', {}, player.id === ctx.id ? 'Tú' : player.name), h('b', {}, `${count(player)} ${count(player) === 1 ? 'carta' : 'cartas'}`), flip ? h('em', {}, player.id === g.winner ? `+${g.gain}` : `${g.points[player.id]} pts`) : null, flip ? h('strong', { 'aria-label': `Total ${g.scores[player.id]} de ${g.goal}` }, String(g.scores[player.id])) : null))) : null;
-  const act = (key, text, action, { primary, disabled } = {}) => h('button', { type: 'button', class: `btn${primary ? ' primary' : ''}`, 'data-k': key, 'aria-disabled': disabled ? 'true' : undefined, onclick: () => { if (!disabled) ctx.send(action); } }, text);
-  const nameOf = (id) => ctx.players.find((player) => player.id === id)?.name;
+  const turn = ctx.players[g.turn]?.id; const over = Boolean(g.winner); const { pending, chain } = g; const live = !ctx.watch && !over; const canDraw = g.canDraw && live; const myTurn = live && turn === ctx.id; const solving = live && pending?.by === ctx.id;
+  const nameOf = (id) => ctx.players.find((player) => player.id === id)?.name; const count = (player) => g.hands[player.id] ?? 0; const said = (id) => g.uno.includes(id);
+  const canPlay = (card) => live && g.playable.includes(card.id); const play = (card) => ctx.send({ type: 'play', cardId: card.id }); const eat = () => canDraw && ctx.send({ type: 'draw' });
+  const onTable = (x, y) => { const at = under3d(x, y)?.point; return at && landing.table && Math.abs(at.x) < landing.table[0] + 0.5 && Math.abs(at.z) < landing.table[1] + 0.5 ? at : null; };
+  const mine = organizer(el, { key: `${ctx.id}-${ctx.deal}`, items: g.hand.map((card) => sided(card)), suit: (card) => (card.color ? g.colors.indexOf(card.color) : 9), rank: (card) => (card.kind === 'number' ? card.value : 20 + KINDS.indexOf(card.kind)), redraw, className: `uno-hand${turned ? ' turned' : ''}`,
+    card: (card, edit) => { const ok = Boolean(edit) || canPlay(card); const props = cardProps(card);
+      return h('button', { ...props, type: 'button', class: `${props.class}${ok ? '' : ' dim'}`, 'data-k': card.id, 'data-m': card.id, 'aria-pressed': edit ? String(edit.pressed) : undefined, 'aria-disabled': ok ? undefined : 'true', onclick: edit ? edit.onclick : () => ok && play(card) }, h('b', {}, corner(card))); },
+    over: (x, y) => landing.lift?.(x !== null && Boolean(onTable(x, y))),
+    out: (card, x, y) => { const at = onTable(x, y); if (!at) return; if (!canPlay(card)) { toast(!live || myTurn || g.free ? 'Esa carta no se puede jugar ahora' : 'No es tu turno', true); return; } landing.at = at; play(card); } });
+  mine.hand.style.setProperty('--n', g.hand.length); if (g.hand.length > 8 && !mine.hand.querySelector('.hand-group')) { mine.hand.classList.add('two'); mine.hand.style.setProperty('--cols', Math.ceil(g.hand.length / 2)); }
+  const own = live && [1, 2].includes(g.hand.length) && !said(ctx.id); const silent = live ? ctx.players.filter((player) => player.id !== ctx.id && count(player) === 1 && !said(player.id) && !benched.has(player.id)) : [];
+  const act = (key, text, action, primary) => h('button', { type: 'button', class: `btn${primary ? ' primary' : ''}`, 'data-k': key, onclick: () => ctx.send(action) }, text);
   // Lo que pide la última carta: color, con quién cambiar la mano o si se reta el comodín.
-  const solve = over || ctx.watch ? null : solving && pending.kind === 'color' ? h('div', { class: 'swatches' }, g.colors.map((color) => h('button', { type: 'button', class: 'swatch', 'data-c': color, tip: `Cambiar a ${color}`, 'aria-label': color, onclick: () => ctx.send({ type: 'effect', color }) })))
-    : solving ? h('div', { class: 'uno-calls', role: 'group', 'aria-label': 'Cambiar tu mano con' }, ctx.players.filter((player) => player.id !== ctx.id && !benched.has(player.id)).map((player) => act(`swap-${player.id}`, `⇄ ${player.name} (${count(player)})`, { type: 'swap', playerId: player.id })))
-      : canDraw && chain?.from ? h('div', { class: 'uno-calls' }, act('doubt', `Retar a ${nameOf(chain.from)}`, { type: 'challenge' })) : null;
+  const ask = (label, ...nodes) => h('div', { class: 'uno-ask', role: 'group', 'aria-label': label }, h('b', {}, label), ...nodes);
+  const solve = solving && pending.kind === 'color' ? ask('Elige el color', h('div', { class: 'uno-colors' }, g.colors.map((color) => h('button', { type: 'button', class: 'swatch', 'data-c': color, 'data-k': `color-${color}`, tip: `Cambiar a ${color}`, onclick: () => ctx.send({ type: 'effect', color }) }))))
+    : solving ? ask('Cambia tu mano con', h('div', { class: 'uno-rivals' }, ctx.players.map((player, index) => (player.id === ctx.id || benched.has(player.id) ? null : h('button', { type: 'button', class: 'btn', 'data-k': `swap-${player.id}`, onclick: () => ctx.send({ type: 'swap', playerId: player.id }) }, avatar(player, index), h('span', {}, player.name), tally('cards', count(player)))))))
+      : canDraw && chain?.from ? act('doubt', `Retar a ${nameOf(chain.from)}`, { type: 'challenge' }) : null;
+  const plus = chain ? `+${chain.n || ''}${chain.hunts ? '?' : ''}` : undefined;
   const eatText = !chain ? 'Comer' : chain.hunts ? `Comer hasta ${g.color}${chain.n ? ` y ${chain.n} más` : ''}` : `Comer ${chain.n}`;
-  const showBacks = () => dialog('Reverso de las manos', h('div', { class: 'uno-backs' }, ctx.players.map((player, index) => h('section', {}, h('p', {}, avatar(player, index), player.id === ctx.id ? 'Tú' : player.name), h('div', {}, g.backs[player.id].map((card) => h('div', { ...cardProps(sided(card, behind)), role: 'img' }, h('b', {}, corner(card)))))))));
-  const openMore = () => { const item = (key, name, text, run) => h('button', { type: 'button', class: 'btn', 'data-k': key, html: icon(name), onclick: () => { box.close(); run(); } }, h('span', {}, text));
-    const box = dialog('Opciones', h('div', { class: 'access' }, g.canUndo && !ctx.watch ? item('undo', 'undo', 'Deshacer', () => ctx.send({ type: 'undo' })) : null, g.free && !ctx.watch && !over && !pending && !chain && g.discardCount ? item('shuffle', 'shuffle', 'Revolver el descarte en la pila', () => ctx.send({ type: 'reshuffle' })) : null,
-      flip ? item('backs', 'eye', 'Ver el reverso de las manos', showBacks) : null, item('drop', 'drop', 'Colores', () => paletteDialog(Object.values(DECKS[flip ? 'flip' : 'colors'].sides).flatMap((each) => each.colors), () => { if (el.isConnected) render(el, g, ctx); })), item('history', 'history', 'Movimientos', () => showHistory([...g.history].reverse())),
-      ctx.host === ctx.id && !ctx.watch ? item('deck-setup', 'settings', 'Mazo y trampas', () => deckDialog(flip ? 'flip' : 'colors', g.config, 'Repartir de nuevo', (config) => ctx.send({ type: 'restart', config }))) : null)); };
-  const again = over && flip && ctx.host === ctx.id ? act('next-round', champion ? 'Partida nueva' : 'Siguiente ronda', { type: 'restart' }) : null;
-  const back = g.deckBack ? cardProps(sided(g.deckBack, behind)) : null; const eat = () => canDraw && ctx.send({ type: 'draw' });
-  const board = ctx.tres ? board3d(el, 'colors', { variant: paletteKey(), side: g.side, deckBack: g.deckBack, deckCount: g.deckCount, discardCount: g.discardCount, discardTop: g.discardTop, color: g.color, ready: canDraw, hands: g.hands, me: ctx.id, players: ctx.players, deal: ctx.deal, draw: eat }, 'Tablero')
-    : h('div', { class: 'cards-table' },
-      h('button', { ...back, type: 'button', class: back ? `${back.class} deck` : 'card back', 'aria-label': undefined, 'data-k': 'deck', tip: eatText, 'aria-disabled': canDraw ? undefined : 'true', onclick: eat }, h('b', { class: back ? 'deck-count' : undefined }, String(g.deckCount))),
-      h('div', { class: 'discard', 'data-c': g.color }, h('div', { ...cardProps(sided(g.discardTop)), 'data-m': g.discardTop.id, role: 'img' }, h('b', {}, corner(g.discardTop)))));
-  const frame = frameOf(el); frame.show(board);
-  mount(el,
-    playersBar(ctx.players, { me: ctx.id, turn: over ? null : turn, winner: over ? g.winner : null, meta: left }),
-    own || silent.length ? h('div', { class: 'uno-calls' }, own ? act('uno', '¡Uno!', { type: 'uno' }, { primary: g.hand.length === 1 }) : null,
-      silent.map((player) => h('button', { type: 'button', class: 'btn danger', 'data-k': `catch-${player.id}`, onclick: () => ctx.send({ type: 'catch', playerId: player.id }) }, `${player.name} no dijo uno: +2`))) : '',
-    h('div', { class: `uno-table${flip && g.side === 'oscuro' ? ' dark' : ''}${turned ? ' turned' : ''}${!over && !ctx.watch && turn === ctx.id ? ' mine' : ''}${over ? ' over' : ''}`, 'data-c': g.color || undefined }, h('div', { class: 'uno-more' }, iconButton('settings', 'Opciones', openMore)), head, score, again,
-      frame.node, h('div', { class: 'zoom-corner' }, frame.tools())),
-    solve,
-    ctx.watch ? '' : mine.hand,
-    ctx.watch || mine.editing || over ? '' : h('div', { class: 'uno-actions' }, iconButton('takecard', eatText, eat, { disabled: !canDraw, primary: canDraw && Boolean(chain), label: chain ? `+${chain.n || ''}${chain.hunts ? '?' : ''}` : undefined }), iconButton('passturn', 'Pasar', () => ctx.send({ type: 'pass' }), { disabled: !g.canPass })),
-    ctx.watch ? '' : mine.bar,
-    status(over ? '' : g.message),
-  );
+  const backsOf = (player) => h('div', { class: 'uno-backs', role: 'group', 'aria-label': 'Reverso de su mano' }, g.backs[player.id].map((card) => h('div', { ...cardProps(sided(card, behind)), role: 'img' }, h('b', {}, corner(card)))));
+  const showBacks = () => dialog('Reverso de las manos', ...ctx.players.map((player, index) => h('section', { class: 'uno-back' }, h('p', {}, avatar(player, index), player.id === ctx.id ? 'Tú' : player.name), backsOf(player))));
+  const rush = !ctx.watch && ctx.room.endTurn && !ctx.room.endTurn.mine ? ctx.room.endTurn : null; // quien creó la sala destraba a quien no está
+  const extras = ctx.watch ? [] : [...silent.map((player) => ({ icon: 'target', label: `${player.name} no dijo uno: +2`, run: () => ctx.send({ type: 'catch', playerId: player.id }), danger: true })),
+    g.free ? { icon: 'undo', label: 'Deshacer', run: () => ctx.send({ type: 'undo' }), off: g.canUndo ? null : 'No hay nada que deshacer' } : null,
+    g.free && live ? { icon: 'shuffle', label: 'Revolver el descarte en la pila', run: () => ctx.send({ type: 'reshuffle' }), off: !pending && !chain && g.discardCount ? null : 'Ahora no se puede revolver' } : null,
+    flip ? { icon: 'eye', label: 'Ver el reverso de las manos', run: showBacks } : null, rush ? { icon: 'passturn', label: rush.label, run: rush.run } : null].filter(Boolean);
+  const more = extras.length ? edge('more', 'Acciones especiales', (event) => menu(event.currentTarget, extras), { html: BOLT, primary: silent.length > 0, badge: silent.length ? '!' : undefined }) : null; if (silent.length) more.classList.add('uno-alert');
+  const shout = live && (own || !more) ? edge('uno', 'Decir ¡Uno!', () => ctx.send({ type: 'uno' }), { html: '<b class="uno-word">UNO</b>', primary: own, disabled: !own }) : null; if (own && g.hand.length === 1) shout.classList.add('uno-alert');
+  const seat = ctx.players.findIndex((player) => player.id === g.winner); const champion = over && flip && g.scores[g.winner] >= g.goal; const you = g.winner === ctx.id;
+  const result = over ? [h('div', { class: 'uno-won', role: 'status' }, avatar(ctx.players[seat], seat), h('b', {}, champion ? (you ? '¡Ganaste la partida!' : `¡${nameOf(g.winner)} ganó la partida!`) : you ? '¡Ganaste!' : `¡Ganó ${nameOf(g.winner)}!`)),
+    h('ol', { class: 'uno-score', 'aria-label': 'Cartas que le quedaron a cada quien' }, ctx.players.map((player, index) => ({ player, index })).filter(({ player }) => player.id === g.winner || !benched.has(player.id)).sort((a, b) => (b.player.id === g.winner) - (a.player.id === g.winner) || count(a.player) - count(b.player))
+      .map(({ player, index }) => h('li', {}, avatar(player, index), h('span', {}, player.id === ctx.id ? 'Tú' : player.name), tally('cards', count(player)), flip ? h('em', {}, player.id === g.winner ? `+${g.gain}` : `${g.points[player.id]} pts`) : null, flip ? h('strong', { 'aria-label': `Total ${g.scores[player.id]} de ${g.goal}` }, String(g.scores[player.id])) : null))),
+    flip && ctx.host === ctx.id ? act('next-round', champion ? 'Partida nueva' : 'Siguiente ronda', { type: 'restart' }, true) : null] : null;
+  const frame = frameOf(el); frame.show(board3d(el, 'colors', { variant: paletteKey(), side: g.side, deckBack: g.deckBack, deckCount: g.deckCount, discardCount: g.discardCount, discardTop: g.discardTop, color: g.color, ready: canDraw, hands: g.hands, me: ctx.id, players: ctx.players, deal: ctx.deal, draw: eat, landing }, 'Mesa'));
+  hud(el, ctx, { frame, turn: over ? null : turn, winner: g.winner, over: result, pass: false, tone: g.color ? (g.side === 'oscuro' ? `color-mix(in srgb, var(--k-${g.color}) 78%, #000)` : `var(--k-${g.color})`) : '#37423d',
+    note: over ? '' : ctx.watch ? undefined : solving ? '' : myTurn ? (chain ? eatText : 'Te toca') : h('span', { class: 'uno-said' }, g.message),
+    count: (player) => tally('cards', { n: count(player), tone: count(player) === 1 && !said(player.id) ? 'last' : '' }), badge: (player) => (count(player) === 1 && said(player.id) ? h('b', { class: 'uno-flag' }, '¡UNO!') : null),
+    detail: (player) => [flip ? rule('Puntos', `${g.scores[player.id]} de ${g.goal}`) : null, flip && g.backs[player.id].length ? backsOf(player) : null],
+    rules: () => [rule('Colores de las cartas', iconButton('drop', 'Cambiar los colores', () => paletteDialog(Object.values(DECKS[game].sides).flatMap((each) => each.colors), redraw), { label: 'Cambiar' })),
+      ctx.host === ctx.id && !ctx.watch ? rule('Mazo y trampas', iconButton('settings', 'Mazo y trampas', () => deckDialog(game, g.config, 'Repartir de nuevo', (config) => ctx.send({ type: 'restart', config })), { label: 'Elegir' })) : null],
+    history: () => [...g.history].reverse(),
+    call: [solve, live ? mine.bar : null], hand: live ? mine.hand : null,
+    left: live ? [mine.order, edge('takecard', eatText, eat, { disabled: !canDraw, primary: canDraw && Boolean(chain), badge: chain && myTurn ? plus : undefined })] : null,
+    right: [more, shout, live ? edge('passturn', 'Pasar', () => ctx.send({ type: 'pass' }), { disabled: !g.canPass, primary: g.canPass }) : null] });
 }
