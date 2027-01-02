@@ -95,11 +95,13 @@ test('la vista no enseña manos ajenas ni el mazo', () => {
 test('entradas maliciosas: error y estado intacto', () => {
   const junk = [undefined, null, 0, -1, 1.5, NaN, '', '__proto__', 'constructor', [], {}, [null], [['x']], [{}], true, 'c0'.repeat(999)];
   for (const free of [true, false]) {
-    const s = init(people(2), free); s.bodies.p1 = [organ('cerebro')]; const before = JSON.stringify({ ...s, event: 0, log: 0 }); const mine = s.hands.p0[0].id;
+    for (const first of [card('organo', 'cerebro'), virus('corazon'), medicine('hueso'), ...['trasplante', 'ladron', 'contagio', 'error'].map(care)]) { // el guante no pide destino
+    const s = init(people(2), free); s.hands.p0[0] = first; s.bodies.p0 = [organ('cerebro')]; s.bodies.p1 = [organ('cerebro')]; const before = JSON.stringify({ ...s, event: 0, log: 0 }); const mine = s.hands.p0[0].id;
     for (const type of [...turnActions, '__proto__', 'constructor', 'toString']) for (const bad of junk) for (const a of [{ type, card: bad, cards: bad, count: bad ?? 0, to: bad }, { type, card: mine, organ: bad, other: bad, moves: bad, player: bad, cards: [bad], count: 99 }, { type, cards: [mine, mine], card: s.hands.p1[0].id, count: '1' }]) {
       if (type === 'reshuffle' || type === 'undo') continue; assert.throws(() => action(s, 'p0', a), Error); assert.equal(JSON.stringify({ ...s, event: 0, log: 0 }), before);
     }
     for (const bad of junk) assert.throws(() => action(s, 'p0', bad)); assert.throws(() => action(s, 'otra', { type: 'discard', cards: [mine] }), /partida/); assert.throws(() => action(s, 'p0', { type: 'undo' }));
+    }
   }
   const s = init(people(2)); assert.throws(() => action(s, 'p1', { type: 'discard', cards: [s.hands.p1[0].id] }), /toca/); assert.throws(() => action(s, 'p0', { type: 'draw' }), /desconocida/);
 });
@@ -127,6 +129,16 @@ test('libre: poner, mover, robar, barajar y deshacer sin orden ni requisitos', (
   go('p1', { type: 'play', card: m, organ: a }); go('p0', { type: 'move', card: m, to: 'organo', organ: b }); go('p0', { type: 'move', card: b, to: 'cuerpo', player: 'p1' }); assert.equal(s.bodies.p1[0].cards.length, 2);
   go('p0', { type: 'move', card: b, to: 'mano' }); assert.equal(s.hands.p0.length, 5); go('p0', { type: 'draw', count: 3 }); go('p0', { type: 'move', card: a, to: 'descarte' }); check(s, total);
   go('p0', { type: 'reshuffle' }); assert.equal(s.discard.length, 0); check(s, total); while (s.history.length) go('p0', { type: 'undo' }); check(s, total); assert.equal(s.hands.p1.length, 3); assert.ok(first);
-  for (let i = 0; i < 400; i++) { const id = pick(['p0', 'p1']); if (!s.hands[id].length || !randomInt(4)) go(id, { type: 'draw' }); else go(id, anyMove(s, id)); check(s, total); }
+  for (let i = 0; i < 400; i++) { const id = pick(['p0', 'p1']); if (s.hands[id].length && (randomInt(4) || !(s.deck.length + s.discard.length))) go(id, anyMove(s, id)); else if (s.deck.length + s.discard.length) go(id, { type: 'draw' }); check(s, total); }
   retire(s, 'p0'); check(s, total); assert.throws(() => action(s, 'p1', { type: 'undo' }));
+});
+test('terminada la partida, quien se va (incluso quien ganó) no borra el final', () => {
+  const s = table(card('organo', 'hueso'), [organ('corazon'), organ('cerebro'), organ('comodin')], [], 3); play(s, { player: 'p0' }); assert.equal(s.winner, 'p0'); const total = everything(s).length;
+  for (const id of ['p0', 'p2', 'p1']) { retire(s, id); const v = view(s, 'p1'); assert.equal(v.phase, 'won'); assert.equal(v.winner, 'p0'); assert.equal(v.players.find((player) => player.id === v.winner).body.length, 4); check(s, total); }
+  const last = init(people(2)); retire(last, 'p0'); retire(last, 'p1'); assert.ok(view(last, 'p1').players.some((player) => player.id === last.winner));
+});
+test('libre: el contagio pasa cualquier virus a cualquier otro órgano', () => {
+  const sick = organ('corazon', virus('corazon')); const safe = organ('cerebro', medicine('cerebro'), medicine('cerebro')); const clean = organ('hueso'); const s = table(care('contagio'), [clean], [sick, safe]); s.free = true; s.turn = null; const total = everything(s).length;
+  refuse(s, { moves: [[clean.id, safe.id]] }, /combinar/); refuse(s, { moves: [[sick.id, sick.id]] }, /combinar/);
+  play(s, { moves: [[sick.id, safe.id]] }); assert.equal(sick.cards.length, 1); assert.equal(safe.cards.length, 4); check(s, total);
 });

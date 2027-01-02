@@ -43,7 +43,8 @@ function effect(card, { organ, condition }) {
   return condition === 'infectado' ? (match(card, top) ? 'cura' : null) : match(card, base) ? (condition === 'vacunado' ? 'inmuniza' : 'vacuna') : null;
 }
 const canSwap = (s, a, b) => a.owner !== b.owner && (s.free || (a.condition !== 'inmune' && b.condition !== 'inmune' && !hasColor(s, a.owner, b.color, a.organ.id) && !hasColor(s, b.owner, a.color, b.organ.id)));
-const canSpread = (s, id, from, to) => from.owner === id && from.condition === 'infectado' && to.owner !== id && to.condition === 'libre' && match(from.organ.cards.find((card) => card.kind === 'virus'), to.organ.cards[0]);
+const virusOn = ({ organ }) => organ.cards.find((card) => card.kind === 'virus');
+const canSpread = (s, id, from, to) => (s.free ? from.organ !== to.organ && Boolean(virusOn(from)) : from.owner === id && from.condition === 'infectado' && to.owner !== id && to.condition === 'libre' && match(virusOn(from), to.organ.cards[0]));
 
 /** Destinos de una carta de la mano: cuerpos u órganos que se pueden tocar. */
 function optionsOf(s, id, card) {
@@ -52,7 +53,7 @@ function optionsOf(s, id, card) {
   if (card.kind !== 'cuidado') return { organs: ids(all.filter((item) => s.free || ((item.owner === id) === (card.kind === 'medicina') && effect(card, item)))) };
   if (card.color === 'ladron') return { organs: ids(all.filter((item) => item.owner !== id && (s.free || (item.condition !== 'inmune' && !hasColor(s, id, item.color))))) };
   if (card.color === 'trasplante') return { pairs: Object.fromEntries(all.map((a) => [a.organ.id, ids(all.filter((b) => canSwap(s, a, b)))]).filter(([, list]) => list.length)) };
-  if (card.color === 'contagio') return { pairs: Object.fromEntries(all.filter((a) => a.owner === id).map((a) => [a.organ.id, ids(all.filter((b) => canSpread(s, id, a, b)))]).filter(([, list]) => list.length)) };
+  if (card.color === 'contagio') return { pairs: Object.fromEntries(all.map((a) => [a.organ.id, ids(all.filter((b) => canSpread(s, id, a, b)))]).filter(([, list]) => list.length)) };
   return { bodies: others }; // guante de látex y error médico
 }
 
@@ -129,7 +130,7 @@ function play(s, id, a) {
     s.bodies[x.owner][s.bodies[x.owner].indexOf(x.organ)] = y.organ; s.bodies[y.owner][s.bodies[y.owner].indexOf(y.organ)] = x.organ;
     happen(s, id, 'trasplante', { organs: [x.organ.id, y.organ.id], card }); log(s, `${who} hace un trasplante: ${NAMES[x.color]} de ${nameOf(s, x.owner)} por ${NAMES[y.color]} de ${nameOf(s, y.owner)}`);
   } else if (card.color === 'contagio') {
-    if (!Array.isArray(a.moves) || !a.moves.length || a.moves.length > COLORS.length * 2 || !a.moves.every((move) => Array.isArray(move) && move.length === 2)) fail('Elige qué virus pasan y a dónde');
+    if (!Array.isArray(a.moves) || !a.moves.length || a.moves.length > organsOf(s).length || !a.moves.every((move) => Array.isArray(move) && move.length === 2)) fail('Elige qué virus pasan y a dónde');
     const moves = a.moves.map(([from, to]) => pair(from, to));
     for (const side of [0, 1]) if (new Set(moves.map((move) => move[side].organ.id)).size !== moves.length) fail('Cada virus va a un órgano distinto');
     spend(); for (const [from, to] of moves) to.organ.cards.push(...from.organ.cards.splice(from.organ.cards.findIndex((entry) => entry.kind === 'virus'), 1));
@@ -201,13 +202,12 @@ export function view(s, id) {
 
 /** Quien se va deja sus cartas en el descarte; si era su turno, sigue la próxima persona. */
 export function retire(s, id) {
-  const at = s.players.findIndex((player) => player.id === id); if (at < 0) return;
+  const at = s.players.findIndex((player) => player.id === id); if (at < 0 || s.phase === 'won') return; // ya terminó: la mesa final se queda como está
   log(s, `${s.players[at].name} deja la partida`);
   toDiscard(s, ...s.hands[id], ...s.bodies[id].flatMap((organ) => organ.cards)); delete s.hands[id]; delete s.bodies[id]; s.players.splice(at, 1);
   s.history = []; happen(s, id, 'sale'); // deshacer devolvería cartas de alguien que ya no está
   if (!s.players.length) { s.turn = null; if (s.winner === id) s.winner = null; return; }
   if (s.free) { checkWinner(s, null); return; }
-  if (s.phase !== 'playing') return;
   if (s.players.length === 1 && s.started > 1) { finish(s, s.players[0].id); log(s, `${nameOf(s, s.winner)} gana: no queda nadie más`); return; }
   if (s.turn === id) advance(s, at - 1 + s.players.length);
 }
