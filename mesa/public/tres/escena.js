@@ -69,9 +69,9 @@ export function createStage(box, onRefresh, onLost) {
     if (!chase.object.parent) chase.on = false; const at = chase.object.getWorldPosition(new THREE.Vector3()); const step = at.clone().sub(chase.last).setY(0); chase.last.copy(at);
     if (step.length() > 1e-4) { chase.dir.lerp(step.normalize(), 1 - Math.exp(-dt / 160)); if (chase.dir.length() < 0.05) chase.dir.copy(step); chase.dir.normalize(); }
     chase.at.lerp(at.setY(chase.ground), 1 - Math.exp(-dt / 90)); blend = THREE.MathUtils.clamp(blend + (chase.on ? dt : -dt) / 520, 0, 1); if (!blend && !chase.on) { chase = null; lens(); return; }
-    const k = soft(); const home = camera.position.clone(); const gaze = camera.quaternion.clone(); const { at: spot, dir, size } = chase;
-    camera.position.copy(spot).addScaledVector(dir, -5 * size).add(new THREE.Vector3(0, 3.1 * size, 0)); camera.lookAt(spot.clone().addScaledVector(dir, 2.2 * size).add(new THREE.Vector3(0, 0.5 * size, 0)));
-    camera.position.lerpVectors(home, camera.position.clone(), k); camera.quaternion.slerpQuaternions(gaze, camera.quaternion.clone(), k); lens();
+    const k = soft(); const { at: spot, dir, size } = chase; // se mezclan el ojo y el punto que mira: así la mesa no se sale del cuadro a medio camino
+    camera.position.lerp(spot.clone().addScaledVector(dir, -5 * size).add(new THREE.Vector3(0, 3.1 * size, 0)), k);
+    camera.lookAt(new THREE.Vector3(0, view.y, 0).lerp(spot.clone().addScaledVector(dir, 2.2 * size).add(new THREE.Vector3(0, 0.5 * size, 0)), k)); lens();
   }
   function draw(now) {
     frameId = 0; if (closed) return;
