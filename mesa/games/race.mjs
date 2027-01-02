@@ -81,9 +81,9 @@ export function action(s, id, a) {
     s.picks[id] = { player: a.player, piece: a.piece };
     return;
   }
-  if (a.type === 'figure') { // mismo permiso que el color
+  if (a.type === 'figure') { // cada quien solo la suya
     const target = s.players[a.player];
-    if (!target || (target.id !== id && !target.vacant)) throw new Error('Solo puedes cambiar tu ficha o una sin dueño.');
+    if (target?.id !== id) throw new Error('Solo puedes cambiar tu ficha.');
     if (a.figure === null) { delete s.figures[target.id]; return; }
     if (!isAnimal(a.figure)) throw new Error('Elige una de las fichas disponibles.');
     s.figures[target.id] = a.figure;

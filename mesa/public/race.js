@@ -1,5 +1,5 @@
 import { animalIcon, dialog, h, iconButton, stepper, tint, toast } from './ui.js';
-import { animalPicker, die, s } from './pawboard.js';
+import { die, figureDialog, s } from './pawboard.js';
 import { edge, hud, rule, tally } from './marco.js';
 import { figureButton } from './paw.js';
 import { TRACKS, layout } from './race-mapa.js';
@@ -18,11 +18,6 @@ function colorsDialog(g, ctx) {
     const text = h('input', { value: base().toUpperCase(), maxlength: 7, spellcheck: 'false', autocomplete: 'off', 'data-k': `hex${index}`, 'aria-label': `${name}: hex`, onchange: () => put(text.value) });
     return h('li', {}, pick, h('span', {}, name), text, iconButton('restart', 'Color original', () => { ctx.send({ type: 'color', player: index, color: null }); box.close(); })); };
   const box = dialog('Colores', h('ul', { class: 'color-list' }, g.players.map((player, index) => ({ player, index })).filter(({ player }) => player.id === ctx.id || player.vacant).sort((a, b) => (b.player.id === ctx.id) - (a.player.id === ctx.id)).map(({ player, index }) => row(player, index))));
-}
-/** Modelo de las fichas: el tuyo y los de colores sin dueño. */
-function figuresDialog(g, ctx) {
-  const box = dialog('Fichas', h('ul', { class: 'race-figures' }, g.players.map((player, index) => ({ player, index })).filter(({ player }) => player.id === ctx.id || player.vacant).sort((a, b) => (b.player.id === ctx.id) - (a.player.id === ctx.id)).map(({ player, index }) =>
-    h('li', { style: tint(index), 'data-k': `fig${index}` }, h('b', {}, player.id === ctx.id ? 'Tú' : player.name), animalPicker(player.figure, (figure) => { box.close(); ctx.send({ type: 'figure', player: index, figure }); }, 'Peón')))));
 }
 /** Pistas disponibles, dibujadas con los colores y el largo de esta mesa. */
 function tracksDialog(g, ctx) {
@@ -89,7 +84,7 @@ export function render(el, g, ctx) {
       rule('Largo', stepper('casillas por brazo', g.side, 3, 7, (side) => ctx.send({ type: 'size', side }))), rule('Pista', iconButton('track', 'Cambiar pista', () => tracksDialog(g, ctx), { label: TRACKS[g.track] })),
       rule('Color de cada jugador', iconButton('palette', 'Cambiar colores', () => colorsDialog(g, ctx), { label: 'Cambiar' }))]),
     over: winner && !st.seen && wait <= 0 ? [h('h2', {}, winner.id === ctx.id ? '¡Ganaste!' : `Ganó ${winner.name}`), winner.figure ? animalIcon(winner.figure) : h('i', { class: 'race-dot', style: tint(g.winner) }), h('div', { class: 'race-over' }, iconButton('board', 'Ver el tablero', () => { st.seen = true; render(el, g, ctx); }), ctx.room.restart ? iconButton('restart', 'Otra partida', ctx.room.restart, { primary: true, label: 'Otra partida' }) : null)] : null,
-    left: ctx.watch ? null : figureButton(g.players[own]?.figure, () => figuresDialog(g, ctx)),
+    left: ctx.watch ? null : figureButton(g.players[own]?.figure, () => figureDialog(g.players[own]?.figure, (figure) => ctx.send({ type: 'figure', player: own, figure }), 'Peón', h('i', { class: 'race-dot', style: tint(own) }))),
     call: [h('i', { class: 'race-space' }), ...(sel ? [edge('home', 'Regresar a casa', () => move(sel, -1), { disabled: at < 0 }), edge('left', 'Retroceder una', () => step(-1), { disabled: at < 0 }), edge('right', 'Avanzar una', () => step(1), { disabled: at >= g.max }),
       edge('send', g.die ? `Avanzar ${g.die}` : 'Avanzar lo que salga en el dado', () => move(sel, goal), { disabled: !g.die || at >= g.max, primary: Boolean(g.die) && at < g.max, badge: g.die || undefined }), edge('enter', tipNext, () => move(sel, next), { disabled: next === null })] : [])],
     center: die(g.die, ctx.watch ? 'Dado' : 'Tirar dado', () => ctx.send({ type: 'roll' }), ctx.watch),

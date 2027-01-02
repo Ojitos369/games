@@ -25,4 +25,4 @@ export const die = (value, tip, onclick, disabled) => h('button', { type: 'butto
 export const animalPicker = (value, onpick, plain, blank = h('i', { class: 'race-dot' })) => h('div', { class: 'animals', role: 'group', 'aria-label': 'Tu ficha' }, [...(plain ? [{ id: null, name: plain }] : []), ...ANIMALS, ...(emojiOf(value) ? [animalOf(value)] : [])].map((animal) => h('button', { type: 'button', tip: animal.name, 'data-k': animal.id || 'peon', 'aria-pressed': String((value ?? null) === animal.id), onclick: () => onpick(animal.id) }, animal.id ? animalIcon(animal.id) : blank)),
   h('button', { type: 'button', tip: 'Elegir un emoji', 'data-k': 'emoji', class: 'more-emoji', onclick: () => emojiDialog((emoji) => onpick(emojiId(emoji))) }, '😀', h('i', { html: icon('plus') })));
 /** Diálogo para elegir la ficha propia: modelos y emojis. */
-export function figureDialog(value, onpick, plain) { const box = dialog('Elige tu ficha', animalPicker(value, (id) => { box.close(); onpick(id); }, plain)); }
+export function figureDialog(value, onpick, plain, blank) { const box = dialog('Elige tu ficha', animalPicker(value, (id) => { box.close(); onpick(id); }, plain, blank)); }
