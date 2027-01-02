@@ -11,7 +11,7 @@ const card = (kind, color) => ({ id: `x${serial++}`, kind, color });
 const organ = (color, ...on) => { const base = card('organo', color); return { id: base.id, cards: [base, ...on] }; };
 const virus = (color) => card('virus', color); const medicine = (color) => card('medicina', color); const care = (name) => card('cuidado', name);
 /** Mesa preparada: manos y cuerpos a la medida. */
-function table(hand, a = [], b = [], count = 2) { const s = init(people(count)); s.hands.p0 = [hand, card('organo', 'ojo'), card('organo', 'muela')]; s.bodies.p0 = a; s.bodies.p1 = b; return s; }
+function table(hand, a = [], b = [], count = 2) { const s = init(people(count)); s.hands.p0 = [hand, card('organo', 'cerebro'), card('organo', 'hueso')]; s.bodies.p0 = a; s.bodies.p1 = b; return s; }
 const play = (s, extra = {}) => action(s, 'p0', { type: 'play', card: s.hands.p0[0].id, ...extra });
 const refuse = (s, extra, match) => { const before = structuredClone(s); assert.throws(() => play(s, extra), match); assert.deepEqual(s, before); };
 const pick = (list) => list[randomInt(list.length)];
@@ -55,38 +55,38 @@ test('virus: infecta, extirpa y rompe vacunas; respeta color e inmunidad', () =>
   target = organ('corazon', virus('corazon')); s = table(virus('comodin'), [], [target]); play(s, { organ: target.id }); assert.equal(s.bodies.p1.length, 0); assert.equal(s.discard.length, 3);
   target = organ('corazon', medicine('corazon')); s = table(virus('corazon'), [], [target]); play(s, { organ: target.id }); assert.equal(conditionOf(target), 'libre'); assert.equal(s.discard.length, 2);
   target = organ('corazon', medicine('corazon'), medicine('comodin')); s = table(virus('corazon'), [], [target]); refuse(s, { organ: target.id }, /ahí/);
-  target = organ('ojo'); s = table(virus('corazon'), [], [target]); refuse(s, { organ: target.id }, /ahí/);
+  target = organ('cerebro'); s = table(virus('corazon'), [], [target]); refuse(s, { organ: target.id }, /ahí/);
   target = organ('corazon'); s = table(virus('corazon'), [target]); refuse(s, { organ: target.id }, /ahí/);
-  target = organ('comodin'); s = table(virus('ojo'), [], [target]); play(s, { organ: target.id }); assert.equal(conditionOf(target), 'infectado');
+  target = organ('comodin'); s = table(virus('cerebro'), [], [target]); play(s, { organ: target.id }); assert.equal(conditionOf(target), 'infectado');
 });
 test('medicina: cura, vacuna e inmuniza', () => {
-  const target = organ('ojo', virus('ojo')); const s = table(medicine('ojo'), [target]);
-  for (const expected of ['libre', 'vacunado', 'inmune']) { s.turn = 'p0'; s.hands.p0[0] = medicine('ojo'); play(s, { organ: target.id }); assert.equal(conditionOf(target), expected); }
-  s.turn = 'p0'; s.hands.p0[0] = medicine('ojo'); refuse(s, { organ: target.id }, /ahí/);
-  const wild = organ('comodin', virus('ojo')); const other = table(medicine('muela'), [wild]); refuse(other, { organ: wild.id }, /ahí/); // se cura el virus: manda su color
+  const target = organ('cerebro', virus('cerebro')); const s = table(medicine('cerebro'), [target]);
+  for (const expected of ['libre', 'vacunado', 'inmune']) { s.turn = 'p0'; s.hands.p0[0] = medicine('cerebro'); play(s, { organ: target.id }); assert.equal(conditionOf(target), expected); }
+  s.turn = 'p0'; s.hands.p0[0] = medicine('cerebro'); refuse(s, { organ: target.id }, /ahí/);
+  const wild = organ('comodin', virus('cerebro')); const other = table(medicine('hueso'), [wild]); refuse(other, { organ: wild.id }, /ahí/); // se cura el virus: manda su color
 });
-test('mudanza e intercambio: ni inmunizados ni repetidos', () => {
-  const safe = organ('ojo', medicine('ojo'), medicine('ojo')); const same = organ('corazon'); const good = organ('muela', virus('muela'));
-  let s = table(care('mudanza'), [organ('corazon')], [safe, same, good]); refuse(s, { organ: safe.id }, /ahí/); refuse(s, { organ: same.id }, /ahí/); play(s, { organ: good.id }); assert.equal(s.bodies.p0[1], good);
-  const mine = organ('corazon'); s = table(care('intercambio'), [mine, organ('ojo')], [organ('corazon'), good, safe]);
+test('ladrón y trasplante: ni inmunizados ni repetidos', () => {
+  const safe = organ('cerebro', medicine('cerebro'), medicine('cerebro')); const same = organ('corazon'); const good = organ('hueso', virus('hueso'));
+  let s = table(care('ladron'), [organ('corazon')], [safe, same, good]); refuse(s, { organ: safe.id }, /ahí/); refuse(s, { organ: same.id }, /ahí/); play(s, { organ: good.id }); assert.equal(s.bodies.p0[1], good);
+  const mine = organ('corazon'); s = table(care('trasplante'), [mine, organ('cerebro')], [organ('corazon'), good, safe]);
   refuse(s, { organ: mine.id, other: good.id }, /combinar/); refuse(s, { organ: mine.id, other: safe.id }, /combinar/); // dejaría dos corazones en p1
   s.bodies.p1.shift(); play(s, { organ: mine.id, other: good.id }); assert.equal(s.bodies.p0[0], good); assert.equal(s.bodies.p1[0], mine);
 });
-test('estornudo: solo a órganos libres ajenos, cada virus a uno distinto', () => {
-  const a = organ('corazon', virus('corazon')); const b = organ('comodin', virus('comodin')); const free = organ('corazon'); const vaccinated = organ('ojo', medicine('ojo'));
-  const s = table(care('estornudo'), [a, b], [free, vaccinated]); refuse(s, { moves: [[b.id, vaccinated.id]] }, /combinar/); refuse(s, { moves: [[a.id, free.id], [b.id, free.id]] }, /distinto/); refuse(s, { moves: [] }, /virus/);
+test('contagio: solo a órganos libres ajenos, cada virus a uno distinto', () => {
+  const a = organ('corazon', virus('corazon')); const b = organ('comodin', virus('comodin')); const free = organ('corazon'); const vaccinated = organ('cerebro', medicine('cerebro'));
+  const s = table(care('contagio'), [a, b], [free, vaccinated]); refuse(s, { moves: [[b.id, vaccinated.id]] }, /combinar/); refuse(s, { moves: [[a.id, free.id], [b.id, free.id]] }, /distinto/); refuse(s, { moves: [] }, /virus/);
   play(s, { moves: [[a.id, free.id]] }); assert.equal(conditionOf(a), 'libre'); assert.equal(conditionOf(free), 'infectado');
 });
-test('cuarentena: los demás tiran la mano y pierden el turno; cambio de camas mueve cuerpos enteros', () => {
-  let s = table(care('cuarentena'), [], [], 3); play(s, { player: 'p1' }); assert.equal(s.turn, 'p0'); for (const hand of Object.values(s.hands)) assert.equal(hand.length, 3);
-  const safe = organ('ojo', medicine('ojo'), medicine('ojo')); s = table(care('camas'), [], [safe]); refuse(s, { player: 'p0' }, /otra/); play(s, { player: 'p1' }); assert.equal(s.bodies.p0[0], safe); assert.equal(s.bodies.p1.length, 0);
+test('guante de látex: los demás tiran la mano y pierden el turno; error médico mueve cuerpos enteros', () => {
+  let s = table(care('guante'), [], [], 3); play(s, { player: 'p1' }); assert.equal(s.turn, 'p0'); for (const hand of Object.values(s.hands)) assert.equal(hand.length, 3);
+  const safe = organ('cerebro', medicine('cerebro'), medicine('cerebro')); s = table(care('error'), [], [safe]); refuse(s, { player: 'p0' }, /otra/); play(s, { player: 'p1' }); assert.equal(s.bodies.p0[0], safe); assert.equal(s.bodies.p1.length, 0);
 });
 test('gana quien completa cuatro sanos, también si otra persona se lo da', () => {
-  const full = () => [organ('corazon'), organ('ojo', medicine('ojo')), organ('comodin')]; let s = table(card('organo', 'muela'), full()); play(s, { player: 'p0' }); assert.equal(s.winner, 'p0'); assert.equal(s.phase, 'won');
-  const sick = organ('muela', virus('muela')); s = table(care('intercambio'), [organ('muela')], [...full(), sick]); play(s, { organ: s.bodies.p0[0].id, other: sick.id }); assert.equal(s.winner, 'p1');
+  const full = () => [organ('corazon'), organ('cerebro', medicine('cerebro')), organ('comodin')]; let s = table(card('organo', 'hueso'), full()); play(s, { player: 'p0' }); assert.equal(s.winner, 'p0'); assert.equal(s.phase, 'won');
+  const sick = organ('hueso', virus('hueso')); s = table(care('trasplante'), [organ('hueso')], [...full(), sick]); play(s, { organ: s.bodies.p0[0].id, other: sick.id }); assert.equal(s.winner, 'p1');
 });
 test('sin cartas por robar nadie queda atascado', () => {
-  const s = init(people(2)); s.bodies.p0 = [{ id: 'all', cards: [s.deck[0]] }]; s.deck = []; s.hands.p1 = []; s.hands.p0 = [card('organo', 'ojo')]; s.bodies.p0 = [];
+  const s = init(people(2)); s.bodies.p0 = [{ id: 'all', cards: [s.deck[0]] }]; s.deck = []; s.hands.p1 = []; s.hands.p0 = [card('organo', 'cerebro')]; s.bodies.p0 = [];
   action(s, 'p0', { type: 'play', card: s.hands.p0[0].id, player: 'p0' }); assert.equal(s.winner, 'p0');
 });
 test('la vista no enseña manos ajenas ni el mazo', () => {
@@ -95,7 +95,7 @@ test('la vista no enseña manos ajenas ni el mazo', () => {
 test('entradas maliciosas: error y estado intacto', () => {
   const junk = [undefined, null, 0, -1, 1.5, NaN, '', '__proto__', 'constructor', [], {}, [null], [['x']], [{}], true, 'c0'.repeat(999)];
   for (const free of [true, false]) {
-    const s = init(people(2), free); s.bodies.p1 = [organ('ojo')]; const before = JSON.stringify({ ...s, event: 0, log: 0 }); const mine = s.hands.p0[0].id;
+    const s = init(people(2), free); s.bodies.p1 = [organ('cerebro')]; const before = JSON.stringify({ ...s, event: 0, log: 0 }); const mine = s.hands.p0[0].id;
     for (const type of [...turnActions, '__proto__', 'constructor', 'toString']) for (const bad of junk) for (const a of [{ type, card: bad, cards: bad, count: bad ?? 0, to: bad }, { type, card: mine, organ: bad, other: bad, moves: bad, player: bad, cards: [bad], count: 99 }, { type, cards: [mine, mine], card: s.hands.p1[0].id, count: '1' }]) {
       if (type === 'reshuffle' || type === 'undo') continue; assert.throws(() => action(s, 'p0', a), Error); assert.equal(JSON.stringify({ ...s, event: 0, log: 0 }), before);
     }
@@ -122,7 +122,7 @@ test('reordenar conserva el turno', () => {
 });
 test('libre: poner, mover, robar, barajar y deshacer sin orden ni requisitos', () => {
   const s = init(people(2), true); const go = (id, a) => { action(s, id, a); return s; }; const first = JSON.stringify([s.deck, s.discard, s.hands, s.bodies]);
-  assert.equal(view(s, 'p1').turn, null); s.hands.p1 = [card('organo', 'ojo'), card('organo', 'ojo'), medicine('corazon')]; const [a, b, m] = s.hands.p1.map((item) => item.id); const total = everything(s).length;
+  assert.equal(view(s, 'p1').turn, null); s.hands.p1 = [card('organo', 'cerebro'), card('organo', 'cerebro'), medicine('corazon')]; const [a, b, m] = s.hands.p1.map((item) => item.id); const total = everything(s).length;
   go('p1', { type: 'play', card: a, player: 'p0' }); go('p1', { type: 'play', card: b, player: 'p0' }); assert.equal(s.bodies.p0.length, 2);
   go('p1', { type: 'play', card: m, organ: a }); go('p0', { type: 'move', card: m, to: 'organo', organ: b }); go('p0', { type: 'move', card: b, to: 'cuerpo', player: 'p1' }); assert.equal(s.bodies.p1[0].cards.length, 2);
   go('p0', { type: 'move', card: b, to: 'mano' }); assert.equal(s.hands.p0.length, 5); go('p0', { type: 'draw', count: 3 }); go('p0', { type: 'move', card: a, to: 'descarte' }); check(s, total);

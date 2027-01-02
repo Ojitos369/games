@@ -1,10 +1,10 @@
 import { randomInt } from 'node:crypto';
 
 // Cada órgano de la mesa es { id, cards: [órgano, ...virus o medicinas encima] }; su estado se deduce de las cartas.
-export const COLORS = ['corazon', 'pulmones', 'ojo', 'muela'];
-const NAMES = { corazon: 'Corazón', pulmones: 'Pulmones', ojo: 'Ojo', muela: 'Muela', comodin: 'Comodín' };
-const CARES = { intercambio: 3, mudanza: 3, estornudo: 2, cuarentena: 1, camas: 1 };
-const CARE_NAMES = { intercambio: 'Intercambio', mudanza: 'Mudanza', estornudo: 'Estornudo', cuarentena: 'Cuarentena', camas: 'Cambio de camas' };
+export const COLORS = ['corazon', 'estomago', 'cerebro', 'hueso'];
+const NAMES = { corazon: 'Corazón', estomago: 'Estómago', cerebro: 'Cerebro', hueso: 'Hueso', comodin: 'Comodín' };
+const CARES = { trasplante: 3, ladron: 3, contagio: 2, guante: 1, error: 1 };
+const CARE_NAMES = { trasplante: 'Trasplante', ladron: 'Ladrón de órganos', contagio: 'Contagio', guante: 'Guante de látex', error: 'Error médico' };
 const HAND = 3;
 const GOAL = 4;
 const UNDO = 30;
@@ -50,10 +50,10 @@ function optionsOf(s, id, card) {
   const all = organsOf(s); const others = s.players.filter((player) => player.id !== id).map((player) => player.id); const ids = (list) => list.map(({ organ }) => organ.id);
   if (card.kind === 'organo') return { bodies: s.free ? s.players.map((player) => player.id) : hasColor(s, id, card.color) ? [] : [id] };
   if (card.kind !== 'cuidado') return { organs: ids(all.filter((item) => s.free || ((item.owner === id) === (card.kind === 'medicina') && effect(card, item)))) };
-  if (card.color === 'mudanza') return { organs: ids(all.filter((item) => item.owner !== id && (s.free || (item.condition !== 'inmune' && !hasColor(s, id, item.color))))) };
-  if (card.color === 'intercambio') return { pairs: Object.fromEntries(all.map((a) => [a.organ.id, ids(all.filter((b) => canSwap(s, a, b)))]).filter(([, list]) => list.length)) };
-  if (card.color === 'estornudo') return { pairs: Object.fromEntries(all.filter((a) => a.owner === id).map((a) => [a.organ.id, ids(all.filter((b) => canSpread(s, id, a, b)))]).filter(([, list]) => list.length)) };
-  return { bodies: others }; // cuarentena y cambio de camas
+  if (card.color === 'ladron') return { organs: ids(all.filter((item) => item.owner !== id && (s.free || (item.condition !== 'inmune' && !hasColor(s, id, item.color))))) };
+  if (card.color === 'trasplante') return { pairs: Object.fromEntries(all.map((a) => [a.organ.id, ids(all.filter((b) => canSwap(s, a, b)))]).filter(([, list]) => list.length)) };
+  if (card.color === 'contagio') return { pairs: Object.fromEntries(all.filter((a) => a.owner === id).map((a) => [a.organ.id, ids(all.filter((b) => canSpread(s, id, a, b)))]).filter(([, list]) => list.length)) };
+  return { bodies: others }; // guante de látex y error médico
 }
 
 function log(s, text) { s.log.unshift(text); s.log.length = Math.min(s.log.length, 100); }
@@ -121,26 +121,26 @@ function play(s, id, a) {
     else item.organ.cards.push(card);
     happen(s, id, what || 'encima', { organs: [item.organ.id], owner: item.owner, card });
     log(s, `${who} ${{ extirpa: 'extirpa', destruye: 'rompe la vacuna de', cura: 'cura', infecta: 'infecta', vacuna: 'vacuna', inmuniza: 'inmuniza' }[what] || `pone ${cardName(card)} en`} ${label}`);
-  } else if (card.color === 'mudanza') {
+  } else if (card.color === 'ladron') {
     const item = organ(a.organ); spend(); s.bodies[item.owner] = s.bodies[item.owner].filter((entry) => entry !== item.organ); s.bodies[id].push(item.organ);
-    happen(s, id, 'mudanza', { organs: [item.organ.id], card }); log(s, `${who} se lleva ${NAMES[item.color]} de ${nameOf(s, item.owner)}`);
-  } else if (card.color === 'intercambio') {
+    happen(s, id, 'ladron', { organs: [item.organ.id], card }); log(s, `${who} roba ${NAMES[item.color]} a ${nameOf(s, item.owner)}`);
+  } else if (card.color === 'trasplante') {
     const [x, y] = pair(a.organ, a.other); spend();
     s.bodies[x.owner][s.bodies[x.owner].indexOf(x.organ)] = y.organ; s.bodies[y.owner][s.bodies[y.owner].indexOf(y.organ)] = x.organ;
-    happen(s, id, 'intercambio', { organs: [x.organ.id, y.organ.id], card }); log(s, `${who} intercambia ${NAMES[x.color]} de ${nameOf(s, x.owner)} y ${NAMES[y.color]} de ${nameOf(s, y.owner)}`);
-  } else if (card.color === 'estornudo') {
+    happen(s, id, 'trasplante', { organs: [x.organ.id, y.organ.id], card }); log(s, `${who} hace un trasplante: ${NAMES[x.color]} de ${nameOf(s, x.owner)} por ${NAMES[y.color]} de ${nameOf(s, y.owner)}`);
+  } else if (card.color === 'contagio') {
     if (!Array.isArray(a.moves) || !a.moves.length || a.moves.length > COLORS.length * 2 || !a.moves.every((move) => Array.isArray(move) && move.length === 2)) fail('Elige qué virus pasan y a dónde');
     const moves = a.moves.map(([from, to]) => pair(from, to));
     for (const side of [0, 1]) if (new Set(moves.map((move) => move[side].organ.id)).size !== moves.length) fail('Cada virus va a un órgano distinto');
     spend(); for (const [from, to] of moves) to.organ.cards.push(...from.organ.cards.splice(from.organ.cards.findIndex((entry) => entry.kind === 'virus'), 1));
-    happen(s, id, 'estornudo', { organs: moves.map(([, to]) => to.organ.id), card }); log(s, `${who} contagia ${moves.length} virus`);
-  } else if (card.color === 'cuarentena') {
-    if (!options.bodies.length) fail('No hay a quién poner en cuarentena');
+    happen(s, id, 'contagio', { organs: moves.map(([, to]) => to.organ.id), card }); log(s, `${who} contagia ${moves.length} virus`);
+  } else if (card.color === 'guante') {
+    if (!options.bodies.length) fail('No hay nadie más en la mesa');
     spend(); for (const other of options.bodies) toDiscard(s, ...s.hands[other].splice(0));
-    s.discard.push(...s.discard.splice(s.discard.indexOf(card), 1)); happen(s, id, 'cuarentena', { card }); log(s, `${who} pone en cuarentena a los demás: tiran su mano`);
+    s.discard.push(...s.discard.splice(s.discard.indexOf(card), 1)); happen(s, id, 'guante', { card }); log(s, `${who} saca el guante de látex: los demás tiran su mano`);
   } else {
     const other = body(); spend(); [s.bodies[id], s.bodies[other]] = [s.bodies[other], s.bodies[id]];
-    happen(s, id, 'camas', { bodies: [id, other], card }); log(s, `${who} cambia todo su cuerpo con ${nameOf(s, other)}`);
+    happen(s, id, 'error', { bodies: [id, other], card }); log(s, `${who} comete un error médico: cambia todo su cuerpo con ${nameOf(s, other)}`);
   }
 }
 function discard(s, id, a) {

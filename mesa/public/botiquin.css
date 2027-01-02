@@ -23,14 +23,14 @@
 .bq-held { display: flex; align-items: center; gap: 4px; font-weight: 700; font-variant-numeric: tabular-nums; } .bq-held i { width: 10px; height: 14px; border-radius: 2px; background: #4b3a8f; box-shadow: 0 0 0 1.500px #fff; }
 @container (max-width: 190px) { .bq-mat header { font-size: .76rem; gap: 4px; } .bq-mat .avatar { display: none; } .bq-score { gap: 2px; } .bq-score i { width: 6px; height: 6px; } .bq-held { gap: 2px; } .bq-held i { width: 7px; height: 10px; } }
 .bq-row { --w: calc((100cqw - 16px) / var(--n) - 4px); display: flex; justify-content: center; gap: 4px; }
-.bq-organ, .bq-slot { position: relative; flex: none; width: var(--w); height: calc(var(--w) * 1.92); border-radius: calc(var(--w) * .12); }
+.bq-organ, .bq-slot { position: relative; flex: none; width: var(--w); height: calc(var(--w) * 1.96); border-radius: calc(var(--w) * .12); }
 .bq-slot { height: calc(var(--w) * 1.4); border: 2px dashed color-mix(in srgb, var(--p) 35%, transparent); } .bq-slot.next { border: 0; opacity: .6; }
 .bq-organ:disabled { color: inherit; cursor: default; }
 .bq-c { position: absolute; inset: 0 auto auto 0; width: 100%; } .bq-c img, .bq-card img, .bq-slot img { display: block; width: 100%; height: auto; border-radius: 12%/8.600%; filter: drop-shadow(0 2px 3px rgb(20 10 50 / .35)); }
-.bq-c.on { width: 74%; left: 20%; top: calc(var(--w) * .87); rotate: 4deg; } .bq-c.on2 { left: 30%; top: calc(var(--w) * .93); rotate: 12deg; } .bq-c.on3 { left: 4%; rotate: -9deg; }
-.is-inmune .bq-c.on { left: 13%; top: calc(var(--w) * .76); rotate: 90deg; } .is-inmune .bq-c.on2 { top: calc(var(--w) * .96); rotate: 90deg; }
+.bq-c.on { width: 68%; left: 24%; top: calc(var(--w) * 1); rotate: 4deg; } .bq-c.on2 { left: 32%; top: calc(var(--w) * 1.03); rotate: 12deg; } .bq-c.on3 { left: 4%; rotate: -9deg; }
+.is-inmune .bq-c.on { left: 16%; top: calc(var(--w) * .86); rotate: 90deg; } .is-inmune .bq-c.on2 { top: calc(var(--w) * 1.06); rotate: 90deg; }
 .bq-lock { position: absolute; left: 50%; top: calc(var(--w) * 1.28); width: 42%; translate: -50% 0; filter: drop-shadow(0 1px 3px rgb(0 0 0 / .5)); } .bq-lock svg { display: block; }
-.is-infectado > .bq-c:first-child img { filter: saturate(.45) brightness(.82) drop-shadow(0 2px 3px rgb(20 10 50 / .35)); }
+.is-infectado > .bq-c:first-child img { filter: saturate(.75) brightness(.86) drop-shadow(0 2px 3px rgb(20 10 50 / .35)); }
 .is-inmune > .bq-c:first-child img { box-shadow: 0 0 0 3px var(--gold); }
 .bq-organ.live > .bq-c:first-child img { box-shadow: 0 0 0 4px var(--accent), 0 0 16px 4px var(--accent); } .bq-organ.picked > .bq-c:first-child img { box-shadow: 0 0 0 4px var(--gold); }
 .bq-c.ghost { opacity: .6; } .bq-c.up { translate: 0 -8%; z-index: 2; } .bq-c.up img { box-shadow: 0 0 0 4px var(--gold); }
@@ -59,5 +59,5 @@
 @keyframes bq-bad { 30% { rotate: -5deg; } 60% { rotate: 5deg; filter: hue-rotate(-40deg) saturate(2); } }
 @keyframes bq-good { 50% { scale: 1.1; filter: brightness(1.25) drop-shadow(0 0 14px var(--accent)); } }
 @keyframes bq-safe { 50% { scale: 1.14; filter: drop-shadow(0 0 16px var(--gold)); } }
-.fx-infecta, .fx-destruye, .fx-estornudo { animation: bq-bad .6s; } .fx-cura, .fx-vacuna, .fx-organo, .fx-mudanza, .fx-intercambio { animation: bq-good .6s; } .fx-inmuniza { animation: bq-safe .8s; }
+.fx-infecta, .fx-destruye, .fx-contagio { animation: bq-bad .6s; } .fx-cura, .fx-vacuna, .fx-organo, .fx-ladron, .fx-trasplante { animation: bq-good .6s; } .fx-inmuniza { animation: bq-safe .8s; }
 @media (prefers-reduced-motion: reduce) { .bq-organ, .bq-card { animation: none; transition: none; } }

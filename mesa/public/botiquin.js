@@ -32,19 +32,19 @@ function targetsOf(st) {
   if (!card) return { ...none, deck, hint: g.free ? 'Toca una carta tuya o de la mesa' : 'Elige una carta' };
   const options = g.options[card.id] || {}; const base = { ...none, deck, discard: () => send({ type: 'discard', cards: [card.id] }) }; const play = (extra) => send({ type: 'play', card: card.id, ...extra });
   if (options.bodies) {
-    const hint = card.kind === 'organo' ? 'Ponlo en tu cuerpo' : card.color === 'cuarentena' ? 'Toca a cualquiera: va para todos los demás' : 'Elige con quién cambias tu cuerpo';
+    const hint = card.kind === 'organo' ? 'Ponlo en tu cuerpo' : card.color === 'guante' ? 'Toca a cualquiera: va para todos los demás' : 'Elige con quién cambias tu cuerpo';
     return { ...base, bodies: new Set(options.bodies), ghost: card.kind === 'organo' ? card : null, hint: options.bodies.length ? hint : card.kind === 'organo' ? 'Ya tienes ese órgano: puedes tirarlo' : 'No hay a quién: puedes tirarla', onBody: (player) => play({ player }) };
   }
   if (options.organs) return { ...base, organs: new Set(options.organs), ghost: card.kind === 'cuidado' ? null : card, hint: !options.organs.length ? 'No hay dónde usarla: puedes tirarla' : card.kind === 'virus' ? 'Elige qué órgano infectas' : card.kind === 'medicina' ? 'Elige qué órgano cuidas' : 'Elige qué órgano te llevas', onOrgan: (organ) => play({ organ }) };
-  const pairs = options.pairs || {}; const sneeze = card.color === 'estornudo'; const usedTo = st.moves.map((move) => move[1]); const usedFrom = st.moves.map((move) => move[0]);
+  const pairs = options.pairs || {}; const spread = card.color === 'contagio'; const usedTo = st.moves.map((move) => move[1]); const usedFrom = st.moves.map((move) => move[0]);
   const left = (from) => (pairs[from] || []).filter((to) => !usedTo.includes(to)); const sources = Object.keys(pairs).filter((from) => !usedFrom.includes(from) && left(from).length);
-  const first = st.first ?? (sneeze && sources.length === 1 ? sources[0] : null);
+  const first = st.first ?? (spread && sources.length === 1 ? sources[0] : null);
   const finish = (moves) => play({ moves });
-  if (!first) return { ...base, organs: new Set(sources), picked: new Set(usedFrom), done: sneeze && st.moves.length ? () => finish(st.moves) : null, hint: !sources.length ? 'No hay dónde usarla: puedes tirarla' : sneeze ? 'Elige el virus que pasas' : 'Elige el primer órgano', onOrgan: (organ) => { st.first = organ; again(); } };
-  return { ...base, organs: new Set(left(first)), picked: new Set([first, ...usedFrom]), done: sneeze && st.moves.length ? () => finish(st.moves) : null, hint: sneeze ? '¿A quién se lo pasas?' : '¿Por cuál lo cambias?',
+  if (!first) return { ...base, organs: new Set(sources), picked: new Set(usedFrom), done: spread && st.moves.length ? () => finish(st.moves) : null, hint: !sources.length ? 'No hay dónde usarla: puedes tirarla' : spread ? 'Elige el virus que pasas' : 'Elige el primer órgano', onOrgan: (organ) => { st.first = organ; again(); } };
+  return { ...base, organs: new Set(left(first)), picked: new Set([first, ...usedFrom]), done: spread && st.moves.length ? () => finish(st.moves) : null, hint: spread ? '¿A quién se lo pasas?' : '¿Por cuál lo cambias?',
     onPicked: (organ) => { if (organ === st.first) { st.first = null; again(); } },
     onOrgan: (organ) => {
-      if (!sneeze) { play({ organ: first, other: organ }); return; }
+      if (!spread) { play({ organ: first, other: organ }); return; }
       st.moves.push([first, organ]); st.first = null; const to = [...usedTo, organ]; const from = [...usedFrom, first];
       if (Object.keys(pairs).some((id) => !from.includes(id) && pairs[id].some((item) => !to.includes(item)))) again(); else finish(st.moves);
     } };
@@ -87,7 +87,7 @@ function flatTable(st, t, main) {
 
 function hand(st, t) {
   const { g, ctx } = st; const mine = g.free || g.turn === ctx.id;
-  return h('div', { class: `bq-hand${mine ? '' : ' wait'}${g.hand.length > 4 ? ' many' : ''}`, role: 'group', 'aria-label': 'Tu mano' }, g.hand.map((card) => {
+  return h('div', { class: `bq-hand${mine ? '' : ' wait'}${g.hand.length > 3 ? ' many' : ''}`, role: 'group', 'aria-label': 'Tu mano' }, g.hand.map((card) => {
     const chosen = st.marking ? st.marked.has(card.id) : st.card === card.id; const usable = !mine || st.marking || Object.values(g.options[card.id] || {}).some((list) => (Array.isArray(list) ? list : Object.keys(list)).length);
     return h('button', { type: 'button', class: `bq-card${chosen ? ' chosen' : ''}${usable ? '' : ' idle'}${st.marking ? ' marking' : ''}`, 'data-k': `h-${card.id}`, 'data-m': card.id, 'data-from': '[data-k=deck]', 'aria-pressed': String(chosen), 'aria-label': `${nameOf(card)}. ${helpOf(card)}`, 'data-tip': helpOf(card), onclick: () => {
       if (!mine) { toast('Espera tu turno'); return; }
@@ -109,7 +109,7 @@ function draw(st) {
   const { el, g, ctx } = st; const t = targetsOf(st); const mine = g.players.find((player) => player.id === ctx.id); const main = mine || g.players[0]; const ended = g.phase === 'won'; const act = !ctx.watch && !ended && (g.free || g.turn === ctx.id);
   let board; let frame = null;
   if (ctx.tres) {
-    board = board3d(el, 'botiquin', { g, me: ctx.id, main: main?.id, t, seats: g.players.map((player) => ({ ...player, index: seatOf(st, player.id), label: player.id === ctx.id ? 'Tú' : player.name })), tapOrgan: (organ, owner) => tapOrgan(st, t, organ, owner), loose: g.free && !ctx.watch && !st.card && !st.marking }, 'Mesa de Botiquín');
+    board = board3d(el, 'botiquin', { g, me: ctx.id, main: main?.id, t, seats: g.players.map((player) => ({ ...player, index: seatOf(st, player.id), label: player.id === ctx.id ? 'Tú' : player.name })), tapOrgan: (organ, owner) => tapOrgan(st, t, organ, owner), loose: g.free && !ctx.watch && !st.card && !st.marking }, 'Mesa de Virus');
     frame = frameOf(el); if (frame.node.firstElementChild !== board) frame.node.replaceChildren(board); frame.apply();
   } else board = flatTable(st, t, main);
   const scores = new Map(g.players.map((player) => [player.id, player])); const bar = playersBar(ctx.players, { me: ctx.id, turn: g.turn, winner: g.winner, hide: (player) => !scores.has(player.id) && !benched.has(player.id), meta: (player) => (scores.has(player.id) ? `${scores.get(player.id).healthy}/${g.goal}` : '') }); bar.classList.add('bq-players'); if (ctx.players.length > 3) bar.classList.add('tight');

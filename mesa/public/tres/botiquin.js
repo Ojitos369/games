@@ -5,7 +5,7 @@ import { backSVG, cardSVG, HUES, nameOf } from './botiquin-arte.js';
 
 const W = 4.8; const D = 2.78; const STRIP = 0.6; // tapete: ancho, fondo y franja del nombre
 const CARD_Z = -D / 2 + STRIP + 0.72; const THICK = 0.035; const GOLD = 0xf2b705;
-const BAD = new Set(['infecta', 'extirpa', 'destruye', 'estornudo', 'cuarentena']);
+const BAD = new Set(['infecta', 'extirpa', 'destruye', 'contagio', 'guante']);
 const images = new Map();
 const svgImage = (key, svg) => { if (!images.has(key)) images.set(key, new Promise((done, fail) => { const image = new Image(); image.onload = () => done(image); image.onerror = fail; image.src = `data:image/svg+xml,${encodeURIComponent(svg)}`; })); return images.get(key); };
 const keyOf = (card) => (card ? `${card.kind}-${card.color}` : 'reverso');
@@ -66,7 +66,7 @@ export function create(stage) {
   const handSpot = (id) => (id === model.me ? new THREE.Vector3(0, 1.5, plan.deep / 2 + 1.5) : seatSpot(id));
   function cardSpot(owner, at, count, level, condition) {
     const { x, z, k } = plan.seats.get(owner); const pitch = Math.min(1.13, (W - 0.25) / count); const size = Math.min(1, pitch / 1.1); const left = (-(count - 1) / 2 + at) * pitch; let dx = 0; let dz = 0; let turn = 0; let scale = size;
-    if (level) { const safe = condition === 'inmune' && level < 3; scale = size * 0.72; dx = safe ? 0 : [0, 0.12, 0.24, -0.16][Math.min(level, 3)]; dz = safe ? 0.58 + (level - 1) * 0.24 : 0.8 + (level - 1) * 0.06; turn = safe ? Math.PI / 2 : [0, -0.08, -0.22, 0.16][Math.min(level, 3)]; }
+    if (level) { const safe = condition === 'inmune' && level < 3; scale = size * 0.72; dx = safe ? 0 : [0, 0.12, 0.24, -0.16][Math.min(level, 3)]; dz = safe ? 0.68 + (level - 1) * 0.24 : 0.84 + (level - 1) * 0.06; turn = safe ? Math.PI / 2 : [0, -0.08, -0.22, 0.16][Math.min(level, 3)]; }
     return { position: new THREE.Vector3(x + (left + dx * size) * k, 0.12 + level * 0.05, z + (CARD_Z + dz * size) * k), quaternion: spin(turn), scale: scale * k };
   }
   const settle = (node, to) => { node.position.copy(to.position); node.quaternion.copy(to.quaternion); node.scale.setScalar(to.scale); };
