@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { action, init, view } from '../games/faces.mjs';
+import { action, init, retire, view } from '../games/faces.mjs';
 const P = [{ id: 'a', name: 'ANA' }, { id: 'b', name: 'BETO' }];
 const JPEG = 'data:image/jpeg;base64,/9j/AAAA';
 const deck = (s, cards) => action(s, 'a', { type: 'deck', cards }, P);
@@ -45,4 +45,16 @@ test('cada rival tiene su propio descarte', () => {
   const drop = (rivalId, cardId) => action(s, me, { type: 'discard', rivalId, cardId }, T); drop(one, x); drop(one, y); drop(two, y); assert.deepEqual(view(s, me).discarded, { [one]: [x, y], [two]: [y] }); assert.deepEqual(view(s, one).discarded, {});
   drop(one, y); assert.deepEqual(view(s, me).discarded, { [one]: [x], [two]: [y] }); for (const bad of [me, 'nadie', '__proto__', undefined]) assert.throws(() => drop(bad, x), /Elige un rival/);
   const g = init(T, false); action(g, me, { type: 'begin' }, T); action(g, me, { type: 'discard', cardId: x }, T); assert.deepEqual(view(g, me).discarded, { [one]: [x] });
+});
+test('levantar todo el tablero de un rival y recuperarlo', () => {
+  const s = init(P, true); action(s, 'a', { type: 'begin' }, P); const [x, y] = s.deck.map(({ id }) => id); const put = (cards, rivalId = 'b') => action(s, 'a', { type: 'discards', rivalId, cards }, P);
+  put([x, y, x]); assert.deepEqual(view(s, 'a').discarded, { b: [x, y] }); put([]); assert.deepEqual(view(s, 'a').discarded, { b: [] });
+  for (const bad of [null, 'x', ['nadie'], Array(99).fill(x)]) assert.throws(() => put(bad), /no existe/); assert.throws(() => put([x], 'a'), /Elige un rival/);
+});
+test('queda a la vista lo último que se preguntó o arriesgó sobre cada quien', () => {
+  const s = init(P, true); action(s, 'a', { type: 'begin' }, P); const said = () => { const { at, ...rest } = view(s, 'a').said.b; return rest; };
+  action(s, 'a', { type: 'ask', rivalId: 'b', text: '¿Tiene gorra?' }, P); assert.deepEqual(said(), { by: 'a', text: '¿Tiene gorra?', answer: null });
+  action(s, 'b', { type: 'answer', questionId: view(s, 'b').question.id, answer: 'No sé' }, P); assert.deepEqual(said(), { by: 'a', text: '¿Tiene gorra?', answer: 'No sé' });
+  action(s, 'b', { type: 'choose-secret', cardId: s.deck[1].id }, P); action(s, 'a', { type: 'guess', rivalId: 'b', cardId: s.deck[1].id }, P); assert.equal(said().correct, true); assert.equal(said().card.name, s.deck[1].name);
+  retire(s, 'b'); assert.deepEqual(view(s, 'a').said, {});
 });
