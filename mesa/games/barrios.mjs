@@ -14,7 +14,7 @@ const SAFE = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$/;
 const copy = (value) => JSON.parse(JSON.stringify(value));
 const fail = (message) => { throw new Error(message); };
 function validatePlayers(players) {
-  if (!Array.isArray(players) || players.length < 1 || players.length > MAX_PLAYERS) fail('Barrios admite de 1 a 8 personas.');
+  if (!Array.isArray(players) || players.length < 1 || players.length > MAX_PLAYERS) fail('Monopoly admite de 1 a 8 personas.');
   const ids = new Set();
   players.forEach((p) => {
     if (!p || !SAFE.test(String(p.id)) || !String(p.name || '').trim() || String(p.name).length > 120 || ids.has(String(p.id))) fail('La lista de personas no es válida.');
@@ -47,7 +47,7 @@ export function init(players, free = true, previous) {
   validatePlayers(players);
   const clean = players.map((p) => ({ id: String(p.id), name: String(p.name || 'Persona'), cash: 1500, position: 0 }));
   const properties = BOARD.map(([name, district, price, rent], at) => ({ id: `b${at}`, at, name, district, price, rent, buildCost: Math.round(price * 0.55), buildings: 0, owner: null }));
-  return { game: 'barrios', title: 'Barrios', free: Boolean(free), players: clean, properties, bank: 30000, dice: null, pending: null, message: previous ? 'Nueva vuelta por la ciudad.' : 'Tira los dados y recorre la ciudad a tu ritmo.', history: [] };
+  return { game: 'barrios', title: 'Monopoly', free: Boolean(free), players: clean, properties, bank: 30000, dice: null, pending: null, message: previous ? 'Nueva vuelta por la ciudad.' : 'Tira los dados y recorre la ciudad a tu ritmo.', history: [] };
 }
 
 export function action(s, id, a, players) {

@@ -18,9 +18,9 @@ const games = [
   { id: 'trio', title: 'Gato', min: 1, max: 8 },
   { id: 'pairs', title: 'Memorama', min: 1, max: 8 },
   { id: 'domino', title: 'Dominó', min: 1, max: 8, onlyFree: true, flat: true },
-  { id: 'barrios', title: 'Barrios', min: 1, max: 8, onlyFree: true, flat: true },
-  { id: 'islas', title: 'Islas', min: 1, max: 8, onlyFree: true, flat: true },
-  { id: 'botiquin', title: 'Botiquín', min: 1, max: 8, onlyFree: true, flat: true },
+  { id: 'barrios', title: 'Monopoly', min: 1, max: 8, onlyFree: true, flat: true },
+  { id: 'islas', title: 'Catán', min: 1, max: 8, onlyFree: true, flat: true },
+  { id: 'botiquin', title: 'Virus', min: 1, max: 8, onlyFree: true, flat: true },
 ];
 const byId = Object.fromEntries(games.map((game) => [game.id, game]));
 const range = (game) => (game.min === game.max ? `${game.min}` : `${game.min}–${game.max}`);

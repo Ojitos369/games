@@ -7,7 +7,7 @@ export function render(el, g, ctx) {
   const me = g.me; const mine = new Set(g.properties.filter((p) => p.owner === ctx.id).map((p) => p.id));
   const redraw = () => render(el, g, ctx);
   const send = (action) => { ctx.send(action); };
-  const board = h('div', { class: 'barrios-board', role: 'group', 'aria-label': 'Mapa de Barrios' }, g.board.map((spot) => {
+  const board = h('div', { class: 'barrios-board', role: 'group', 'aria-label': 'Mapa de Monopoly' }, g.board.map((spot) => {
     const prop = g.properties.find((p) => p.at === spot.at); const occupants = g.players.filter((p) => p.position === spot.at); const owner = prop?.owner ? g.players.find((p) => p.id === prop.owner) : null;
     return h('article', { class: `b-spot${spot.special ? ' special' : ''}${prop?.owner === ctx.id ? ' mine' : ''}`, 'data-at': spot.at },
       h('small', {}, String(spot.at + 1).padStart(2, '0')), h('strong', {}, spot.name), prop ? h('span', { class: 'b-price' }, money(prop.price)) : h('span', { class: 'b-special' }, spot.label),
@@ -28,5 +28,5 @@ export function render(el, g, ctx) {
     toolbar(iconButton('undo', 'Deshacer última acción', () => send({ type: 'undo' }), { disabled: !g.canUndo }), null),
   );
   const props = h('section', { class: 'barrios-properties' }, h('h3', {}, 'Propiedades'), ...g.properties.map((p) => h('div', { class: `b-row${p.owner === ctx.id ? ' mine' : ''}` }, h('span', {}, p.name), h('span', {}, p.owner ? (p.owner === ctx.id ? 'Tú' : g.players.find((x) => x.id === p.owner)?.name || '?') : 'Banco'), h('span', {}, `Alq. ${money(p.rent + p.buildings * p.buildCost)}`), p.owner === ctx.id && !ctx.watch ? h('button', { type: 'button', class: 'btn small', onclick: () => send({ type: 'sell', propertyId: p.id }) }, 'Vender') : null)));
-  mount(el, h('header', { class: 'barrios-head' }, h('div', {}, h('h2', {}, 'Barrios'), status(g.message)), h('span', { class: 'b-bank' }, `Banco: ${money(g.bank)}`)), playersBar(g.players, { me: ctx.id, meta: (p) => { const item = g.players.find((x) => x.id === p.id); return item ? money(item.cash) : ''; } }), controls, board, props, h('details', { class: 'barrios-help' }, h('summary', {}, 'Ayuda breve'), h('p', {}, 'Tira dos dados, elige manualmente cuántas casillas avanzas y compra barrios libres. Los alquileres se cobran al caer. Construye hasta cuatro edificios, vende o paga a cualquier persona o al banco. No hay turnos obligatorios.')));
+  mount(el, h('header', { class: 'barrios-head' }, h('div', {}, h('h2', {}, 'Monopoly'), status(g.message)), h('span', { class: 'b-bank' }, `Banco: ${money(g.bank)}`)), playersBar(g.players, { me: ctx.id, meta: (p) => { const item = g.players.find((x) => x.id === p.id); return item ? money(item.cash) : ''; } }), controls, board, props, h('details', { class: 'barrios-help' }, h('summary', {}, 'Ayuda breve'), h('p', {}, 'Tira dos dados, elige manualmente cuántas casillas avanzas y compra barrios libres. Los alquileres se cobran al caer. Construye hasta cuatro edificios, vende o paga a cualquier persona o al banco. No hay turnos obligatorios.')));
 }

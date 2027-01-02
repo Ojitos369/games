@@ -10,7 +10,7 @@ const ISLANDS = [
 const EDGES = [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,0],[1,5],[2,6]];
 const COSTS = { island: { coins: 5, metal: 1, madera: 1 }, route: { coins: 3, madera: 1 }, ship: { coins: 4, metal: 1, madera: 1 } };
 const cleanPlayers = (players) => {
-  if (!Array.isArray(players) || players.length < 1 || players.length > 8) throw new Error('Islas admite entre 1 y 8 jugadores.');
+  if (!Array.isArray(players) || players.length < 1 || players.length > 8) throw new Error('Catán admite entre 1 y 8 jugadores.');
   const out = players.map((p, i) => ({ id: String(p.id), name: String(p.name || `Jugador ${i + 1}`).slice(0, 40) }));
   if (new Set(out.map(p => p.id)).size !== out.length) throw new Error('Los usuarios deben ser distintos.');
   return out;
@@ -27,7 +27,7 @@ export function init(players, free, previous) {
   const roster = cleanPlayers(players);
   const target = Number.isInteger(previous?.target) ? Math.max(5, Math.min(30, previous.target)) : 12;
   const state = {
-    title: 'Islas', subtitle: 'Comercio marítimo libre: produce, navega, construye y negocia.', target,
+    title: 'Catán', subtitle: 'Comercio marítimo libre: produce, navega, construye y negocia.', target,
     players: roster.map((p) => ({ ...p, coins: 12, resources: resources(1), ships: 1, points: 0 })),
     islands: ISLANDS.map(([name, resource, number, icon]) => ({ name, resource, number, icon, owner: null, level: 0 })),
     routes: EDGES.map(([a, b]) => ({ a, b, owner: null, level: 0 })),

@@ -29,7 +29,7 @@ const targetPet = (s, id, petId) => { for (const [owner, pets] of Object.entries
 const newPet = (c, owner, n) => ({ id: `pet-${owner}-${n}`, name: c.name, ailment: null, protected: false });
 
 export function init(players, free = true, previous) {
-  if (!Array.isArray(players) || players.length < 1 || players.length > 8) throw Error('Botiquín admite de 1 a 8 jugadores.');
+  if (!Array.isArray(players) || players.length < 1 || players.length > 8) throw Error('Virus admite de 1 a 8 jugadores.');
   const people = players.map((p) => ({ id: p.id, name: clean(p.name, 40) || 'Jugador' }));
   const s = { game: 'botiquin', free: Boolean(free), phase: 'playing', players: people, deck: makeDeck(), discard: [], hands: {}, pets: {}, nextPet: {}, winner: null, message: 'Adopta mascotas, cuídalas y comparte remedios.', log: [] };
   for (const p of people) { s.hands[p.id] = []; s.pets[p.id] = []; s.nextPet[p.id] = 1; }

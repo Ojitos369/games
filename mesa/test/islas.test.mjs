@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { init, action, view } from '../games/islas.mjs';
 
 const people = [{ id: 'a', name: 'Ana' }, { id: 'b', name: 'Beto' }];
-test('inicia Islas entre 1 y 8 y oculta recursos ajenos', () => {
+test('inicia Catán entre 1 y 8 y oculta recursos ajenos', () => {
   const s = init(people, true); const mine = view(s, 'a');
   assert.equal(s.islands.length, 7); assert.equal(mine.players[0].resources.grano, 1); assert.equal(mine.players[1].resources, null); assert.equal(mine.players[1].resourceCount, 4);
 });
