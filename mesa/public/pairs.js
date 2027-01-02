@@ -69,14 +69,15 @@ export function render(el, g, ctx) {
   // Su lugar queda reservado aunque no se vea: así la mesa no cambia de tamaño en cada turno.
   const next = g.free || g.finished || ctx.watch ? null : h('button', { type: 'button', class: 'btn primary', 'data-k': 'next', style: blocked && mine ? undefined : 'visibility:hidden', html: icon('right'), onclick: () => ctx.send({ type: 'continue' }) }, h('span', {}, 'Seguir'));
   const result = () => (!g.winner?.length ? 'Partida abandonada' : solo ? '¡Completo!' : g.winner.length > 1 ? 'Empate' : g.winner[0] === ctx.id ? '¡Ganaste!' : `Ganó ${person(g.winner[0])?.name}`);
+  const tools = free ? [edge('cards', 'Ocultar todas', () => ctx.send({ type: 'hide' }), { disabled: !g.cards.some((card) => card.open && !card.removed) }), edge('trash', 'Retirar cartas al tocarlas', () => { if (remove) removing.delete(el); else removing.add(el); redraw(); }, { pressed: remove })] : null;
+  const side = low() || (free && innerWidth > innerHeight); // en vertical van al centro: a la derecha taparían cartas
   hud(el, ctx, { frame, players: g.players, turn: g.free ? undefined : g.finished || solo ? null : g.turn, winner: g.winner || [],
     note: g.finished ? '' : blocked && mine ? 'Distintas' : solo && g.attempts ? `${g.attempts} ${g.attempts === 1 ? 'intento' : 'intentos'}` : remove ? 'Retirar' : undefined,
     count: (player) => tally('cards', points(player)),
     detail: (player) => rule(g.free ? 'Puntos' : 'Parejas', free ? stepper(`puntos de ${player.name}`, player.score, -Infinity, Infinity, (value) => ctx.send({ type: 'score', playerId: player.id, delta: value - player.score })) : String(points(player))),
     rules: () => (setup ? [formOf(el, g, ctx)] : [rule('Tema', g.catalog?.name || THEMES.find((theme) => theme.id === g.theme)?.name), rule('Parejas', String(g.pairs)), rule('Acomodo', LAYOUTS.find((layout) => layout.id === g.layout)?.name)]),
     over: g.finished ? [h('h2', {}, result()), solo ? h('p', {}, `${g.attempts} intentos`) : g.winner?.length ? tally('cards', person(g.winner[0])?.pairs) : null, ctx.room.restart ? iconButton('restart', 'Otra partida', () => ctx.send({ type: 'restart' }), { primary: true, label: 'Otra partida' }) : null] : null,
-    center: low() ? null : next,
-    right: free ? [edge('cards', 'Ocultar todas', () => ctx.send({ type: 'hide' }), { disabled: !g.cards.some((card) => card.open && !card.removed) }), edge('trash', 'Retirar cartas al tocarlas', () => { if (remove) removing.delete(el); else removing.add(el); redraw(); }, { pressed: remove })] : low() ? next : null });
+    center: side ? null : tools || next, right: side ? tools || next : null });
 }
-let wasLow = low();
-addEventListener('resize', () => { if (!last?.el.isConnected) return; const { width } = places(last.layout, last.count, hole()); if (low() !== wasLow || `${last.layout}-${last.pairs}-${width}` !== last.variant) { wasLow = low(); last.redraw(); } });
+const shape = () => `${low()}${innerWidth > innerHeight}`; let was = shape();
+addEventListener('resize', () => { if (!last?.el.isConnected) return; const { width } = places(last.layout, last.count, hole()); if (shape() !== was || `${last.layout}-${last.pairs}-${width}` !== last.variant) { was = shape(); last.redraw(); } });
