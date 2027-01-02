@@ -46,7 +46,7 @@ export function layout(chain, anchor, { cx = 0, cy = 0, w, h, max = 1.4 }) {
 const AROUND = ['', 'T', 'TT', 'RTL', 'RTTL', 'RTTTL', 'RRTTLL', 'RRTTTLL', 'RRTTTTLL'];
 /** Tapete de W×H con el lugar de cada rival (el siguiente en turno queda a la derecha), el pozo y el área de la cadena. */
 export function table(wide, rivals, pool) {
-  const [W, H] = wide ? [34, 17] : [19, 20]; const sides = AROUND[rivals]; const seats = [];
+  const [W, H] = wide ? [34, 15] : [19, 20]; const sides = AROUND[rivals]; const seats = [];
   for (let i = 0; i < rivals; i++) {
     const side = sides[i]; const same = [...sides].filter((value) => value === side).length; const rank = i - sides.indexOf(side); const size = side === 'T' ? W - 1 : H - 3.5; const len = size / same; const along = size / 2 - len * (rank + 0.5);
     seats.push(side === 'T' ? { side, x: along, y: -H / 2 + 0.9, ox: 0, oy: -1, len: Math.min(len - 0.6, 9) } : { side, x: (side === 'R' ? 1 : -1) * (W / 2 - 0.9), y: side === 'R' ? along : -along, ox: side === 'R' ? 1 : -1, oy: 0, len: Math.min(len - 0.6, 9) });
