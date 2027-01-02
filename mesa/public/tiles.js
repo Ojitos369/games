@@ -1,5 +1,5 @@
 // Rummi: mesa completa. La mano se arrastra a la mesa, la mesa se reacomoda y regresa a la mano.
-import { h, iconButton } from './ui.js';
+import { again, h, iconButton, toast } from './ui.js';
 import { organizer } from './mano.js';
 import { board3d, under3d } from './tres.js';
 import { frameOf } from './zoom.js';
@@ -27,12 +27,13 @@ export function render(el, g, ctx) {
   const st = local.get(el) || { picked: new Set(), table: {} }; local.set(el, st);
   const byId = new Map([...g.tiles, ...g.hand].map((tile) => [tile.id, tile])); const inHand = new Set(g.hand.map((tile) => tile.id));
   st.picked = new Set([...st.picked].filter((id) => byId.has(id))); // alguien pudo llevarse una ficha elegida
-  const redraw = () => render(el, g, ctx); const fromTable = (ids) => ids.filter((id) => byId.has(id) && !inHand.has(id)); const unpick = (ids) => { ids.forEach((id) => st.picked.delete(id)); redraw(); };
+  const redraw = again(el, render, g, ctx); const fromTable = (ids) => ids.filter((id) => byId.has(id) && !inHand.has(id)); const unpick = (ids) => { ids.forEach((id) => st.picked.delete(id)); redraw(); };
+  const waiting = Boolean(ctx.turns && ctx.turn && ctx.turn !== ctx.id); const idle = () => { if (waiting) toast('No es tu turno', true); return waiting; };
   const toggle = (id) => { if (ctx.watch) return; if (!st.picked.delete(id)) st.picked.add(id); redraw(); };
-  const take = (ids) => { const tileIds = fromTable(ids); if (!tileIds.length) return false; st.taken = new Set(tileIds); unpick(tileIds); ctx.send({ type: 'take', tileIds }); return true; };
+  const take = (ids) => { const tileIds = fromTable(ids); if (!tileIds.length || idle()) return false; st.taken = new Set(tileIds); unpick(tileIds); ctx.send({ type: 'take', tileIds }); return true; };
   // into: grupo que las recibe; index: lugar del grupo nuevo (sin él, al final). Devuelve si algo cambia.
   const drop = (ids, { into, index }) => {
-    const moved = ids.filter((id) => byId.has(id)); const group = g.groups.find((item) => item.id === into); if (!moved.length || (into && (!group || moved.every((id) => group.tileIds.includes(id))))) return false;
+    const moved = ids.filter((id) => byId.has(id)); const group = g.groups.find((item) => item.id === into); if (!moved.length || (into && (!group || moved.every((id) => group.tileIds.includes(id)))) || idle()) return false;
     const tileIds = arrange([...new Set([...(group?.tileIds || []), ...moved])].map((id) => byId.get(id))).map((tile) => tile.id); unpick(moved); ctx.send({ type: 'play', tileIds, groupId: group?.id, index: group ? undefined : index }); return true;
   };
   st.act = { drop }; // un arrastre puede durar más que un dibujo: al soltar manda lo último que se sabe de la mesa
@@ -43,16 +44,16 @@ export function render(el, g, ctx) {
     over: (x, y) => { st.table.over?.(x === null ? null : under3d(x, y)?.point); },
     out(item, x, y) { const point = under3d(x, y)?.point; const ids = along(item); const found = st.table.over?.(point); st.table.over?.(null); if (!found) return; st.table.landed = { ids, point }; st.act.drop(ids, found); } });
   if (mine.editing) st.picked.clear();
-  const picked = [...st.picked]; const counts = Object.fromEntries(g.players.map((player) => [player.id, player.handCount])); const draw = () => { st.taken = null; ctx.send({ type: 'draw' }); };
+  const picked = [...st.picked]; const counts = Object.fromEntries(g.players.map((player) => [player.id, player.handCount])); const draw = () => { if (idle()) return; st.taken = null; ctx.send({ type: 'draw' }); };
   const frame = frameOf(el); frame.show(board3d(el, 'tiles', { variant: paletteKey(), watch: ctx.watch, bag: g.bagCount, picked: new Set(picked), table: st.table, head: Math.ceil(ctx.players.length / 2) * 46 - 46,
     groups: g.groups.map((group) => ({ id: group.id, tileIds: group.tileIds, tiles: group.tileIds.map((id) => byId.get(id)).filter(Boolean) })),
-    toggle, take, drop, draw, hand: (x, y, id) => overHand(() => { const node = tile(byId.get(id)); for (const name of ['data-k', 'data-m', 'aria-pressed']) node.removeAttribute(name); return node; }, x, y), arrange: (groupId, index) => { ctx.send({ type: 'arrange', groupId, index }); return true; } }, 'Mesa'));
+    toggle, take, drop, draw, hand: (x, y, id) => overHand(() => { const node = tile(byId.get(id)); for (const name of ['data-k', 'data-m', 'aria-pressed']) node.removeAttribute(name); return node; }, x, y), arrange: (groupId, index) => { if (idle()) return false; ctx.send({ type: 'arrange', groupId, index }); return true; } }, 'Mesa'));
   const out = ctx.players.find((player) => counts[player.id] === 0);
   hud(el, ctx, { frame, winner: ctx.players.filter((player) => counts[player.id] === 0).map((player) => player.id), note: out ? `${out.id === ctx.id ? 'Te quedaste' : `${out.name} se quedó`} sin fichas` : undefined,
     count: (player) => tally('pieces', counts[player.id] ?? 0), detail: (player) => rule('Fichas en la mano', String(counts[player.id] ?? 0)),
     rules: () => [rule('Colores de las fichas', iconButton('drop', 'Cambiar colores', () => paletteDialog(ORDER.slice(0, 4), () => { if (el.isConnected) redraw(); }), { label: 'Cambiar' }))],
     hand: ctx.watch ? null : mine.hand, handName: 'fichas', call: ctx.watch ? null : mine.bar,
-    left: ctx.watch ? null : [mine.order, edge('takecard', 'Tomar ficha de la pila', draw, { disabled: !g.bagCount, badge: g.bagCount })],
+    left: ctx.watch ? null : [mine.order, edge('takecard', 'Tomar ficha de la pila', draw, { disabled: waiting || !g.bagCount, badge: g.bagCount })],
     center: picked.length ? edge('close', 'Quitar selección', () => { st.picked.clear(); redraw(); }) : null,
-    right: ctx.watch ? null : [edge('undo', 'Deshacer', () => ctx.send({ type: 'undo' }), { disabled: !g.canUndo }), edge('hand', 'Tomar las fichas seleccionadas', () => take(picked), { disabled: !fromTable(picked).length, primary: fromTable(picked).length > 0 })] });
+    right: ctx.watch ? null : [edge('undo', 'Deshacer', () => ctx.send({ type: 'undo' }), { disabled: waiting || !g.canUndo }), edge('hand', 'Tomar las fichas seleccionadas', () => take(picked), { disabled: waiting || !fromTable(picked).length, primary: !waiting && fromTable(picked).length > 0 })] });
 }

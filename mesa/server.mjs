@@ -377,7 +377,7 @@ async function perform(input) {
     if (a.type === 'endturn') {
       if (!turn) fail('Ahora no hay turnos');
       if (turn !== player.id && room.host !== player.id) fail(`Le toca a ${room.roster.find((p) => p.id === turn).name}`);
-      if (UNO.has(room.game)) { mod.action(state, turn, { type: 'pass' }, playersOf(room)); setState(room, state); } else passTurn(room);
+      if (UNO.has(room.game)) { mod.skip(state, turn, playersOf(room)); setState(room, state); } else passTurn(room);
       room.run = null; room.actor = turnOf(room) ?? room.actor; room.rev++; await broadcast(room); return snapshot(room, player.id);
     }
     const barred = (mod.turnActions ?? TURN_ACTIONS[room.game]).includes(a.type) || (UNO.has(room.game) && a.type === 'undo' && state.by !== player.id); // en Uno el turno avanza solo: quien jugó puede corregir

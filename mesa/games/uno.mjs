@@ -195,12 +195,20 @@ function retire(s, id, players) {
   const left = playing(s, players); if (!s.free && left.length === 1) finish(s, left[0], players);
 }
 
+/** Terminar el turno de alguien, quizá ausente: antes se resuelve lo que dejó a medias. */
+function skip(s, id, players) {
+  const owes = Boolean(s.pending || s.chain);
+  if (s.pending) { const { by } = s.pending; if (s.pending.kind === 'swap') s.pending = { kind: 'color', by, then: 'next' }; action(s, by, { type: 'effect', color: DECKS[s.game].sides[s.side].colors[0] }, players); }
+  else if (s.chain) action(s, id, { type: 'draw' }, players);
+  if (!s.winner && (!owes || players[s.turn].id === id)) action(s, id, { type: 'pass' }, players);
+}
+
 function view(s, id) {
   const players = s.seats.map((seat) => ({ id: seat })); const flip = s.game === 'flip'; const shown = (card) => ({ id: card.id, ...card[s.side] }); const back = (card) => card[other(s.side)];
   const each = (run) => Object.fromEntries(s.seats.map((seat) => [seat, run(seat)])); const mine = players[s.turn]?.id === id; const live = Boolean(s.hands[id]) && !s.winner && !s.pending; const { kind, by } = s.pending || {};
-  return { free: s.free, config: s.config, status: s.status, colors: DECKS[s.game].sides[s.side].colors, uno: [...(s.uno || [])], turn: s.turn, direction: s.direction, color: s.color, pending: s.pending ? { kind, by } : null, winner: s.winner,
+  return { free: s.free, config: s.config, status: s.status, colors: DECKS[s.game].sides[s.side].colors, uno: [...(s.uno || [])], turn: s.turn, direction: s.direction, by: s.by ?? null, color: s.color, pending: s.pending ? { kind, by } : null, winner: s.winner,
     chain: s.chain ? { n: s.chain.n, hunts: s.chain.hunts, from: s.chain.dare?.from ?? null } : null, playable: playable(s, id, players), canDraw: live && (s.chain ? mine : s.free || (mine && !s.drawn)), canPass: live && !s.chain && (s.free ? Boolean(s.ate?.includes(id)) || (!s.deck.length && s.discard.length <= 1) : mine && Boolean(s.drawn)),
     message: s.message, canUndo: s.free && s.undo.length > 0, deckCount: s.deck.length, discardCount: s.discard.length - 1, discardTop: shown(s.discard.at(-1)), hand: (s.hands[id] || []).map(shown), hands: each((seat) => s.hands[seat].length), history: s.history.slice(-8),
     ...(flip ? { side: s.side, deckBack: s.deck.length ? back(s.deck.at(-1)) : null, backs: each((seat) => s.hands[seat].map(back)), scores: { ...s.scores }, gain: s.gain, goal: GOAL, points: s.winner ? each((seat) => points(s, seat)) : null } : {}) };
 }
-export const make = (game) => ({ init: (...args) => Object.assign(init(game, ...args), { game }), action, retire, reorder, first, view });
+export const make = (game) => ({ init: (...args) => Object.assign(init(game, ...args), { game }), action, skip, retire, reorder, first, view });

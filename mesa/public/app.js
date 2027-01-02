@@ -258,7 +258,7 @@ function loadGame() {
   import(`./${id}.js`).then((module) => {
     if (roomState !== state || !mountPoint?.isConnected) return; // llegó otro estado mientras cargaba
     const g = state.turn && state.turn !== state.id && byId[state.game].deck ? { ...state.g, playable: [], canDraw: false, canPass: false } : state.g; const own = state.free ? null : [state.g?.turn, state.g?.current].find((value) => typeof value === 'string');
-    module.render(mountPoint, g, { id: state.id, deal: state.deal, players: state.players, host: state.host, free: Boolean(state.free), turns: Boolean(state.turns), turn: state.turn ?? own ?? (state.free && !state.turns ? state.actor : null), watch, room: roomTools(), send: watch && !(state.game === 'faces' && state.host === state.id) ? () => {} : act });
+    module.render(mountPoint, g, { id: state.id, deal: state.deal, players: state.players, host: state.host, free: Boolean(state.free), turns: Boolean(state.turns), turn: state.turn ?? own ?? (state.free && !state.turns ? state.actor : null), watch, room: roomTools(), send: watch && !(state.game === 'faces' && state.host === state.id) ? (a) => { if (a.type === 'restart' && state.host === state.id) act(a); } : act });
   }).catch((reason) => { console.error(reason); toast('No se pudo abrir el juego', true); });
 }
 

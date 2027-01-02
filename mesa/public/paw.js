@@ -1,5 +1,5 @@
 // Cerditos libre: mesa completa, con las acciones en las orillas.
-import { animalIcon, iconButton, stepper } from './ui.js';
+import { again, animalIcon, iconButton, stepper } from './ui.js';
 import { boardDialog, die, figureDialog, pawBoard } from './pawboard.js';
 import { edge, hud, rule, tally } from './marco.js';
 const picked = new WeakMap(); const taking = new WeakSet(); const counts = new WeakMap();
@@ -10,7 +10,7 @@ export function render(el, g, ctx) {
   const pieces = g.pieces.map((piece) => ({ ...piece, mine: piece.owner === ctx.id && !ctx.watch, owner: index.get(piece.owner) }));
   const inHand = (id) => g.pieces.filter((piece) => piece.owner === id && piece.spot === 'hand').length;
   const chosen = pieces.find((piece) => piece.id === picked.get(el) && piece.mine && piece.spot !== 'hand');
-  const redraw = () => render(el, g, ctx); const pick = (id) => { picked.set(el, id); redraw(); };
+  const redraw = again(el, render, g, ctx); const pick = (id) => { picked.set(el, id); redraw(); };
   const move = (piece, spot) => { picked.delete(el); ctx.send({ type: 'move', pieceId: piece.id, spot }); };
   const hand = inHand(ctx.id); const filled = [1, 2, 3, 4, 5].filter((spot) => g.pieces.some((piece) => piece.spot === spot)); const full = (spot) => spot !== 6 && g.pieces.filter((piece) => piece.spot === spot).length >= spot;
   // Tomar un número: se resaltan los corrales con fichas y se toca uno. Si ya está lleno, basta con tocarlo.

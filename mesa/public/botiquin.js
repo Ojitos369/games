@@ -84,6 +84,7 @@ function landing(st, t, key) {
 }
 /** Una carta de la mano va por encima de la mesa: se iluminan sus destinos y el que recibiría la carta. */
 function dragOver(st, card, x, y) {
+  if (st.marking) return; // se están marcando cartas para tirar
   const say = (text) => { const note = st.el.querySelector('.hud-note'); if (note) note.textContent = text || ''; };
   st.el.querySelector('.bq-hand')?.classList.toggle('away', x !== null);
   if (x === null) { if (st.drag) { clear(st); st.drag = false; st.hot = null; paintTable(st, targetsOf(st)); say(st.note); } return; }
@@ -92,6 +93,7 @@ function dragOver(st, card, x, y) {
   if (hot !== st.hot) { st.hot = hot; paintTable(st, t); }
 }
 function dropCard(st, card, x, y) {
+  if (st.marking) return;
   if (!myTurn(st)) { toast('Espera tu turno'); draw(st); return; }
   clear(st); st.card = card.id; st.drag = true; const t = targetsOf(st); paintTable(st, t); const key = under3d(x, y)?.key; const spot = landing(st, t, key); st.drag = false; st.hot = null;
   if (spot?.pile) t.discard(); else if (spot?.body) t.onBody(spot.body); else if (spot) t.onOrgan(spot.organ); else if (!key) clear(st); // sobre un cuerpo con varias opciones, la carta queda elegida

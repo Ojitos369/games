@@ -109,7 +109,7 @@ function paint(st) {
     if (hit.key === 'end-left' && sides.includes('left')) return 'left';
     if (hit.key === 'end-right' && sides.includes('right')) return 'right';
     if (!hit.point) return null;
-    if (Math.abs(hit.point.x) > mesa.W / 2 + 5 || Math.abs(hit.point.z) > mesa.H / 2 + 5) return null;
+    if (Math.abs(hit.point.x) > mesa.W / 2 + 0.5 || Math.abs(hit.point.z) > mesa.H / 2 + 0.5) return null;
     if (sides.length === 1) return sides[0];
     const [a, b] = ends(tileId); const dbl = a === b;
     return sides.reduce((best, side) => {

@@ -1,5 +1,5 @@
 // Gato: tablero a pantalla completa; la marca de cada quien es su marcador.
-import { animalIcon, confirmAction, dialog, h, iconButton, stepper } from './ui.js';
+import { again, animalIcon, confirmAction, dialog, h, iconButton, stepper } from './ui.js';
 import { board3d } from './tres.js';
 import { frameOf } from './zoom.js';
 import { MARKS, MARK_NAMES, ORDER, SIZES } from './marcas.js';
@@ -18,7 +18,7 @@ const erasing = new WeakSet(); const drafts = new WeakMap(); // tablero que se e
 export function render(el, g, ctx) {
   const mine = g.turn === ctx.id && !g.finished && !ctx.watch; const free = g.free && !ctx.watch; const own = g.symbols[ctx.id]; const clear = free && erasing.has(el);
   const winner = g.players.find((player) => g.symbols[player.id] === g.winner); const setup = !ctx.watch && (g.free || g.finished || !g.board.some(Boolean));
-  const redraw = () => render(el, g, ctx); const { size, need } = drafts.get(el) || g; const draft = (next, line) => { drafts.set(el, { size: next, need: Math.min(line, next) }); redraw(); };
+  const redraw = again(el, render, g, ctx); const { size, need } = drafts.get(el) || g; const draft = (next, line) => { drafts.set(el, { size: next, need: Math.min(line, next) }); redraw(); };
   const start = (next, line) => { drafts.delete(el); ctx.send({ type: 'setup', size: next, need: line }); };
   const frame = frameOf(el); frame.reset(g.size);
   frame.show(board3d(el, 'trio', { variant: g.size, size: g.size, board: g.board, line: g.line, free, mine, pick: (index) => ctx.send(clear ? { type: 'clear', index } : { type: 'place', index, value: own }) }, 'Tablero'));

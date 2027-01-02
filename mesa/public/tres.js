@@ -19,8 +19,8 @@ export const turns3d = () => Boolean(current?.stage?.turns);
 export const holding3d = () => Boolean(current?.stage?.holding);
 /** Orillas de la pantalla que tapan los controles, en píxeles. */
 export function inset3d(next) { pad = next; current?.stage?.inset(next); }
-/** Qué hay en la mesa bajo un punto de la pantalla: {key, point} o null. Para soltar sobre ella algo de la mano. */
-export const under3d = (x, y) => current?.stage?.under(x, y) || null;
+/** Qué hay en la mesa bajo un punto de la pantalla: {key, point} o null (un botón encima no cuenta). Para soltar sobre ella algo de la mano. */
+export const under3d = (x, y) => (document.elementFromPoint(x, y)?.closest('.edge, .hud-players') ? null : current?.stage?.under(x, y) || null);
 /** Si el 3D falla (sin WebGL, tarjeta gráfica ocupada), se ofrece abrirlo otra vez. */
 function giveUp(reason) {
   console.error(reason); const box = current?.box; close3d();

@@ -176,7 +176,7 @@ function playing(st) {
   }, plate?.text || 'Tablero'));
   // En libre interesa lo último del rival que se mira; en guiado, lo último de la mesa.
   const about = g.free && !ctx.watch ? rival : Object.keys(g.said || {}).sort((a, b) => g.said[b].at - g.said[a].at)[0]; const said = g.said?.[about];
-  const hit = plays && g.free && said?.correct && said.by === ctx.id && st.seen !== said.at; const next = g.host === ctx.id ? iconButton('restart', 'Siguiente ronda', () => ctx.send({ type: 'next' }), { primary: true, label: 'Siguiente ronda' }) : null;
+  const hit = plays && g.free && said?.correct && said.by === ctx.id && st.seen[about] !== said.at; const next = g.host === ctx.id ? iconButton('restart', 'Siguiente ronda', () => ctx.send({ type: 'next' }), { primary: true, label: 'Siguiente ronda' }) : null;
   const result = (title, card, id) => [h('h2', {}, title), h('div', { class: `${faceClass(card)} face-big` }, front(card)), h('p', {}, `${id === ctx.id ? 'Eras' : `${nameOf(id)} era`} ${card.name}`)];
   const winner = g.winner; const say = sayAt(said && !asked && !winner && !hit ? saidNode(said, about, g, ctx.id) : null);
   const swap = () => { const node = edge('users', `Tablero de ${nameOf(rival)}: cambiar de rival`, (event) => menu(event.currentTarget, rivals.map((player) => ({ icon: 'person', label: player.name, on: player.id === rival, run: () => look(player.id) }))), { badge: '⇄' }); node.querySelector('.ico').replaceWith(avatar(g.players[seat(rival)], seat(rival))); return node; };
@@ -193,7 +193,7 @@ function playing(st) {
         g.free && active ? h('div', {}, iconButton('eye', `Ver el tablero de ${player.name}`, (event) => { close(event); st.tool = 'discard'; look(player.id); }, { label: 'Ver su tablero', primary: player.id !== rival })) : null]),
     rules: () => [g.host === ctx.id ? rule('Ronda', iconButton('restart', 'Siguiente ronda', (event) => { close(event); ctx.send({ type: 'next' }); }, { label: 'Siguiente' })) : null], history: () => lines(g),
     over: winner ? [...result(winner.id === ctx.id ? '¡Ganaste!' : `Ganó ${winner.name}`, winner.card, winner.rival), next]
-      : hit ? [...result('¡Acertaste!', said.card, about), h('div', { class: 'rules-foot' }, iconButton('check', 'Seguir en esta ronda', () => { st.seen = said.at; draw(st); }, { label: 'Seguir', primary: !next }), next)] : null,
+      : hit ? [...result('¡Acertaste!', said.card, about), h('div', { class: 'rules-foot' }, iconButton('check', 'Seguir en esta ronda', () => { st.seen[about] = said.at; draw(st); }, { label: 'Seguir', primary: !next }), next)] : null,
     left: plays ? [secret ? own() : null, g.free && rivals.length > 1 && !choosing ? swap() : null] : null,
     center: !plays || asked ? null : choosing ? (secret ? edge('close', 'Dejar tu personaje como estaba', () => setTool('discard')) : null)
       : guess ? h('button', { type: 'button', class: 'btn primary face-guess', 'data-k': 'guess', html: icon('check'), onclick: () => { setTool('discard'); ctx.send({ type: 'guess', cardId: guess.id, rivalId: rival }); } }, h('span', {}, `${nameOf(rival)} es ${guess.name}`))
@@ -203,7 +203,7 @@ function playing(st) {
 }
 function draw(st) { shown = st; if (st.g.phase === 'config') setup(st); else playing(st); }
 export function render(el, g, ctx) {
-  let st = local.get(el); if (!st) { st = { el, draft: null, tool: 'discard', choice: null, question: '', rival: null, hush: false, sent: [], cleared: {}, seen: g.said && Math.max(0, ...Object.values(g.said).map((item) => item.at)) }; local.set(el, st); }
+  let st = local.get(el); if (!st) { st = { el, draft: null, tool: 'discard', choice: null, question: '', rival: null, hush: false, sent: [], cleared: {}, seen: Object.fromEntries(Object.entries(g.said || {}).map(([id, item]) => [id, item.at])) }; local.set(el, st); }
   // El anfitrión manda sobre su borrador; los demás copian el mazo de la sala. Si la sala cambió sin que él lo pidiera (reiniciar turno), manda la sala.
   const key = cards(g.deck); const sent = st.sent.indexOf(key); const strange = key !== st.key && sent < 0; if (sent >= 0) st.sent.splice(0, sent + 1); st.key = key;
   if (!st.draft || g.host !== ctx.id || strange) { st.draft = g.deck.map(({ name, image }) => ({ name, image })); st.pick = ''; }

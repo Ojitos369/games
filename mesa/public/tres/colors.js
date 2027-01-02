@@ -388,7 +388,7 @@ export function create(stage) {
     // Carta que se arrastra desde la mano (colors.js): lift levanta el aro del descarte; at es donde se soltó.
     const { landing } = model;
     landing.lift = (on) => { if (lifted === on) return; lifted = on; stage.tween(discardRing, { scale: on ? 1.09 : 1 }, { ms: 140 }); };
-    landing.table = [TABLE_W / 2, TABLE_D / 2];
+    landing.table = [TABLE_W / 2, TABLE_D / 2]; landing.shift = () => root.position.z;
 
     const first = !prev || prev.deal !== model.deal;
     const deckH = deckHeightOf(model.deckCount);

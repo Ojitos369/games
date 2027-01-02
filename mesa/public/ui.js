@@ -231,3 +231,6 @@ document.addEventListener('pointercancel', () => { longPress = false; hideTip();
 document.addEventListener('click', (event) => { if (longPress) { event.preventDefault(); event.stopImmediatePropagation(); longPress = false; } }, true);
 document.addEventListener('contextmenu', (event) => { if (tipOf(event) && event.pointerType !== 'mouse') event.preventDefault(); });
 document.addEventListener('keydown', (event) => { if (event.key === 'Escape') hideTip(); });
+/** Vuelve a pintar un juego con lo último que llegó: un menú puede quedarse abierto mientras otra persona juega. */
+const latest = new WeakMap();
+export function again(el, render, g, ctx) { latest.set(el, [render, g, ctx]); return () => { const [view, ...now] = latest.get(el); if (el.isConnected && view === render) render(el, ...now); }; }

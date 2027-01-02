@@ -1,5 +1,5 @@
 // Memorama: las cartas llenan la pantalla y las acciones van en las orillas.
-import { h, icon, iconButton, stepper } from './ui.js';
+import { again, h, icon, iconButton, stepper } from './ui.js';
 import { edge, hud, rule, tally } from './marco.js';
 import { board3d } from './tres.js';
 import { frameOf } from './zoom.js';
@@ -58,7 +58,7 @@ let last = null; // para acomodar otra vez las cartas al girar la pantalla
 export function render(el, g, ctx) {
   const free = g.free && !ctx.watch; const mine = g.turn === ctx.id && !ctx.watch; const blocked = g.mismatch.length > 0; const solo = !g.free && g.players.length === 1; const remove = free && removing.has(el);
   const setup = !ctx.watch && (g.free || g.finished || (!g.started && !g.cards.some((card) => card.open || card.found)));
-  const redraw = () => render(el, g, ctx); const points = (player) => (g.free ? player.score : player.pairs); const person = (id) => g.players.find((player) => player.id === id);
+  const redraw = again(el, render, g, ctx); const points = (player) => (g.free ? player.score : player.pairs); const person = (id) => g.players.find((player) => player.id === id);
   const cards = g.cards.map((card) => ({ ...card,
     label: `Carta ${card.index + 1}${card.value ? `: ${faceOf(g, card.value)?.name || NAMES[card.value] || card.value}` : ''}`,
     disabled: card.removed || (!free && (card.found || card.open || !mine || blocked || g.finished)),

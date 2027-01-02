@@ -1,12 +1,12 @@
 // Cerditos guiado: primero cada quien elige su ficha; después el juego lleva turnos y reglas.
-import { animalIcon, h, icon, iconButton, stepper } from './ui.js';
+import { again, animalIcon, h, icon, iconButton, stepper } from './ui.js';
 import { animalPicker, boardDialog, die, figureDialog, pawBoard } from './pawboard.js';
 import { edge, hud, rule, tally } from './marco.js';
 import { figureButton } from './paw.js';
 const local = new WeakMap();
 export function render(el, g, ctx) {
   const st = local.get(el) || { count: null, real: false }; local.set(el, st);
-  const redraw = () => render(el, g, ctx); const setup = g.phase === 'setup'; const playing = g.phase === 'playing'; const host = ctx.host === ctx.id || g.players[0].id === ctx.id;
+  const redraw = again(el, render, g, ctx); const setup = g.phase === 'setup'; const playing = g.phase === 'playing'; const host = ctx.host === ctx.id || g.players[0].id === ctx.id;
   const mine = playing && g.current === ctx.id; const winner = g.players.find((player) => player.id === g.winner); const index = new Map(g.players.map((player, i) => [player.id, i])); const count = st.count ?? g.initialPieces;
   const ownerOf = (piece) => index.get(piece.player ?? piece.playerId ?? piece.owner) ?? Math.max(0, g.players.findIndex((player) => player.name === piece.playerName));
   const place = (list, spot) => list.map((piece, i) => ({ id: `${spot}-${i}`, spot, owner: ownerOf(piece), animal: piece.character }));
