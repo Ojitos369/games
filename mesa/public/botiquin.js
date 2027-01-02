@@ -1,36 +1,141 @@
-import { dialog, h, mount, playersBar, status } from './ui.js';
+import { avatar, benched, h, icon, iconButton, mount, playersBar, showHistory, status, tint, toast, toolbar } from './ui.js';
+import { board3d } from './tres.js';
+import { frameOf } from './zoom.js';
+import { backSVG, cardSVG, glyphSVG, helpOf, nameOf } from './tres/botiquin-arte.js';
 
-const labels = { pet: 'Mascota', ailment: 'Dolencia', remedy: 'Remedio', protection: 'Protección', wild: 'Especial' };
 const local = new WeakMap();
-const button = (text, onclick, primary = false) => h('button', { type: 'button', class: `btn${primary ? ' primary' : ''}`, onclick }, text);
-const card = (c, selected, onclick) => h('button', { type: 'button', class: `bot-card bot-${c.type}${selected ? ' selected' : ''}`, 'data-k': `card-${c.id}`, 'aria-pressed': String(selected), onclick, title: `${labels[c.type]}: ${c.name}` }, h('strong', {}, c.type === 'pet' ? c.name.split(' ')[0] : labels[c.type]), h('span', {}, c.name.replace(/^\S+\s/, '')));
-const pet = (p, enabled, onclick) => h('button', { type: 'button', class: `bot-pet${p.ailment ? ' sick' : ''}${p.protected ? ' safe' : ''}`, 'data-k': `pet-${p.id}`, disabled: !enabled, onclick: enabled ? onclick : undefined }, h('b', {}, p.name), h('small', {}, p.ailment ? `🤒 ${p.ailment}` : p.protected ? '🛡️ Protegida' : '😊 Sana'));
+const pictures = new Map();
+/** Cada cara se codifica una vez; las cartas de la página son imágenes ligeras. */
+const picture = (card) => {
+  const key = card ? `${card.kind}-${card.color}` : 'reverso';
+  if (!pictures.has(key)) pictures.set(key, `data:image/svg+xml,${encodeURIComponent(card ? cardSVG(card) : backSVG)}`);
+  return h('img', { src: pictures.get(key), alt: '', draggable: 'false' });
+};
+const LOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11.5" fill="#ffd23f" stroke="#6b4a00"/><path d="M8.500 11V9a3.500 3.500 0 0 1 7 0v2" fill="none" stroke="#6b4a00" stroke-width="2"/><rect x="7" y="10.500" width="10" height="7.500" rx="2" fill="#6b4a00"/></svg>';
+const STATES = { libre: 'sano', infectado: 'infectado', vacunado: 'vacunado', inmune: 'protegido para siempre' };
+const clear = (st) => { st.card = null; st.first = null; st.moves = []; st.lifted = null; st.marking = false; st.marked = new Set(); };
 
-export function render(el, g, ctx) {
-  const st = local.get(el) || { selected: null, message: '' }; local.set(el, st);
-  const me = g.players.find((p) => p.id === ctx.id); const ownPets = g.pets[ctx.id] || [];
-  const rivalPets = Object.entries(g.pets).filter(([id]) => id !== ctx.id); const selected = g.hand.find((c) => c.id === st.selected);
-  const targets = selected?.type === 'remedy' || selected?.type === 'protection' ? ownPets : rivalPets.flatMap(([, pets]) => pets);
-  const help = () => dialog('Ayuda de Virus', h('div', { class: 'bot-help' }, h('p', {}, 'Gana quien adopte tres mascotas sanas.'), h('p', {}, 'Selecciona una carta y elige una acción. Las dolencias y el cambio de guardia van a rivales; los remedios y protecciones, a tus mascotas.'), h('p', {}, 'Puedes robar y descartar en cualquier orden.')));
-  const draw = () => mount(el, ...build());
-  const chooseCard = (c) => { st.selected = st.selected === c.id ? null : c.id; st.message = ''; draw(); };
-  const chooseTarget = (petId) => { if (!selected) return; ctx.send({ type: 'play', cardId: selected.id, petId }); st.selected = null; };
-  const act = () => {
-    if (!selected) return;
-    if (selected.type === 'pet') { ctx.send({ type: 'adopt', cardId: selected.id }); st.selected = null; return; }
-    if (!targets.length) { st.message = selected.type === 'remedy' || selected.type === 'protection' ? 'No tienes mascotas que puedan recibir esta carta.' : 'No hay mascotas rivales disponibles como destino.'; draw(); return; }
-    if (targets.length === 1) { chooseTarget(targets[0].id); return; }
-    st.message = 'Elige la mascota de destino.'; draw();
-  };
-  const discard = () => { if (!selected) { st.message = 'Selecciona primero la carta que quieres descartar.'; draw(); return; } ctx.send({ type: 'discard', cardId: selected.id }); st.selected = null; };
-  const build = () => [
-    playersBar(g.players, { me: ctx.id, meta: (p) => `${g.handCount[p.id] || 0} cartas` }),
-    h('div', { class: 'bot-top' }, h('div', { class: 'bot-title' }, h('h2', {}, '🩺 Virus'), h('p', {}, 'Cuida mascotas, protege las tuyas y complica a tus rivales.')), h('div', { class: 'bot-piles' }, h('span', {}, `Mazo ${g.deckCount}`), h('span', {}, `Descarte ${g.discard.length}`))),
-    h('section', { class: 'bot-board' }, h('h3', {}, 'Mascotas en la mesa'), h('div', { class: 'bot-pets' }, ownPets.length ? h('div', { class: 'bot-home' }, h('h4', {}, `Tus mascotas (${me?.name || 'tú'})`), ownPets.map((p) => pet(p, Boolean(selected && (selected.type === 'remedy' || selected.type === 'protection')), () => chooseTarget(p.id)))) : h('p', { class: 'bot-empty' }, 'Adopta tu primera mascota.'), rivalPets.map(([id, pets]) => h('div', { class: 'bot-home rival' }, h('h4', {}, g.players.find((p) => p.id === id)?.name || 'Rival'), pets.length ? pets.map((p) => pet(p, Boolean(selected && (selected.type === 'ailment' || selected.type === 'wild')), () => chooseTarget(p.id))) : h('p', { class: 'bot-empty' }, 'Sin mascotas'))))),
-    h('section', { class: 'bot-hand' }, h('div', { class: 'bot-hand-head' }, h('h3', {}, ctx.watch ? 'Mano oculta' : 'Tu mano'), h('span', {}, ctx.watch ? 'Estás mirando esta partida.' : 'Selecciona una carta')), h('div', { class: 'bot-cards' }, g.hand.length ? g.hand.map((c) => card(c, c.id === st.selected, () => chooseCard(c))) : h('p', { class: 'bot-empty' }, ctx.watch ? 'El espectador no recibe cartas.' : 'No tienes cartas.'))),
-    ctx.watch ? null : h('section', { class: 'bot-actions', 'aria-label': 'Acciones' }, button('Robar carta', () => ctx.send({ type: 'draw' }), true), button('Jugar carta seleccionada', act, Boolean(selected)), button('Descartar carta seleccionada', discard, Boolean(selected))),
-    ctx.watch ? null : h('button', { type: 'button', class: 'btn bot-help-button', onclick: help }, 'Ayuda'),
-    status(st.message || (g.winner ? (g.winner === ctx.id ? '¡Ganaste la partida!' : `Ganó ${g.players.find((p) => p.id === g.winner)?.name || 'otro jugador'}`) : g.message)), h('p', { class: 'bot-log' }, g.log[0] || ''),
+/** Qué se puede tocar ahora y qué hace cada toque; lo usan igual la mesa plana y la 3D. */
+function targetsOf(st) {
+  const { g, ctx } = st; const none = { organs: new Set(), bodies: new Set(), picked: new Set(), ghost: null, discard: false, deck: false };
+  if (ctx.watch || (!g.free && g.turn !== ctx.id)) return { ...none, hint: '' };
+  const send = (action) => { clear(st); ctx.send(action); }; const again = () => draw(st);
+  const deck = g.free ? () => send({ type: 'draw' }) : null;
+  if (st.marking) return { ...none, hint: st.marked.size ? 'Toca el descarte' : 'Marca las cartas que tiras', discard: st.marked.size ? () => send({ type: 'discard', cards: [...st.marked] }) : null };
+  if (st.lifted) { // libre: una carta de la mesa en el aire
+    const { card, whole, organ } = st.lifted; const everyone = g.players.flatMap((player) => player.body.map((item) => item.id)).filter((id) => id !== organ);
+    return { ...none, picked: new Set([organ]), lifted: card.id, hint: `${nameOf(card)}: elige a dónde va`, discard: () => send({ type: 'move', card: card.id, to: 'descarte' }),
+      bodies: new Set(whole ? g.players.map((player) => player.id) : []), organs: new Set(whole ? [] : everyone), ghost: card,
+      onBody: (player) => send({ type: 'move', card: card.id, to: 'cuerpo', player }), onOrgan: (target) => send({ type: 'move', card: card.id, to: 'organo', organ: target }) };
+  }
+  const card = g.hand.find((item) => item.id === st.card);
+  if (!card) return { ...none, deck, hint: g.free ? 'Toca una carta tuya o de la mesa' : 'Elige una carta' };
+  const options = g.options[card.id] || {}; const base = { ...none, deck, discard: () => send({ type: 'discard', cards: [card.id] }) }; const play = (extra) => send({ type: 'play', card: card.id, ...extra });
+  if (options.bodies) {
+    const hint = card.kind === 'organo' ? 'Ponlo en tu cuerpo' : card.color === 'cuarentena' ? 'Toca a cualquiera: va para todos los demás' : 'Elige con quién cambias tu cuerpo';
+    return { ...base, bodies: new Set(options.bodies), ghost: card.kind === 'organo' ? card : null, hint: options.bodies.length ? hint : card.kind === 'organo' ? 'Ya tienes ese órgano: puedes tirarlo' : 'No hay a quién: puedes tirarla', onBody: (player) => play({ player }) };
+  }
+  if (options.organs) return { ...base, organs: new Set(options.organs), ghost: card.kind === 'cuidado' ? null : card, hint: !options.organs.length ? 'No hay dónde usarla: puedes tirarla' : card.kind === 'virus' ? 'Elige qué órgano infectas' : card.kind === 'medicina' ? 'Elige qué órgano cuidas' : 'Elige qué órgano te llevas', onOrgan: (organ) => play({ organ }) };
+  const pairs = options.pairs || {}; const sneeze = card.color === 'estornudo'; const usedTo = st.moves.map((move) => move[1]); const usedFrom = st.moves.map((move) => move[0]);
+  const left = (from) => (pairs[from] || []).filter((to) => !usedTo.includes(to)); const sources = Object.keys(pairs).filter((from) => !usedFrom.includes(from) && left(from).length);
+  const first = st.first ?? (sneeze && sources.length === 1 ? sources[0] : null);
+  const finish = (moves) => play({ moves });
+  if (!first) return { ...base, organs: new Set(sources), picked: new Set(usedFrom), done: sneeze && st.moves.length ? () => finish(st.moves) : null, hint: !sources.length ? 'No hay dónde usarla: puedes tirarla' : sneeze ? 'Elige el virus que pasas' : 'Elige el primer órgano', onOrgan: (organ) => { st.first = organ; again(); } };
+  return { ...base, organs: new Set(left(first)), picked: new Set([first, ...usedFrom]), done: sneeze && st.moves.length ? () => finish(st.moves) : null, hint: sneeze ? '¿A quién se lo pasas?' : '¿Por cuál lo cambias?',
+    onPicked: (organ) => { if (organ === st.first) { st.first = null; again(); } },
+    onOrgan: (organ) => {
+      if (!sneeze) { play({ organ: first, other: organ }); return; }
+      st.moves.push([first, organ]); st.first = null; const to = [...usedTo, organ]; const from = [...usedFrom, first];
+      if (Object.keys(pairs).some((id) => !from.includes(id) && pairs[id].some((item) => !to.includes(item)))) again(); else finish(st.moves);
+    } };
+}
+/** Libre: cada toque en un órgano baja por su montón, de la carta de encima al órgano completo. */
+function lift(st, organ) {
+  const { cards } = st.g.players.flatMap((player) => player.body).find((item) => item.id === organ); const at = st.lifted?.organ === organ ? cards.findIndex((card) => card.id === st.lifted.card.id) : cards.length;
+  st.lifted = at > 0 ? { organ, card: cards[at - 1], whole: at === 1 } : null; draw(st);
+}
+function tapOrgan(st, t, organ, owner) {
+  if (t.organs.has(organ)) t.onOrgan(organ); else if (t.bodies.has(owner)) t.onBody(owner); else if (t.onPicked && t.picked.has(organ)) t.onPicked(organ); else if (st.g.free && !st.ctx.watch && !st.card && !st.marking) lift(st, organ);
+}
+
+const hearts = (player, goal) => h('span', { class: 'bq-score', role: 'img', 'aria-label': `${player.healthy} de ${goal} órganos sanos` }, Array.from({ length: goal }, (_, i) => h('i', { class: i < player.healthy ? 'on' : '' })));
+function flatOrgan(st, t, organ, player) {
+  const live = t.organs.has(organ.id); const can = live || t.bodies.has(player.id) || t.picked.has(organ.id) || (st.g.free && !st.ctx.watch && !st.card && !st.marking); const fx = st.fresh && st.g.event.organs?.includes(organ.id) ? ` fx-${st.g.event.kind}` : '';
+  const seat = `[data-seat="${player.id}"]`; const by = `[data-seat="${st.g.event?.by}"]`;
+  return h('button', { type: 'button', 'data-k': `o-${organ.id}`, disabled: !can, class: `bq-organ is-${organ.condition}${live ? ' live' : ''}${t.picked.has(organ.id) ? ' picked' : ''}${fx}`, 'aria-label': `${nameOf(organ.cards[0])} de ${player.name}, ${STATES[organ.condition]}`, onclick: (event) => { event.stopPropagation(); tapOrgan(st, t, organ.id, player.id); } },
+    organ.cards.map((card, i) => h('span', { class: `bq-c${i ? ` on on${Math.min(i, 3)}` : ''}${t.lifted === card.id ? ' up' : ''}`, 'data-m': card.id, 'data-from': st.g.event ? by : seat }, picture(card))),
+    live && t.ghost && t.ghost.kind !== 'organo' ? h('span', { class: `bq-c on on${Math.min(3, organ.cards.length)} ghost` }, picture(t.ghost)) : null,
+    organ.condition === 'inmune' ? h('span', { class: 'bq-lock', html: LOCK }) : null);
+}
+function flatMat(st, t, player, mine) {
+  const live = t.bodies.has(player.id); const { g, ctx } = st; const slots = Math.max(4, player.body.length + (live && t.ghost?.kind === 'organo' ? 1 : 0));
+  return h('section', { class: `bq-mat${mine ? ' mine' : ''}${live ? ' live' : ''}${g.turn === player.id ? ' turn' : ''}${g.winner === player.id ? ' winner' : ''}`, style: `${tint(seatOf(st, player.id))};--n:${slots}`, 'data-seat': player.id, 'aria-label': `Cuerpo de ${player.name}`, onclick: live ? () => t.onBody(player.id) : undefined },
+    h('header', {}, live ? h('button', { type: 'button', class: 'bq-who', 'data-k': `b-${player.id}`, 'aria-label': `Elegir el cuerpo de ${player.name}`, onclick: (event) => { event.stopPropagation(); t.onBody(player.id); } }, avatar(player, seatOf(st, player.id)), h('b', {}, player.id === ctx.id ? 'Tú' : player.name)) : h('span', { class: 'bq-who' }, avatar(player, seatOf(st, player.id)), h('b', {}, player.id === ctx.id ? 'Tú' : player.name)),
+      hearts(player, g.goal), h('span', { class: 'bq-held', 'aria-label': `${player.hand} cartas en la mano` }, h('i'), String(player.hand))),
+    h('div', { class: 'bq-row' }, player.body.map((organ) => flatOrgan(st, t, organ, player)), Array.from({ length: slots - player.body.length }, (_, i) => h('span', { class: `bq-slot${!i && live && t.ghost?.kind === 'organo' ? ' next' : ''}` }, !i && live && t.ghost?.kind === 'organo' ? picture(t.ghost) : null))));
+}
+const seatOf = (st, id) => Math.max(0, st.ctx.players.findIndex((player) => player.id === id));
+function flatTable(st, t, main) {
+  const { g } = st; const rivals = g.players.filter((player) => player !== main);
+  const pile = (key, label, run, ...inside) => h('button', { type: 'button', class: `bq-pile${run ? ' live' : ''}`, 'data-k': key, disabled: !run, 'aria-label': label, onclick: run || undefined }, ...inside);
+  return h('div', { class: `bq-table${st.big ? ' big' : ''}${rivals.length === 1 ? ' duo' : ''}` },
+    h('div', { class: 'bq-rivals' }, rivals.map((player) => flatMat(st, t, player, false))),
+    h('div', { class: 'bq-piles' }, pile('deck', `Mazo: ${g.deck}`, t.deck, g.deck ? h('span', { class: 'bq-c' }, picture(null)) : null, h('b', {}, String(g.deck))),
+      pile('discard', `Descarte: ${g.discard.count}`, t.discard, g.discard.top ? h('span', { class: 'bq-c', 'data-m': g.discard.top.id, 'data-from': `[data-seat="${g.event?.by}"]` }, picture(g.discard.top)) : h('span', { class: 'bq-hole', html: icon('trash') }), g.discard.count ? h('b', {}, String(g.discard.count)) : null)),
+    main ? flatMat(st, t, main, true) : null);
+}
+
+function hand(st, t) {
+  const { g, ctx } = st; const mine = g.free || g.turn === ctx.id;
+  return h('div', { class: `bq-hand${mine ? '' : ' wait'}${g.hand.length > 4 ? ' many' : ''}`, role: 'group', 'aria-label': 'Tu mano' }, g.hand.map((card) => {
+    const chosen = st.marking ? st.marked.has(card.id) : st.card === card.id; const usable = !mine || st.marking || Object.values(g.options[card.id] || {}).some((list) => (Array.isArray(list) ? list : Object.keys(list)).length);
+    return h('button', { type: 'button', class: `bq-card${chosen ? ' chosen' : ''}${usable ? '' : ' idle'}${st.marking ? ' marking' : ''}`, 'data-k': `h-${card.id}`, 'data-m': card.id, 'data-from': '[data-k=deck]', 'aria-pressed': String(chosen), 'aria-label': `${nameOf(card)}. ${helpOf(card)}`, 'data-tip': helpOf(card), onclick: () => {
+      if (!mine) { toast('Espera tu turno'); return; }
+      if (st.marking) { if (!st.marked.delete(card.id)) { if (!g.free && st.marked.size >= 3) return; st.marked.add(card.id); } }
+      else { const same = st.card === card.id; clear(st); if (!same) st.card = card.id; }
+      draw(st);
+    } }, picture(card), st.marking && chosen ? h('span', { class: 'bq-x', html: icon('trash') }) : null);
+  }));
+}
+/** Al terminar, el cuerpo completo de quien ganó ocupa el lugar de la mano. */
+function victory(st, player) {
+  const { g, ctx } = st;
+  return h('section', { class: 'bq-win', style: tint(seatOf(st, player.id)), 'aria-label': 'Resultado' }, h('h2', {}, avatar(player, seatOf(st, player.id)), player.id === ctx.id ? '¡Ganaste!' : `Ganó ${player.name}`),
+    h('div', { class: 'bq-row', style: `--n:${Math.max(4, player.body.length)}` }, player.body.map((organ) => flatOrgan({ ...st, fresh: false, ctx: { ...ctx, watch: true } }, { organs: new Set(), bodies: new Set(), picked: new Set() }, organ, player))),
+    g.host === ctx.id && !g.free ? h('button', { type: 'button', class: 'btn primary', 'data-k': 'again', html: icon('restart'), onclick: () => ctx.send({ type: 'restart' }) }, h('span', {}, 'Otra partida')) : null);
+}
+
+function draw(st) {
+  const { el, g, ctx } = st; const t = targetsOf(st); const mine = g.players.find((player) => player.id === ctx.id); const main = mine || g.players[0]; const ended = g.phase === 'won'; const act = !ctx.watch && !ended && (g.free || g.turn === ctx.id);
+  let board; let frame = null;
+  if (ctx.tres) {
+    board = board3d(el, 'botiquin', { g, me: ctx.id, main: main?.id, t, seats: g.players.map((player) => ({ ...player, index: seatOf(st, player.id), label: player.id === ctx.id ? 'Tú' : player.name })), tapOrgan: (organ, owner) => tapOrgan(st, t, organ, owner), loose: g.free && !ctx.watch && !st.card && !st.marking }, 'Mesa de Botiquín');
+    frame = frameOf(el); if (frame.node.firstElementChild !== board) frame.node.replaceChildren(board); frame.apply();
+  } else board = flatTable(st, t, main);
+  const scores = new Map(g.players.map((player) => [player.id, player])); const bar = playersBar(ctx.players, { me: ctx.id, turn: g.turn, winner: g.winner, hide: (player) => !scores.has(player.id) && !benched.has(player.id), meta: (player) => (scores.has(player.id) ? `${scores.get(player.id).healthy}/${g.goal}` : '') }); bar.classList.add('bq-players'); if (ctx.players.length > 3) bar.classList.add('tight');
+  const tools = frame?.tools(); const zoom = tools ? [...tools.children] : g.players.length > 2 ? [iconButton(st.big ? 'zoomout' : 'zoomin', st.big ? 'Alejar' : 'Acercar', () => { st.big = !st.big; draw(st); })] : [];
+  const fresh = st.card && g.hand.find((card) => card.id === st.card);
+  const acts = [
+        act && t.done ? iconButton('check', 'Terminar el contagio', t.done, { primary: true, label: 'Listo' }) : null,
+        act && g.hand.length ? iconButton('trash', st.marking ? 'Tirar las marcadas' : st.card ? 'Tirar esta carta' : 'Tirar cartas', () => { if (st.marking && !st.marked.size) { clear(st); draw(st); } else if (t.discard) t.discard(); else { clear(st); st.marking = true; draw(st); } }, { primary: st.marking && st.marked.size > 0, pressed: st.marking && !st.marked.size ? true : undefined, label: st.marking && st.marked.size ? `Tirar ${st.marked.size}` : undefined }) : null,
+        act && st.marking && st.marked.size ? iconButton('close', 'Cancelar', () => { clear(st); draw(st); }) : null,
+        act && st.lifted ? iconButton('hand', 'A tu mano', () => { const { card } = st.lifted; clear(st); ctx.send({ type: 'move', card: card.id, to: 'mano' }); }) : null,
+        act && g.free ? [iconButton('takecard', 'Robar', () => ctx.send({ type: 'draw' })), iconButton('shuffle', 'Barajar el descarte', () => ctx.send({ type: 'reshuffle' }), { disabled: !g.discard.count }), iconButton('undo', 'Deshacer', () => { clear(st); ctx.send({ type: 'undo' }); }, { disabled: !g.canUndo })] : null,
   ];
-  draw();
+  const scrolls = ['.bq-rivals', '.bq-hand'].map((name) => { const node = el.querySelector(name); return [name, node?.scrollTop, node?.scrollLeft]; });
+  mount(el, bar, h('div', { class: 'bq-board' }, frame?.node || board),
+    h('div', { class: 'bq-dock' },
+      h('div', { class: 'bq-say' }, fresh ? h('span', { class: 'bq-icon', html: glyphSVG(fresh) }) : null, status((act && t.hint) || g.log[0] || ''), toolbar(...acts)),
+      h('div', { class: 'bq-play' }, ended && g.winner ? victory(st, scores.get(g.winner)) : !ctx.watch && mine ? hand(st, t) : null,
+        toolbar(...zoom, iconButton('history', 'Movimientos', () => showHistory(g.log))))));
+  for (const [name, top, left] of scrolls) { const node = el.querySelector(name); if (node && top !== undefined) { node.scrollTop = top; node.scrollLeft = left; } }
+  st.fresh = false;
+}
+export function render(el, g, ctx) {
+  let st = local.get(el); if (!st) { st = { el, big: false, seen: g.event?.n ?? 0 }; clear(st); local.set(el, st); }
+  const organs = new Set(g.players.flatMap((player) => player.body.map((organ) => organ.id))); const cards = new Set(g.hand.map((card) => card.id));
+  if (st.card && !cards.has(st.card)) clear(st);
+  if ([st.first, st.lifted?.organ, ...st.moves.flat()].some((id) => id && !organs.has(id)) || (!g.free && g.turn !== ctx.id)) clear(st);
+  st.marked = new Set([...st.marked].filter((id) => cards.has(id)));
+  st.fresh = Boolean(g.event) && g.event.n !== st.seen; st.seen = g.event?.n ?? 0; st.g = g; st.ctx = ctx; draw(st);
 }
