@@ -23,9 +23,10 @@ export function render(el, g, ctx) {
   const place = (list, spot) => list.map((piece, i) => ({ id: `${spot}-${i}`, spot, owner: ownerOf(piece), animal: piece.character }));
   const pieces = [...g.corrals.flatMap((list, i) => place(list, i + 1)), ...place(g.exit, 6)];
   const real = st.real && g.canRoll;
+  const frame = pawBoard({ el, tres: ctx.tres, variant: g.board, pieces, players: g.players, active: real ? [1, 2, 3, 4, 5, 6] : g.canPlace ? [g.pending] : [], onZone: (value) => { st.real = false; ctx.send({ type: 'place', value, corral: value }); } });
   mount(el,
     playersBar(g.players, { me: ctx.id, turn: playing ? g.current : null, winner: g.winner, meta: (player) => String(player.handCount) }),
-    pawBoard({ el, tres: ctx.tres, variant: g.board, pieces, players: g.players, active: real ? [1, 2, 3, 4, 5, 6] : g.canPlace ? [g.pending] : [], onZone: (value) => { st.real = false; ctx.send({ type: 'place', value, corral: value }); } }),
+    h('div', { class: 'paw-stage' }, frame.node, h('div', { class: 'zoom-corner' }, frame.tools())),
     playing ? h('div', { class: 'paw-controls' }, die(g.pending ?? g.lastDie, 'Tirar dado', () => ctx.send({ type: 'roll' }), !g.canRoll),
       ctx.watch ? null : toolbar(iconButton('real', 'Usé un dado real: toca su número', () => { st.real = !st.real; redraw(); }, { disabled: !g.canRoll, pressed: real }), iconButton('skip', 'Pasar', () => ctx.send({ type: 'pass' }), { disabled: !g.canPass }), boardButton())) : '',
     status(winner ? (winner.id === ctx.id ? 'Ganaste' : `Ganó ${winner.name}`) : real ? 'Toca el número que salió' : mine && g.canPlace ? `Coloca en el ${g.pending}` : mine && g.maxRolls ? `Tirada ${Math.min(g.rolls + 1, g.maxRolls)} de ${g.maxRolls}` : g.message),

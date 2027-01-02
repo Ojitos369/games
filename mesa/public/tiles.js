@@ -1,6 +1,7 @@
 import { h, icon, iconButton, mount, playersBar, toolbar } from './ui.js';
 import { organizer } from './mano.js';
 import { board3d } from './tres.js';
+import { frameOf } from './zoom.js';
 import { paletteDialog, paletteKey } from './colores.js';
 const ORDER = ['amarillo', 'rojo', 'verde', 'azul', 'comodín']; const local = new WeakMap();
 const byNumber = (a, b) => (a.number ?? 99) - (b.number ?? 99) || ORDER.indexOf(a.color) - ORDER.indexOf(b.color);
@@ -24,23 +25,25 @@ export function render(el, g, ctx) {
   const mine = organizer(el, { key: `${ctx.id}-${ctx.deal}`, items: g.hand, suit: (item) => ORDER.indexOf(item.color), rank: (item) => item.number ?? 99, redraw, className: 'rack',
     card: (item, edit) => (edit ? tile(item, edit.pressed, edit.onclick) : tile(item)) });
   if (mine.editing) { st.picked.clear(); picked.length = 0; }
+  const board = ctx.tres ? board3d(el, 'tiles', {
+    variant: paletteKey(),
+    groups: g.groups.map((group) => ({ id: group.id, tileIds: group.tileIds, tiles: group.tileIds.map((id) => byId.get(id)).filter(Boolean) })),
+    picked: new Set(picked.map((item) => item.id)),
+    toggle,
+    play,
+  }, 'Mesa') : h('div', { class: 'melds', role: 'group', 'aria-label': 'Mesa' },
+    g.groups.map((group) => h('div', { class: 'meld' }, group.tileIds.map((id) => byId.get(id)).filter(Boolean).map((item) => tile(item)),
+      picked.some((item) => !group.tileIds.includes(item.id)) ? h('button', { type: 'button', class: 'meld-add', 'data-k': `a${group.id}`, tip: 'Añadir aquí', html: icon('plus'), onclick: () => play(group) }) : null)),
+    picked.length ? h('button', { type: 'button', class: 'meld-new', 'data-k': 'new', tip: 'Nueva jugada', html: icon('plus'), onclick: () => play() }) : g.groups.length || ctx.watch ? null : h('p', { class: 'status' }, 'Elige fichas para bajar'));
+  const frame = frameOf(el); frame.show(board);
   mount(el,
     playersBar(ctx.players, { me: ctx.id, meta: (player) => String(counts[player.id] ?? 0) }),
-    ctx.tres ? board3d(el, 'tiles', {
-      variant: paletteKey(),
-      groups: g.groups.map((group) => ({ id: group.id, tileIds: group.tileIds, tiles: group.tileIds.map((id) => byId.get(id)).filter(Boolean) })),
-      picked: new Set(picked.map((item) => item.id)),
-      toggle,
-      play,
-    }, 'Mesa') : h('div', { class: 'melds', role: 'group', 'aria-label': 'Mesa' },
-      g.groups.map((group) => h('div', { class: 'meld' }, group.tileIds.map((id) => byId.get(id)).filter(Boolean).map((item) => tile(item)),
-        picked.some((item) => !group.tileIds.includes(item.id)) ? h('button', { type: 'button', class: 'meld-add', 'data-k': `a${group.id}`, tip: 'Añadir aquí', html: icon('plus'), onclick: () => play(group) }) : null)),
-      picked.length ? h('button', { type: 'button', class: 'meld-new', 'data-k': 'new', tip: 'Nueva jugada', html: icon('plus'), onclick: () => play() }) : g.groups.length || ctx.watch ? null : h('p', { class: 'status' }, 'Elige fichas para bajar')),
+    frame.node,
     ctx.watch ? null : mine.hand,
-    mine.editing || ctx.watch ? null : toolbar(iconButton('plus', `Robar una ficha. Quedan ${g.bagCount}`, () => ctx.send({ type: 'draw' }), { disabled: !g.bagCount, label: String(g.bagCount) }),
+    mine.editing ? null : ctx.watch ? frame.tools() : toolbar(iconButton('plus', `Robar una ficha. Quedan ${g.bagCount}`, () => ctx.send({ type: 'draw' }), { disabled: !g.bagCount, label: String(g.bagCount) }),
       iconButton('hand', 'Llevar a tu mano', () => { const tileIds = fromTable.map((item) => item.id); st.picked.clear(); ctx.send({ type: 'take', tileIds }); }, { disabled: !fromTable.length }),
       iconButton('close', 'Quitar selección', () => { st.picked.clear(); redraw(); }, { disabled: !picked.length }), iconButton('undo', 'Deshacer', () => ctx.send({ type: 'undo' }), { disabled: !g.canUndo }),
       iconButton('drop', 'Cambiar colores', () => paletteDialog(ORDER.slice(0, 4), () => { if (el.isConnected) redraw(); }))),
-    ctx.watch ? null : mine.bar,
+    ctx.watch ? null : h('div', { class: 'bar-pair' }, mine.bar, frame.tools()),
   );
 }

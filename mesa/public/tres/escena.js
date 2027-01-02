@@ -70,18 +70,20 @@ export function createStage(box, onRefresh, onLost) {
   const resize = new ResizeObserver(() => { const { clientWidth: w, clientHeight: t } = box; if (!w || !t) return; renderer.setSize(w, t, false); lens(); }); resize.observe(box);
   const scheme = matchMedia('(prefers-color-scheme: dark)'); const recolor = () => stage.refresh(); scheme.addEventListener('change', recolor);
 
-  // Arrastrar gira la mesa; un toque corto activa la pieza. En táctil el arrastre vertical sigue moviendo la página.
+  // Arrastrar gira la mesa; un toque corto activa la pieza. Acercar, mover de cerca y girar con dos dedos viven en zoom.js. En táctil el arrastre vertical sigue moviendo la página.
   let down = null; const caster = new THREE.Raycaster();
   const hitAt = (event) => { const r = renderer.domElement.getBoundingClientRect(); caster.setFromCamera(new THREE.Vector2(((event.clientX - r.left) / r.width) * 2 - 1, 1 - ((event.clientY - r.top) / r.height) * 2), camera); const found = caster.intersectObjects(hits.map((hit) => hit.object), true)[0]; if (!found) return null; for (let node = found.object; node; node = node.parent) { const hit = hits.find((item) => item.object === node); if (hit) return hit; } return null; };
   const canvas = renderer.domElement;
   canvas.addEventListener('webglcontextlost', (event) => { event.preventDefault(); if (!closed) onLost(new Error('Se perdió el contexto 3D')); });
   canvas.addEventListener('pointerdown', (event) => { if (event.button || !event.isPrimary) return; down = { x: event.clientX, y: event.clientY, turn, lean, moved: false }; });
   canvas.addEventListener('pointermove', (event) => { if (!down) { canvas.style.cursor = event.pointerType === 'mouse' && hitAt(event) ? 'pointer' : 'grab'; return; } const dx = event.clientX - down.x; const dy = event.clientY - down.y; if (!down.moved && Math.hypot(dx, dy) < 8) return; if (!down.moved) { down.moved = true; canvas.setPointerCapture(event.pointerId); } turn = THREE.MathUtils.clamp(down.turn - dx * 0.006, -1.2, 1.2); lean = THREE.MathUtils.clamp(down.lean + dy * 0.2, -30, 36); invalidate(); });
-  canvas.addEventListener('pointerup', (event) => { const tap = down && !down.moved; down = null; if (tap) hitAt(event)?.run(); });
-  canvas.addEventListener('pointercancel', () => { down = null; }); canvas.addEventListener('dblclick', () => { turn = 0; lean = 0; invalidate(); });
+  canvas.addEventListener('pointerup', (event) => { const tap = down && !down.moved; down = null; const hit = tap && hitAt(event); if (hit) { event.used = true; hit.run(); } });
+  canvas.addEventListener('pointercancel', () => { down = null; });
 
   const stage = {
     THREE, scene, camera, box, invalidate, zoom(next) { near = next; lens(); },
+    orbit(more, tip) { if (more === undefined) turn = lean = 0; else { turn = THREE.MathUtils.clamp(turn + more, -1.2, 1.2); lean = THREE.MathUtils.clamp(lean + tip, -30, 36); } invalidate(); },
+    spot(x, y, z) { aim(); camera.updateMatrixWorld(); const p = new THREE.Vector3(x, y, z).applyMatrix4(camera.matrixWorldInverse); const v = -p.z * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 2; return [0.5 + p.x / (v * camera.aspect), 0.5 - p.y / v]; },
     refresh() { if (closed) return; hits = []; const key = keys.contains(document.activeElement) ? document.activeElement.dataset.k : null; keys.replaceChildren(); onRefresh(); if (key) [...keys.children].find((node) => node.dataset.k === key)?.focus({ preventScroll: true }); invalidate(); },
     /** Encuadra una mesa de width×depth (y height sobre ella). aspect fija la proporción del lienzo. */
     frame(next) { view = { ...view, ...next }; if (next.aspect) box.style.aspectRatio = String(next.aspect); const reach = Math.max(view.width, view.depth); sun.position.set(-reach * 0.35, reach * 1.1, reach * 0.3); Object.assign(sun.shadow.camera, { left: -reach * 0.75, right: reach * 0.75, top: reach * 0.75, bottom: -reach * 0.75, near: 0.1, far: reach * 3 }); sun.shadow.camera.updateProjectionMatrix(); invalidate(); },

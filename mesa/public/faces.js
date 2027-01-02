@@ -146,8 +146,6 @@ function playing(st) {
   };
   const ask = (event) => { event.preventDefault(); const text = st.question.trim(); if (text.length < 3) return; st.question = ''; draw(st); ctx.send({ type: 'ask', text, rivalId: rival }); };
   const winner = g.winner; const last = g.log?.[0];
-  // En 3D se acerca la escena; en la vista plana crecen las cartas y la página se recorre como siempre.
-  const grow = (factor) => { st.k = Math.min(4, Math.max(1, (st.k || 1) * factor)); draw(st); }; const k = st.k || 1;
   const board = ctx.tres ? board3d(el, 'faces', {
     cards: g.deck.map((card) => ({
       id: card.id, name: card.name, image: card.image,
@@ -155,9 +153,9 @@ function playing(st) {
       chosen: guess?.id === card.id || (tool === 'mine' && g.secret === card.id),
     })),
     active, tool, tap,
-  }, 'Tablero') : h('div', { class: `faces${k > 1 ? ' near' : ''}`, style: `--k:${k}` }, g.deck.map((card) => { const out = tool !== 'mine' && discarded.includes(card.id);
+  }, 'Tablero') : h('div', { class: 'faces' }, g.deck.map((card) => { const out = tool !== 'mine' && discarded.includes(card.id);
     return h('button', { type: 'button', 'data-k': card.id, class: `${faceClass(card)}${out ? ' out' : ''}${guess?.id === card.id ? ' chosen' : ''}`, disabled: !active, 'aria-pressed': String(tool === 'guess' ? guess?.id === card.id : out), onclick: () => tap(card) }, front(card)); }));
-  const frame = ctx.tres ? frameOf(el) : null; if (frame) { if (frame.node.firstElementChild !== board) frame.node.replaceChildren(board); frame.apply(); }
+  const frame = frameOf(el).show(board);
   const several = g.free && active && !ctx.watch && !choosing && rivals.length > 1;
   mount(el,
     h('div', { class: 'faces-top' }, playersBar(g.players, { me: ctx.id, turn: g.free || !active ? null : g.turn, winner: winner?.id }),
@@ -165,8 +163,7 @@ function playing(st) {
     asked ? h('div', { class: 'question' }, h('p', {}, h('b', {}, `${nameOf(asked.by)}: `), asked.text),
       ctx.watch ? null : h('div', { class: 'answers' }, ['Sí', 'No', 'Tal vez'].map((answer) => h('button', { type: 'button', class: 'btn', 'data-k': answer, onclick: () => ctx.send({ type: 'answer', questionId: asked.id, answer }) }, answer)))) : '',
     several ? pickRival(rivals, rival, (value) => { st.rival = value; st.choice = null; draw(st); }) : '',
-    frame ? null : toolbar(iconButton('zoomout', 'Alejar', () => grow(1 / 1.5), { disabled: k <= 1 }), iconButton('zoomin', 'Acercar', () => grow(1.5), { disabled: k >= 4 })),
-    frame?.node || board, frame?.tools() ?? null,
+    frame.node, frame.tools(),
     guess ? h('button', { type: 'button', class: 'btn primary', 'data-k': 'guess', html: icon('target'), onclick: () => { setTool('discard'); ctx.send({ type: 'guess', cardId: guess.id, rivalId: rival }); } }, h('span', {}, `${nameOf(rival)} es ${guess.name}`)) : '',
     canAsk && !guess ? h('form', { class: 'ask', onsubmit: ask }, h('input', { value: st.question, maxlength: 120, 'data-k': 'ask', placeholder: `Pregunta a ${nameOf(rival)}`, 'aria-label': `Pregunta a ${nameOf(rival)}`, oninput: (event) => { st.question = event.target.value; } }), h('button', { type: 'submit', class: 'icon-btn primary', tip: 'Preguntar', html: icon('send') })) : '',
     toolbar(active && !choosing && !ctx.watch ? segmented('Al tocar', [{ value: 'discard', icon: 'hide', tip: 'Tocar descarta la carta' }, { value: 'guess', icon: 'target', tip: 'Tocar elige a quién adivinar' }], tool, (value) => { if (value === 'guess' && !g.free && (!mine || asked)) toast('Espera tu turno'); else setTool(value); }) : null,

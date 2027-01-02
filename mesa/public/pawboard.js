@@ -1,6 +1,7 @@
 // Tablero plano de Cerditos y piezas comunes de sus fichas. La disposición de cada tablero vive en tableros.js.
 import { animalIcon, animalOf, dialog, h, dieFace, icon } from './ui.js';
 import { board3d } from './tres.js';
+import { frameOf } from './zoom.js';
 import { ANIMALS, emojiId, emojiOf } from './fichas.js';
 import { emojiDialog } from './emojipicker.js';
 import { BOARDS } from './corrales.js';
@@ -24,7 +25,9 @@ export function boardDialog(current, onpick) {
 }
 /** variant: id del tablero · pieces: [{id, spot, owner (índice), animal, mine}] · active: zonas que responden · highlight: resaltarlas todas · onPiece opcional · tres: vista 3D dentro de el. */
 export function pawBoard({ el, tres, ...model }) {
-  if (tres) return board3d(el, 'huella', model, 'Tablero');
+  const frame = frameOf(el); frame.reset(model.variant); frame.show(tres ? board3d(el, 'huella', model, 'Tablero') : flatPaw(model)); return frame;
+}
+function flatPaw(model) {
   const layout = boardOf(model.variant); const { pieces, active, onZone, onPiece, selected, players, highlight } = model;
   const board = s('svg', { viewBox: layout.view, class: `paw-board board-${model.variant}`, role: 'group', 'aria-label': 'Tablero' });
   board.append(...frameArt(layout));

@@ -148,15 +148,18 @@ function glide(el, before) {
     const source = node.dataset.from && el.querySelector(node.dataset.from)?.getBoundingClientRect(); const known = before.get(node.dataset.m);
     const old = known || (source ? [source.left + source.width / 2, source.top + source.height / 2] : null);
     if (!old) { node.animate(node.dataset.enter === 'flip' ? [{ transform: 'rotateY(90deg)' }, { transform: 'none' }] : [{ transform: 'scale(.4)', opacity: 0 }, { transform: 'scale(1.12)', opacity: 1, offset: 0.7 }, { transform: 'none' }], { ...timing, duration: 300 }); continue; }
-    const scale = node.ownerSVGElement ? node.parentNode.getScreenCTM()?.a || 1 : 1; const [x, y] = now.get(node.dataset.m); const dx = (old[0] - x) / scale; const dy = (old[1] - y) / scale;
+    const scale = node.ownerSVGElement ? node.parentNode.getScreenCTM()?.a || 1 : node.closest('.zoom-view.near') ? node.getBoundingClientRect().width / node.offsetWidth || 1 : 1; const [x, y] = now.get(node.dataset.m); const dx = (old[0] - x) / scale; const dy = (old[1] - y) / scale;
     if (Math.hypot(dx, dy) * scale > 2) node.animate([{ transform: `translate(${dx}px, ${dy}px)`, opacity: known ? 1 : 0.3 }, { transform: 'translate(0, 0)', opacity: 1 }], { ...timing, composite: 'add', duration: known ? 380 : 520 });
   }
 }
+const swaps = [];
+/** Cambios de un marco que vive entre dibujos: se hacen en el próximo mount, ya medidas las posiciones anteriores. */
+export const beforeMount = (run) => swaps.push(run);
 /** Sustituye el contenido conservando foco, texto y cursor del control activo (data-k). */
 export function mount(el, ...nodes) {
   const old = el.contains(document.activeElement) ? document.activeElement : null;
   const key = old?.dataset.k; const range = old && 'selectionStart' in old ? [old.selectionStart, old.selectionEnd] : null;
-  hideTip(); const before = centers(el);
+  hideTip(); const before = centers(el); for (const run of swaps.splice(0)) run();
   el.replaceChildren(...nodes.filter((node) => node !== null)); glide(el, before);
   if (!key) return;
   const next = [...el.querySelectorAll('[data-k]')].find((node) => node.dataset.k === key);

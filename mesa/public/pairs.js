@@ -85,7 +85,7 @@ export function render(el, g, ctx) {
   if (st.node.firstElementChild !== board) mount(st.node, board); st.apply();
   mount(el,
     playersBar(g.players, { me: ctx.id, turn: g.free || g.finished ? null : g.turn, winner: g.winner || [], meta: (player) => (free ? [step(player, -1), String(player.score), step(player, 1)] : String(g.free ? player.score : player.pairs)) }),
-    st.node, cards.length > 30 ? st.tools() : null,
+    st.node, st.tools(),
     setup ? toolbar(free ? segmented('Al tocar', [{ value: 'flip', icon: 'eye', tip: 'Tocar voltea la carta' }, { value: 'remove', icon: 'trash', tip: 'Tocar retira la carta' }], tool, (value) => { tools.set(el, value); render(el, g, ctx); }) : null, free ? iconButton('hide', 'Ocultar todas', () => ctx.send({ type: 'hide' })) : null,
       iconButton('board', 'Configurar tablero', () => configure(g, ctx)))
       : blocked && mine ? h('button', { type: 'button', class: 'btn primary', 'data-k': 'next', html: icon('right'), onclick: () => ctx.send({ type: 'continue' }) }, h('span', {}, 'Seguir')) : '',

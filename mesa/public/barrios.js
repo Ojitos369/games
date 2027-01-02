@@ -1,7 +1,7 @@
 // Barrios: mesa, mano de títulos, subasta y tratos. Las reglas viven en games/barrios.mjs; la escena 3D en tres/barrios.js.
 import { h, mount, icon, iconButton, toolbar, segmented, stepper, playersBar, avatar, tint, dialog, confirmAction, showHistory, dieFace, animalIcon, table } from './ui.js';
-import { frameOf, zoomTo } from './zoom.js';
-import { board3d } from './tres.js';
+import { frameOf } from './zoom.js';
+import { board3d, spot3d } from './tres.js';
 
 /** Color de cada grupo: ocho de calles, estaciones y servicios. */
 export const GROUPS = ['#2f8f88', '#d98a1f', '#8a5fb0', '#5d9a3a', '#d4577a', '#3b76c6', '#bf4a2b', '#2d3654', '#59656f', '#8b7a52'];
@@ -72,8 +72,8 @@ function createFlat() {
 
 function build(el) {
   const st = { bar: h('div', { class: 'b-bar' }), fx: h('div', { class: 'b-fx' }), panel: h('div', { class: 'b-panel' }), act: h('section', { class: 'b-act', 'aria-label': 'Acciones' }), hand: h('section', { class: 'b-hand', 'aria-label': 'Tus propiedades' }), flat: createFlat(), seq: null, until: 0, hidden: null, landed: null, rolled: false, boxes: new Map() };
-  st.frame = frameOf(el, (board, zoom) => { // el botón acerca al centro, que no tiene calles: mejor a la casilla propia
-    const me = st.g?.players.find((p) => p.id === st.ctx.id); const [u, v] = st.aim || [0.5, 0.5]; if (zoom.k === 1) st.aim = null; else if (zoom.k > (st.near || 1) && me && zoom.x === u && zoom.y === v) { const { x, z } = spotOf(me.position); zoomTo(zoom, zoom.k, (x + 6) / 12, (z + 6) / 12); st.aim = [zoom.x, zoom.y]; } st.near = zoom.k; board.style.transform = `scale(${zoom.k}) translate(${(0.5 - zoom.x) * 100}%, ${(0.5 - zoom.y) * 100}%)`; });
+  st.frame = frameOf(el, (board, zoom) => { board.style.transform = `scale(${zoom.k}) translate(${(0.5 - zoom.x) * 100}%, ${(0.5 - zoom.y) * 100}%)`; },
+    () => { const me = st.g?.players.find((p) => p.id === st.ctx.id); if (!me) return null; const { x, z } = spotOf(me.position); return st.ctx.tres ? spot3d(x, 0, z) : [(x + 6) / 12, (z + 6) / 12]; }); // el centro no tiene calles: el botón acerca a la casilla propia
   st.stage = h('div', { class: 'b-stage' }, st.frame.node, h('div', { class: 'b-zoom' }, st.frame.tools()), st.fx, st.panel); st.root = h('div', { class: 'b-root' }, st.bar, st.stage, h('div', { class: 'b-side' }, st.act, st.hand)); local.set(el, st); return st;
 }
 /** Carta que se voltea y dinero que viaja: se ven igual en las dos mesas. */

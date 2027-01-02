@@ -51,6 +51,7 @@ function flatBoard(st, model) {
   const { map, g, spots } = model; const key = JSON.stringify([g.hexes, g.ports]); const reach = (Math.sqrt(3) * map.n + 2.2) * S;
   if (!st.svg || st.paper !== key) {
     st.svg = document.createElementNS(NS, 'svg'); st.svg.setAttribute('class', 'isl-flat'); st.svg.setAttribute('role', 'group'); st.svg.setAttribute('aria-label', 'Isla'); st.svg.append(group(paper(map, g)), group('')); st.paper = key; st.drawn = null;
+    st.svg.addEventListener('pointerup', (event) => { event.used = st.model.spots.length > 0; }); // al construir, dos toques seguidos no acercan
     st.svg.addEventListener('click', (event) => { const at = new DOMPoint(event.clientX, event.clientY).matrixTransform(st.svg.getScreenCTM().inverse()); let best = null; let least = st.model.spots[0]?.t === 'hex' ? 95 : 80; for (const spot of st.model.spots) { const [x, z] = where(st.model.map, spot); const far = Math.hypot(at.x - x * S, at.y - z * S); if (far < least) { least = far; best = spot; } } best?.run(); });
   }
   st.model = model; st.reach = reach; const layer = st.svg.lastChild; const nodes = []; const now = new Set(); const index = (id) => g.players.findIndex((p) => p.id === id);

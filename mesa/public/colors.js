@@ -2,6 +2,7 @@ import { avatar, benched, dialog, h, icon, iconButton, mount, playersBar, showHi
 import { DECKS, MAX_DECKS, MAX_TRAP, NAMES, WILD, normalize, sizeOf } from './mazos.js';
 import { organizer } from './mano.js';
 import { board3d } from './tres.js';
+import { frameOf } from './zoom.js';
 import { paletteDialog, paletteKey } from './colores.js';
 const skip = '<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="4.5" aria-hidden="true"><circle cx="20" cy="20" r="16"/><path d="M9 31 31 9"/></svg>';
 const line = (path) => `<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
@@ -68,15 +69,17 @@ export function render(el, g, ctx) {
       ctx.host === ctx.id && !ctx.watch ? item('deck-setup', 'settings', 'Mazo y trampas', () => deckDialog(flip ? 'flip' : 'colors', g.config, 'Repartir de nuevo', (config) => ctx.send({ type: 'restart', config }))) : null)); };
   const again = over && flip && ctx.host === ctx.id ? act('next-round', champion ? 'Partida nueva' : 'Siguiente ronda', { type: 'restart' }) : null;
   const back = g.deckBack ? cardProps(sided(g.deckBack, behind)) : null; const eat = () => canDraw && ctx.send({ type: 'draw' });
+  const board = ctx.tres ? board3d(el, 'colors', { variant: paletteKey(), side: g.side, deckBack: g.deckBack, deckCount: g.deckCount, discardCount: g.discardCount, discardTop: g.discardTop, color: g.color, ready: canDraw, hands: g.hands, me: ctx.id, players: ctx.players, deal: ctx.deal, draw: eat }, 'Tablero')
+    : h('div', { class: 'cards-table' },
+      h('button', { ...back, type: 'button', class: back ? `${back.class} deck` : 'card back', 'aria-label': undefined, 'data-k': 'deck', tip: eatText, 'aria-disabled': canDraw ? undefined : 'true', onclick: eat }, h('b', { class: back ? 'deck-count' : undefined }, String(g.deckCount))),
+      h('div', { class: 'discard', 'data-c': g.color }, h('div', { ...cardProps(sided(g.discardTop)), 'data-m': g.discardTop.id, role: 'img' }, h('b', {}, corner(g.discardTop)))));
+  const frame = frameOf(el); frame.show(board);
   mount(el,
     playersBar(ctx.players, { me: ctx.id, turn: over ? null : turn, winner: over ? g.winner : null, meta: left }),
     own || silent.length ? h('div', { class: 'uno-calls' }, own ? act('uno', '¡Uno!', { type: 'uno' }, { primary: g.hand.length === 1 }) : null,
       silent.map((player) => h('button', { type: 'button', class: 'btn danger', 'data-k': `catch-${player.id}`, onclick: () => ctx.send({ type: 'catch', playerId: player.id }) }, `${player.name} no dijo uno: +2`))) : '',
     h('div', { class: `uno-table${flip && g.side === 'oscuro' ? ' dark' : ''}${turned ? ' turned' : ''}${!over && !ctx.watch && turn === ctx.id ? ' mine' : ''}${over ? ' over' : ''}`, 'data-c': g.color || undefined }, h('div', { class: 'uno-more' }, iconButton('settings', 'Opciones', openMore)), head, score, again,
-      ctx.tres ? board3d(el, 'colors', { variant: paletteKey(), side: g.side, deckBack: g.deckBack, deckCount: g.deckCount, discardCount: g.discardCount, discardTop: g.discardTop, color: g.color, ready: canDraw, hands: g.hands, me: ctx.id, players: ctx.players, deal: ctx.deal, draw: eat }, 'Tablero')
-        : h('div', { class: 'cards-table' },
-          h('button', { ...back, type: 'button', class: back ? `${back.class} deck` : 'card back', 'aria-label': undefined, 'data-k': 'deck', tip: eatText, 'aria-disabled': canDraw ? undefined : 'true', onclick: eat }, h('b', { class: back ? 'deck-count' : undefined }, String(g.deckCount))),
-          h('div', { class: 'discard', 'data-c': g.color }, h('div', { ...cardProps(sided(g.discardTop)), 'data-m': g.discardTop.id, role: 'img' }, h('b', {}, corner(g.discardTop)))))),
+      frame.node, h('div', { class: 'zoom-corner' }, frame.tools())),
     solve,
     ctx.watch ? '' : mine.hand,
     ctx.watch || mine.editing || over ? '' : h('div', { class: 'uno-actions' }, iconButton('takecard', eatText, eat, { disabled: !canDraw, primary: canDraw && Boolean(chain), label: chain ? `+${chain.n || ''}${chain.hunts ? '?' : ''}` : undefined }), iconButton('passturn', 'Pasar', () => ctx.send({ type: 'pass' }), { disabled: !g.canPass })),

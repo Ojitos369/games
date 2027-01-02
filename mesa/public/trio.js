@@ -1,5 +1,6 @@
 import { animalIcon, dialog, h, icon, iconButton, mount, playersBar, segmented, status, toolbar } from './ui.js';
 import { board3d } from './tres.js';
+import { frameOf } from './zoom.js';
 import { MARKS, MARK_NAMES, ORDER, SIZES, markName } from './marcas.js';
 import { isAnimal } from './fichas.js';
 import { animalPicker, s } from './pawboard.js';
@@ -42,17 +43,19 @@ export function render(el, g, ctx) {
   const pick = (index) => ctx.send(g.free && tool === 'clear' ? { type: 'clear', index } : { type: 'place', index, value: tool });
   const figure = iconButton('figure', 'Tu marca', () => markDialog(el, g, ctx));
   if (isAnimal(tool)) figure.replaceChildren(animalIcon(tool)); // la figura elegida queda a la vista
+  const board = ctx.tres ? board3d(el, 'trio', { variant: size, size, board: g.board, line, free, mine, pick }, 'Tablero') : h('div', { class: 'trio-board', style: `--size:${size}`, 'aria-label': `${g.need} en línea` }, g.board.map((value, index) => h('button', {
+    type: 'button', 'data-k': `c${index}`, 'data-m': `c${index}${value || ''}`, class: `trio-cell${line.includes(index) ? ' win' : ''}`, 'aria-label': `Casilla ${index + 1}${value ? `: ${markName(value)}` : ''}`,
+    disabled: !free && (Boolean(value) || !mine), onclick: () => pick(index),
+  }, value ? mark(value) : null)));
+  const frame = frameOf(el); frame.reset(size); frame.show(board); const zoomers = [...frame.tools().children];
   mount(el,
     playersBar(g.players, { me: ctx.id, turn: g.free || g.finished ? null : g.turn, winner: winner?.id, meta: (player) => mark(g.symbols[player.id]) }),
-    ctx.tres ? board3d(el, 'trio', { variant: size, size, board: g.board, line, free, mine, pick }, 'Tablero') : h('div', { class: 'trio-board', style: `--size:${size}`, 'aria-label': `${g.need} en línea` }, g.board.map((value, index) => h('button', {
-      type: 'button', 'data-k': `c${index}`, 'data-m': `c${index}${value || ''}`, class: `trio-cell${line.includes(index) ? ' win' : ''}`, 'aria-label': `Casilla ${index + 1}${value ? `: ${markName(value)}` : ''}`,
-      disabled: !free && (Boolean(value) || !mine), onclick: () => pick(index),
-    }, value ? mark(value) : null))),
-    ctx.watch ? null : toolbar(free ? segmented('Marca', [
+    frame.node,
+    ctx.watch ? toolbar(...zoomers) : toolbar(free ? segmented('Marca', [
       ...ORDER.map((value) => ({ value, html: letterHtml(value), tip: `Poner ${MARK_NAMES[value]}` })),
       { value: 'clear', html: icon('eraser'), tip: 'Borrar casilla' },
     ], tool, (value) => { if (value === 'clear') tools.set(el, value); else chooseMark(el, ctx, value); render(el, g, ctx); }) : null, figure,
-    setup ? iconButton('board', 'Configurar tablero', () => configure(g, ctx)) : null),
+    setup ? iconButton('board', 'Configurar tablero', () => configure(g, ctx)) : null, ...zoomers),
     status(g.draw ? 'Empate' : winner ? (winner.id === ctx.id ? 'Ganaste' : `Ganó ${winner.name}`) : ''),
   );
 }

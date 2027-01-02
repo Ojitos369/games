@@ -8,6 +8,10 @@ let current = null;
 export function close3d() { current?.close(); current = null; }
 /** Acerca la escena abierta; también vale antes de que termine de cargar. */
 export function zoom3d(zoom) { if (!current) return; current.zoom = zoom; current.stage?.zoom(zoom); }
+/** Gira (radianes) e inclina (grados) la escena abierta; sin valores la endereza. */
+export function orbit3d(turn, lean) { current?.stage?.orbit(turn, lean); }
+/** Lugar [x, y] de 0 a 1 que ocupa un punto de la mesa en el cuadro completo, o null si aún no carga. */
+export const spot3d = (x, y, z) => current?.stage?.spot(x, y, z) || null;
 /** Si el 3D falla en cualquier momento, el juego sigue en la vista plana. */
 function giveUp(reason) { console.error(reason); close3d(); set3d(false); toast('Este equipo no pudo mantener la vista 3D', true); setTimeout(() => dispatchEvent(new Event('sobremesa-3d'))); }
 /** Devuelve el lienzo persistente del juego y le entrega el modelo. view: archivo de ./tres/ que exporta create(stage). */

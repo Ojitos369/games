@@ -82,7 +82,7 @@ const seatOf = (st, id) => Math.max(0, st.ctx.players.findIndex((player) => play
 function flatTable(st, t, main) {
   const { g } = st; const rivals = g.players.filter((player) => player !== main);
   const pile = (key, label, run, ...inside) => h('button', { type: 'button', class: `bq-pile${run ? ' live' : ''}`, 'data-k': key, disabled: !run, 'aria-label': label, onclick: run || undefined }, ...inside);
-  return h('div', { class: `bq-table${st.big ? ' big' : ''}${rivals.length === 1 ? ' duo' : ''}` },
+  return h('div', { class: `bq-table${rivals.length === 1 ? ' duo' : ''}` },
     h('div', { class: 'bq-rivals' }, rivals.map((player) => flatMat(st, t, player, false))),
     h('div', { class: 'bq-piles' }, pile('deck', g.deck ? `Mazo: ${g.deck}` : 'Mazo vacío', t.deck, g.deck ? h('span', { class: 'bq-c' }, picture(null)) : h('span', { class: 'bq-hole' }, 'Mazo vacío'), h('b', {}, String(g.deck))),
       pile('discard', `Descarte: ${g.discard.count}`, t.discard, g.discard.top ? h('span', { class: 'bq-c', 'data-m': g.discard.top.id, 'data-from': `[data-seat="${g.event?.by}"]` }, picture(g.discard.top)) : h('span', { class: 'bq-hole', html: icon('trash') }), g.discard.count ? h('b', {}, String(g.discard.count)) : null)),
@@ -111,13 +111,8 @@ function victory(st, player) {
 
 function draw(st) {
   const { el, g, ctx } = st; const t = targetsOf(st); const mine = g.players.find((player) => player.id === ctx.id); const main = mine || g.players[0]; const ended = g.phase === 'won'; const act = !ended && myTurn(st);
-  let board; let frame = null;
-  if (ctx.tres) {
-    board = board3d(el, 'botiquin', { g, turn: turnOf(g), me: ctx.id, main: main?.id, t, seats: g.players.map((player) => ({ ...player, index: seatOf(st, player.id), label: player.id === ctx.id ? 'Tú' : player.name })), tapOrgan: (organ, owner) => tapOrgan(st, t, organ, owner), loose: loose(st) }, 'Mesa de Virus');
-    frame = frameOf(el); if (frame.node.firstElementChild !== board) frame.node.replaceChildren(board); frame.apply();
-  } else board = flatTable(st, t, main);
+  const frame = frameOf(el).show(ctx.tres ? board3d(el, 'botiquin', { g, turn: turnOf(g), me: ctx.id, main: main?.id, t, seats: g.players.map((player) => ({ ...player, index: seatOf(st, player.id), label: player.id === ctx.id ? 'Tú' : player.name })), tapOrgan: (organ, owner) => tapOrgan(st, t, organ, owner), loose: loose(st) }, 'Mesa de Virus') : flatTable(st, t, main));
   const scores = new Map(g.players.map((player) => [player.id, player])); const bar = playersBar(ctx.players, { me: ctx.id, turn: g.turn, winner: g.winner, hide: (player) => !scores.has(player.id) && !benched.has(player.id), meta: (player) => (scores.has(player.id) ? `${scores.get(player.id).healthy}/${g.goal}` : '') }); bar.classList.add('bq-players'); if (ctx.players.length > 3) bar.classList.add('tight');
-  const tools = frame?.tools(); const zoom = tools ? [...tools.children] : g.players.length > 2 ? [iconButton(st.big ? 'zoomout' : 'zoomin', st.big ? 'Alejar' : 'Acercar', () => { st.big = !st.big; draw(st); })] : [];
   const fresh = st.card && g.hand.find((card) => card.id === st.card);
   const acts = [
     act && t.done ? iconButton('check', 'Terminar el contagio', t.done, { primary: true, label: 'Listo' }) : null,
@@ -127,11 +122,11 @@ function draw(st) {
     act && g.free ? [iconButton('takecard', 'Robar', () => ctx.send({ type: 'draw' })), iconButton('shuffle', 'Barajar el descarte', () => ctx.send({ type: 'reshuffle' }), { disabled: !g.discard.count }), iconButton('undo', 'Deshacer', () => { clear(st); ctx.send({ type: 'undo' }); }, { disabled: !g.canUndo })] : null,
   ];
   const scrolls = ['.bq-rivals', '.bq-hand'].map((name) => { const node = el.querySelector(name); return [name, node?.scrollTop, node?.scrollLeft]; });
-  mount(el, bar, h('div', { class: 'bq-board' }, frame?.node || board),
+  mount(el, bar, h('div', { class: 'bq-board' }, frame.node),
     h('div', { class: 'bq-dock' },
       h('div', { class: 'bq-say' }, fresh ? h('span', { class: 'bq-icon', html: glyphSVG(fresh) }) : null, status((act && t.hint) || g.log[0] || ''), toolbar(...acts)),
       h('div', { class: 'bq-play' }, ended && g.winner ? victory(st, scores.get(g.winner)) : !ctx.watch && mine ? hand(st, t) : null,
-        toolbar(...zoom, iconButton('history', 'Movimientos', () => showHistory(g.log))))));
+        toolbar(...frame.tools().children, iconButton('history', 'Movimientos', () => showHistory(g.log))))));
   for (const [name, top, left] of scrolls) { const node = el.querySelector(name); if (node && top !== undefined) { node.scrollTop = top; node.scrollLeft = left; } }
   st.fresh = false;
 }

@@ -14,9 +14,10 @@ export function render(el, g, ctx) {
   const take = taking.has(el); const filled = [1, 2, 3, 4, 5].filter((spot) => g.pieces.some((piece) => piece.spot === spot));
   const toggleTake = () => { if (take) taking.delete(el); else { taking.add(el); picked.delete(el); } render(el, g, ctx); };
   const onZone = (spot) => { if (take) { taking.delete(el); ctx.send({ type: 'eat_spot', spot }); } else if (chosen) drop(spot); else ctx.send({ type: 'place', spot }); };
+  const frame = pawBoard({ el, tres: ctx.tres, variant: g.board, pieces, players: g.players, selected: chosen?.id, highlight: take, active: take ? filled : !ctx.watch && (chosen || hand) ? [1, 2, 3, 4, 5, 6] : [], onZone, onPiece: take ? undefined : (piece) => pick(piece.id === chosen?.id ? null : piece.id) });
   mount(el,
     playersBar(g.players, { me: ctx.id, meta: (player) => String(inHand(player.id)) }),
-    pawBoard({ el, tres: ctx.tres, variant: g.board, pieces, players: g.players, selected: chosen?.id, highlight: take, active: take ? filled : !ctx.watch && (chosen || hand) ? [1, 2, 3, 4, 5, 6] : [], onZone, onPiece: take ? undefined : (piece) => pick(piece.id === chosen?.id ? null : piece.id) }),
+    h('div', { class: 'paw-stage' }, frame.node, h('div', { class: 'zoom-corner' }, frame.tools())),
     h('div', { class: 'paw-controls' },
       die(g.die?.value, ctx.watch ? 'Dado' : 'Tirar dado', () => ctx.send({ type: 'roll' }), ctx.watch),
       ctx.watch ? null : toolbar(iconButton('hand', 'Devolver la ficha elegida a tu mano', () => drop('hand'), { disabled: !chosen }),
