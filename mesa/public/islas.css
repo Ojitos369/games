@@ -4,12 +4,16 @@
 .isl-star { fill: var(--surface); }
 [data-g=islas] .edge > svg { width: 27px; height: 27px; }
 /* En horizontal los dados van junto a los recursos: la isla aprovecha el alto. */
-@media (min-width: 760px), (orientation: landscape) { [data-g=islas] .hud-mid { display: flex !important; flex-wrap: wrap; align-items: end; justify-content: center; } [data-g=islas] .hud-call { flex: 1 1 100%; } }
-@media (max-width: 559px) { [data-g=islas] .hud-note { top: calc(var(--top) + 62px); left: auto; right: var(--r0); transform: none; max-width: 150px; border-radius: 16px; } }
+@media (min-width: 760px), (orientation: landscape) { [data-g=islas] .hud-mid { display: flex !important; flex-wrap: wrap; align-items: end; justify-content: center; } [data-g=islas] .hud-call { flex: 1 1 100%; } [data-g=islas] .hud-base > .hud-left { grid-area: 1 / 1 !important; } [data-g=islas] .hud-base > .hud-mid { grid-area: 1 / 2; } [data-g=islas] .hud-base > .hud-right { grid-area: 1 / 3 !important; } }
+/* En el teléfono el aviso va sobre la mano y, desde cuatro personas, el marcador ocupa dos columnas. */
+@media (max-width: 559px) and (orientation: portrait) {
+  [data-g=islas] .hud-note { top: auto; bottom: calc(var(--low) + 200px); max-width: calc(100% - 24px); width: max-content; } [data-g=islas]:has(.hud-right > .edge:nth-child(3)) .hud-note { bottom: calc(var(--low) + 264px); } [data-g=islas]:has(.hud-call > *) .hud-note { display: none; }
+  [data-g=islas] .hud-players:has(> :nth-child(4)) { grid-template-columns: auto auto; gap: 6px 5px; } .hud-players:has(> :nth-child(4)) > li > .chip { gap: 4px; padding-right: 8px; font-size: .8rem; } .hud-players:has(> :nth-child(4)) .chip-logo { width: 30px; height: 30px; } .hud-players:has(> :nth-child(4)) .isl-tally { gap: 2px; } .hud-players:has(> :nth-child(4)) .isl-tally svg { width: 13px; height: 13px; }
+}
 
 /* Marcador */
 .isl-tally svg { width: 16px; height: 16px; opacity: .65; } .isl-tally.gold svg { color: #d99a00; opacity: 1; } .isl-tally.big { font-size: 2rem; } .isl-tally.big svg { width: 40px; height: 40px; }
-.isl-prize { width: 20px; height: 20px; padding: 3px; border-radius: 7px; background: #ffd65c; color: #7a4d00; } .isl-left { display: flex; gap: 14px; } .isl-left svg { width: 22px; height: 22px; color: var(--p); opacity: 1; }
+.isl-prize { position: absolute; left: 25px; bottom: -3px; width: 20px; height: 20px; padding: 3px; border-radius: 7px; box-shadow: 0 0 0 2px var(--surface); background: #ffd65c; color: #7a4d00; } .isl-prize + .isl-prize { left: 3px; } .person-top .isl-prize { position: static; display: inline-block; } .isl-left { display: flex; gap: 14px; } .isl-left svg { width: 22px; height: 22px; color: var(--p); opacity: 1; }
 
 /* Dados */
 .isl-dice { position: relative; display: flex; gap: 6px; pointer-events: auto; border-radius: 15px; } .isl-dice i { width: 54px; height: 54px; border-radius: 15px; background: #fffaf0; color: #1f2a30; box-shadow: 0 3px 0 #cdbf9f, 0 6px 12px rgb(0 0 0 / .25); } .isl-dice rect { stroke: none; }
@@ -32,6 +36,7 @@
 @media (max-width: 559px) { .isl-panel.left { display: flex; flex-wrap: wrap; width: max-content; max-width: 252px; } .isl-panel.left .isl-cell { width: 74px; } .isl-panel.right:has(> :nth-child(5)) { grid-template-columns: repeat(5, 60px); grid-auto-flow: row; gap: 4px; padding: 6px; } .isl-panel.right .isl-cost { flex-wrap: wrap; } }
 
 /* Decisiones y diálogos */
+.isl-ask { flex: 1 1 100%; text-align: center; } .isl-ask > b { display: inline-block; padding: 7px 14px; border-radius: 99px; background: var(--ink); color: var(--bg); font-size: .9rem; } @media (min-width: 560px), (orientation: landscape) { .isl-ask { display: none; } }
 .isl-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .isl-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 48px; min-height: 48px; padding: 0 14px; border-radius: 14px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); font-weight: 650; } .isl-btn > svg:not(.ico) { width: 22px; height: 22px; } .isl-btn > i { width: 22px; height: 22px; } .isl-btn.primary { background: var(--accent); color: var(--on-accent); box-shadow: none; } .isl-btn.wide { flex: 1 1 100%; } .isl-btn.picked { background: var(--ink); color: var(--bg); } .isl-btn:active { transform: scale(.97); }
 .hud-call > .isl-btn { box-shadow: 0 4px 14px rgb(0 0 0 / .28); } .hud-call > .isl-btn[aria-disabled=true] { opacity: 1; background: var(--surface); color: var(--ink); }
@@ -43,3 +48,6 @@
 @media (prefers-color-scheme: dark) { .game[data-g=islas] { background: radial-gradient(circle at 50% 40%, #43352710, #1b1510), #2c2219; } .isl-left svg { color: color-mix(in srgb, var(--p) 62%, #fff); } .isl-dev:not(.point) { background: #cdb9e6; } .isl-tally.gold svg { color: #ffc93c; } }
 @media (max-height: 480px) { .isl-dice i { width: 46px; height: 46px; } .isl-hand { width: 290px; } .isl-hand .isl-card { height: 50px; } .isl-hand .isl-card i { width: 26px; height: 26px; } .dialog:has(.isl-trade) { width: min(680px, calc(100vw - 32px)); } .isl-trade:has(.isl-pick + .isl-pick) { grid-template-columns: 1fr 1fr; } .isl-trade:has(.isl-pick + .isl-pick) > .isl-row { grid-column: 1 / -1; } }
 .isl-dice[aria-disabled=true] { opacity: 1; } .isl-dice[aria-disabled=true] i { opacity: .8; }
+.isl-offer .isl-btn:not(:has(span:not(.avatar))) { padding: 0 9px; gap: 5px; } .isl-offer .avatar { width: 28px; height: 28px; }
+@media (max-height: 480px) { .isl-offer { display: flex; align-items: center; gap: 18px; padding: 6px 12px; } .isl-offer .isl-btn { min-height: 44px; } }
+.edge[aria-pressed=true] .isl-star { fill: var(--ink); } .isl-panel.right:has(> :nth-child(5)) .isl-cost i { width: 14px; height: 14px; }
