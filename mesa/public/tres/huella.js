@@ -1,4 +1,4 @@
-// Vista 3D de Cerditos: corrales hundidos, tomados de las mismas curvas que el tablero plano (tableros.js).
+// Vista 3D de Cerditos: corrales hundidos, tomados de las curvas de tableros.js.
 import { THREE, canvasTexture, label } from './escena.js';
 import { figureGeometry, figureMaterial, figureSpec } from './figuras.js';
 import { s } from '../pawboard.js';
@@ -73,7 +73,15 @@ function build(stage, { frame: border, zones: pens, stage: view, collar: nested,
   const tokens = new Map(); let seen = new Map(); // id -> ficha visible · id -> último lugar
   const remove = (item) => { item.object.remove(mark); stage.tween(item.object, { position: item.target.clone().setY(item.target.y + 1.6), scale: 0.01 }, { ms: 380, done: () => stage.free(item.object) }); };
 
-  function update({ pieces, active, onZone, onPiece, selected, highlight }) {
+  /** Llevar una ficha propia a otro corral, o fuera del tablero para regresarla a la mano. */
+  const carry = (piece, item, onDrop) => ({
+    start() { item.object.remove(mark); item.object.add(mark); },
+    move(point) { if (point) { item.object.position.set(point.x, 1.7, point.z); } },
+    drop(point, key) { const spot = key?.startsWith('z') ? Number(key.slice(1)) : tokens.get(key)?.spot ?? (point && frameHas(point) ? piece.spot : 'hand'); stage.tween(item.object, { position: item.target }, { ms: 260 }); if (spot !== piece.spot) onDrop(piece, spot); else item.object.remove(mark); },
+    cancel() { item.object.remove(mark); stage.tween(item.object, { position: item.target }, { ms: 200 }); },
+  });
+  const frameHas = ({ x, z }) => { let inside = false; for (let i = 0, j = frame.length - 1; i < frame.length; j = i++) { const a = frame[i]; const b = frame[j]; if ((-a.y > z) !== (-b.y > z) && x < ((b.x - a.x) * (z + a.y)) / (a.y - b.y) + a.x) inside = !inside; } return inside; };
+  function update({ pieces, active, onZone, onPiece, onDrop, selected, highlight }) {
     board.color.copy(stage.css('--board')); plate.color.copy(stage.css('--surface')); badge.color.copy(plate.color); dish.color.copy(stage.css('--raised')).lerp(board.color, 0.4); for (const [key, material] of owners) material.color.copy(stage.css(`--p${key}`));
     const ink = `#${stage.css('--ink').getHexString()}`; const paper = `#${stage.css('--bg').getHexString()}`; const kept = new Set(); const places = new Map(); let fall = 0;
     for (const spot of SPOTS) {
@@ -98,7 +106,7 @@ function build(stage, { frame: border, zones: pens, stage: view, collar: nested,
           if (!first) { item.object.position.y += 4.5; stage.tween(item.object, { position: target }, { ms: 620, delay: fall++ * 50 }); }
         } else if (!item.target.equals(target)) { stage.tween(item.object, { position: target }, { ms: item.spot === spot ? 260 : 560, arc: item.spot === spot ? 0 : 1.8 }); }
         Object.assign(item, { spot, target }); zone.group.add(item.object); kept.add(piece.id); if (chosen) item.object.add(mark);
-        if (onPiece && piece.mine) stage.button(item.object, { key: piece.id, label: `Tu ficha en el corral ${spot}`, run: () => onPiece(piece) });
+        if (onPiece && piece.mine) stage.button(item.object, { key: piece.id, label: `Tu ficha en el corral ${spot}`, run: () => onPiece(piece), grab: onDrop ? carry(piece, item, onDrop) : undefined });
       });
     }
     for (const [id, item] of tokens) if (!kept.has(id)) { tokens.delete(id); remove(item); }

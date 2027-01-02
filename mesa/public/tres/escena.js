@@ -50,45 +50,76 @@ export function createStage(box, onRefresh, onLost) {
   const keys = h('div', { class: 'stage3d-keys' }); box.replaceChildren(renderer.domElement, keys);
   const scene = new THREE.Scene(); const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 500);
   const sky = new THREE.HemisphereLight(0xffffff, 0x8a938f, 1.9); const sun = new THREE.DirectionalLight(0xffffff, 2.1); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.02; scene.add(sky, sun, sun.target);
+  let pad = { top: 0, bottom: 0, left: 0, right: 0 }; let chase = null; let blend = 0; let clock = 0; // pad: orillas que tapan los controles; chase: pieza que sigue la cámara
   let view = { width: 10, depth: 10, tilt: 52, y: 0 }; let turn = 0; let lean = 0; let frameId = 0; let closed = false; let hits = []; const tweens = new Map();
 
   function aim() {
     const tilt = THREE.MathUtils.degToRad(THREE.MathUtils.clamp(view.tilt + lean, 22, 88)); const direction = new THREE.Vector3(Math.sin(turn) * Math.cos(tilt), Math.sin(tilt), Math.cos(turn) * Math.cos(tilt));
     const target = new THREE.Vector3(0, view.y, 0); let distance = 1; camera.position.copy(target).addScaledVector(direction, 10); camera.up.set(0, 1, 0); camera.lookAt(target); camera.updateMatrixWorld();
+    const free = { x: Math.max(0.3, 1 - (pad.left + pad.right) / (box.clientWidth || 1)), y: Math.max(0.3, 1 - (pad.top + pad.bottom) / (box.clientHeight || 1)) };
     const inverse = camera.matrixWorld.clone().setPosition(0, 0, 0).invert(); const v = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)); // distancia mínima que deja ver las cuatro esquinas
-    for (const x of [-1, 1]) for (const z of [-1, 1]) for (const y of [0, view.height || 0]) { const p = new THREE.Vector3((x * view.width) / 2, y - view.y, (z * view.depth) / 2).applyMatrix4(inverse); distance = Math.max(distance, p.z + Math.abs(p.y) / v, p.z + Math.abs(p.x) / (v * camera.aspect)); }
+    for (const x of [-1, 1]) for (const z of [-1, 1]) for (const y of [0, view.height || 0]) { const p = new THREE.Vector3((x * view.width) / 2, y - view.y, (z * view.depth) / 2).applyMatrix4(inverse); distance = Math.max(distance, p.z + Math.abs(p.y) / (v * free.y), p.z + Math.abs(p.x) / (v * camera.aspect * free.x)); }
     camera.position.copy(target).addScaledVector(direction, distance * 1.02); camera.lookAt(target);
+  }
+  const soft = () => blend * blend * (3 - 2 * blend);
+  /** Mezcla la vista de la mesa con la de tercera persona: detrás de la pieza y un poco arriba. */
+  function ride(now) {
+    const dt = Math.min(64, now - clock); clock = now; if (!chase) return;
+    if (!chase.object.parent) chase.on = false; const at = chase.object.getWorldPosition(new THREE.Vector3()); const step = at.clone().sub(chase.last).setY(0); chase.last.copy(at);
+    if (step.length() > 1e-4) { chase.dir.lerp(step.normalize(), 1 - Math.exp(-dt / 160)); if (chase.dir.length() < 0.05) chase.dir.copy(step); chase.dir.normalize(); }
+    chase.at.lerp(at.setY(chase.ground), 1 - Math.exp(-dt / 90)); blend = THREE.MathUtils.clamp(blend + (chase.on ? dt : -dt) / 520, 0, 1); if (!blend && !chase.on) { chase = null; lens(); return; }
+    const k = soft(); const home = camera.position.clone(); const gaze = camera.quaternion.clone(); const { at: spot, dir, size } = chase;
+    camera.position.copy(spot).addScaledVector(dir, -5 * size).add(new THREE.Vector3(0, 3.1 * size, 0)); camera.lookAt(spot.clone().addScaledVector(dir, 2.2 * size).add(new THREE.Vector3(0, 0.5 * size, 0)));
+    camera.position.lerpVectors(home, camera.position.clone(), k); camera.quaternion.slerpQuaternions(gaze, camera.quaternion.clone(), k); lens();
   }
   function draw(now) {
     frameId = 0; if (closed) return;
     for (const [object, tween] of tweens) { const t = Math.min(1, (now - tween.at) / tween.ms); if (t < 0) continue; const k = ease(t); if (tween.to.position) { object.position.lerpVectors(tween.from.position, tween.to.position, k); object.position.y += Math.sin(Math.PI * k) * tween.arc; } if (tween.to.quaternion) object.quaternion.slerpQuaternions(tween.from.quaternion, tween.to.quaternion, k); if (tween.to.scale !== undefined) object.scale.setScalar(tween.from.scale + (tween.to.scale - tween.from.scale) * k); if (t >= 1) { tweens.delete(object); tween.done?.(); } }
-    aim(); renderer.render(scene, camera); if (tweens.size) invalidate();
+    aim(); ride(now); renderer.render(scene, camera); if (tweens.size || chase) invalidate();
   }
   const invalidate = () => { if (!frameId && !closed) frameId = requestAnimationFrame(draw); };
   let near = null; // {k, x, y} de zoom.js: se dibuja solo esa parte del cuadro completo
-  function lens() { const { clientWidth: w, clientHeight: t } = box; if (!w || !t) return; camera.aspect = w / t; if (near?.k > 1) camera.setViewOffset(w * near.k, t * near.k, (near.x * near.k - 0.5) * w, (near.y * near.k - 0.5) * t, w, t); else camera.clearViewOffset(); camera.updateProjectionMatrix(); invalidate(); }
+  function lens() { const { clientWidth: w, clientHeight: t } = box; if (!w || !t) return; camera.aspect = w / t; const far = 1 - soft(); const k = 1 + ((near?.k || 1) - 1) * far; const x = near && k > 1 ? near.x : 0.5; const y = near && k > 1 ? near.y : 0.5;
+    const dx = ((pad.left - pad.right) / 2) * far; const dy = ((pad.top - pad.bottom) / 2) * far; camera.setViewOffset(w * k, t * k, (x * k - 0.5) * w - dx * k, (y * k - 0.5) * t - dy * k, w, t); camera.updateProjectionMatrix(); invalidate(); } // la mesa se centra en el hueco que dejan los controles
   const resize = new ResizeObserver(() => { const { clientWidth: w, clientHeight: t } = box; if (!w || !t) return; renderer.setSize(w, t, false); lens(); }); resize.observe(box);
   const scheme = matchMedia('(prefers-color-scheme: dark)'); const recolor = () => stage.refresh(); scheme.addEventListener('change', recolor);
 
-  // Arrastrar gira la mesa; un toque corto activa la pieza. Acercar, mover de cerca y girar con dos dedos viven en zoom.js. En táctil el arrastre vertical sigue moviendo la página.
-  let down = null; const caster = new THREE.Raycaster();
-  const hitAt = (event) => { const r = renderer.domElement.getBoundingClientRect(); caster.setFromCamera(new THREE.Vector2(((event.clientX - r.left) / r.width) * 2 - 1, 1 - ((event.clientY - r.top) / r.height) * 2), camera); const found = caster.intersectObjects(hits.map((hit) => hit.object), true)[0]; if (!found) return null; for (let node = found.object; node; node = node.parent) { const hit = hits.find((item) => item.object === node); if (hit) return hit; } return null; };
+  // Un toque corto activa la pieza; arrastrarla la lleva si tiene grab; en el fondo, arrastrar gira la mesa solo si la vista lo permite (stage.turns). Acercar y mover viven en zoom.js.
+  let down = null; let held = null; const floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  const groundAt = (event) => { const r = renderer.domElement.getBoundingClientRect(); caster.setFromCamera(new THREE.Vector2(((event.clientX - r.left) / r.width) * 2 - 1, 1 - ((event.clientY - r.top) / r.height) * 2), camera); return caster.ray.intersectPlane(floor, new THREE.Vector3()); };
+  const lift = (event, grab) => { held = grab; down.moved = true; clearTimeout(down.timer); try { canvas.setPointerCapture(event.pointerId); } catch { /* el dedo ya se levantó */ } canvas.style.cursor = 'grabbing'; navigator.vibrate?.(8); grab.start?.(groundAt(event), [event.clientX, event.clientY]); invalidate(); };
+  const letGo = () => { clearTimeout(down?.timer); down = null; held = null; canvas.style.cursor = ''; };
+  const caster = new THREE.Raycaster();
+  const hitAt = (event, skip) => { const r = renderer.domElement.getBoundingClientRect(); caster.setFromCamera(new THREE.Vector2(((event.clientX - r.left) / r.width) * 2 - 1, 1 - ((event.clientY - r.top) / r.height) * 2), camera); const found = caster.intersectObjects(hits.filter((hit) => !skip || hit.grab !== skip).map((hit) => hit.object), true)[0]; if (!found) return null; for (let node = found.object; node; node = node.parent) { const hit = hits.find((item) => item.object === node); if (hit) return hit; } return null; };
   const canvas = renderer.domElement;
   canvas.addEventListener('webglcontextlost', (event) => { event.preventDefault(); if (!closed) onLost(new Error('Se perdió el contexto 3D')); });
-  canvas.addEventListener('pointerdown', (event) => { if (event.button || !event.isPrimary) return; down = { x: event.clientX, y: event.clientY, turn, lean, moved: false }; });
-  canvas.addEventListener('pointermove', (event) => { if (!down) { canvas.style.cursor = event.pointerType === 'mouse' && hitAt(event) ? 'pointer' : 'grab'; return; } const dx = event.clientX - down.x; const dy = event.clientY - down.y; if (!down.moved && Math.hypot(dx, dy) < 8) return; if (!down.moved) { down.moved = true; canvas.setPointerCapture(event.pointerId); } turn = THREE.MathUtils.clamp(down.turn - dx * 0.006, -1.2, 1.2); lean = THREE.MathUtils.clamp(down.lean + dy * 0.2, -30, 36); invalidate(); });
-  canvas.addEventListener('pointerup', (event) => { const tap = down && !down.moved; down = null; const hit = tap && hitAt(event); if (hit) { event.used = true; hit.run(); } });
-  canvas.addEventListener('pointercancel', () => { down = null; });
+  canvas.addEventListener('pointerdown', (event) => { if (event.button || !event.isPrimary) return; const grab = hitAt(event)?.grab; down = { x: event.clientX, y: event.clientY, turn, lean, moved: false, grab }; if (grab?.hold) down.timer = setTimeout(() => { if (down && !down.moved) lift(event, grab); }, 320); });
+  canvas.addEventListener('pointermove', (event) => { if (!down) { canvas.style.cursor = event.pointerType === 'mouse' && hitAt(event) ? 'pointer' : ''; return; } if (held) { held.move?.(groundAt(event), [event.clientX, event.clientY]); invalidate(); return; } const dx = event.clientX - down.x; const dy = event.clientY - down.y; if (!down.moved && Math.hypot(dx, dy) < 8) return; if (!down.moved && down.grab && !down.grab.hold) { lift(event, down.grab); return; } clearTimeout(down.timer); if (!stage.turns) { down.moved = true; return; } if (!down.moved) { down.moved = true; canvas.setPointerCapture(event.pointerId); } turn = THREE.MathUtils.clamp(down.turn - dx * 0.006, -1.2, 1.2); lean = THREE.MathUtils.clamp(down.lean + dy * 0.2, -30, 36); invalidate(); });
+  canvas.addEventListener('pointerup', (event) => { if (held) { const grab = held; const over = hitAt(event, grab); event.used = true; letGo(); grab.drop?.(groundAt(event), over?.key ?? null, [event.clientX, event.clientY]); invalidate(); return; } const tap = down && !down.moved; letGo(); const hit = tap && hitAt(event); if (hit?.run) { event.used = true; hit.run(); } });
+  canvas.addEventListener('pointercancel', () => { const grab = held; letGo(); grab?.cancel?.(); });
 
   const stage = {
     THREE, scene, camera, box, invalidate, zoom(next) { near = next; lens(); },
-    orbit(more, tip) { if (more === undefined) turn = lean = 0; else { turn = THREE.MathUtils.clamp(turn + more, -1.2, 1.2); lean = THREE.MathUtils.clamp(lean + tip, -30, 36); } invalidate(); },
-    spot(x, y, z) { aim(); camera.updateMatrixWorld(); const p = new THREE.Vector3(x, y, z).applyMatrix4(camera.matrixWorldInverse); const v = -p.z * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 2; return [0.5 + p.x / (v * camera.aspect), 0.5 - p.y / v]; },
+    /** La vista pone turns = true si se puede girar e inclinar la cámara (tableros que se recorren). Las demás solo se acercan y se mueven. */
+    turns: false,
+    get holding() { return Boolean(held || (down?.grab && !down.moved)); },
+    /** Orillas en píxeles que tapan los controles. */
+    inset(next) { pad = { ...pad, ...next }; lens(); },
+    /** Lo que hay bajo un punto de la pantalla: {key, point}; null fuera de la mesa. */
+    under(x, y) { const r = canvas.getBoundingClientRect(); if (x < r.left || x > r.right || y < r.top || y > r.bottom) return null; const event = { clientX: x, clientY: y }; return { key: hitAt(event)?.key ?? null, point: groundAt(event) }; },
+    /** La cámara se pone detrás de una pieza y la acompaña mientras se mueve. size: tamaño de una casilla; dir: hacia dónde mira al empezar. leave() la regresa a la mesa. */
+    follow(object, { size = 1, dir, hold = 650 } = {}) {
+      if (calm()) return { leave() {} }; const at = object.getWorldPosition(new THREE.Vector3()); const mine = { object, size, on: true, ground: at.y, last: at.clone(), at: at.clone(), dir: dir ? dir.clone().setY(0).normalize() : at.clone().setY(0).negate().normalize() }; if (!mine.dir.length()) mine.dir.set(0, 0, -1);
+      if (chase) { mine.at = chase.at; } chase = mine; clock = performance.now(); invalidate(); return { leave() { setTimeout(() => { mine.on = false; invalidate(); }, hold); } };
+    },
+    orbit(more, tip) { if (!stage.turns) return; if (more === undefined) turn = lean = 0; else { turn = THREE.MathUtils.clamp(turn + more, -1.2, 1.2); lean = THREE.MathUtils.clamp(lean + tip, -30, 36); } invalidate(); },
+    spot(x, y, z) { aim(); camera.updateMatrixWorld(); const p = new THREE.Vector3(x, y, z).applyMatrix4(camera.matrixWorldInverse); const v = -p.z * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 2; return [0.5 + p.x / (v * camera.aspect) + (pad.left - pad.right) / 2 / (box.clientWidth || 1), 0.5 - p.y / v + (pad.top - pad.bottom) / 2 / (box.clientHeight || 1)]; },
     refresh() { if (closed) return; hits = []; const key = keys.contains(document.activeElement) ? document.activeElement.dataset.k : null; keys.replaceChildren(); onRefresh(); if (key) [...keys.children].find((node) => node.dataset.k === key)?.focus({ preventScroll: true }); invalidate(); },
-    /** Encuadra una mesa de width×depth (y height sobre ella). aspect fija la proporción del lienzo. */
-    frame(next) { view = { ...view, ...next }; if (next.aspect) box.style.aspectRatio = String(next.aspect); const reach = Math.max(view.width, view.depth); sun.position.set(-reach * 0.35, reach * 1.1, reach * 0.3); Object.assign(sun.shadow.camera, { left: -reach * 0.75, right: reach * 0.75, top: reach * 0.75, bottom: -reach * 0.75, near: 0.1, far: reach * 3 }); sun.shadow.camera.updateProjectionMatrix(); invalidate(); },
-    /** Registra algo que se toca. Crea también su botón real para teclado y lectores (data-k). Se vacía en cada refresh. */
-    button(object, { key, label: text, run, disabled = false }) { if (!disabled) hits.push({ object, run }); keys.append(h('button', { type: 'button', 'data-k': key, 'aria-label': text, 'aria-disabled': disabled ? 'true' : undefined, onclick: () => { if (!disabled) run(); } })); },
+    /** Encuadra una mesa de width×depth (y height sobre ella) en el hueco libre de la pantalla. */
+    frame(next) { view = { ...view, ...next }; const reach = Math.max(view.width, view.depth); sun.position.set(-reach * 0.35, reach * 1.1, reach * 0.3); Object.assign(sun.shadow.camera, { left: -reach * 0.75, right: reach * 0.75, top: reach * 0.75, bottom: -reach * 0.75, near: 0.1, far: reach * 3 }); sun.shadow.camera.updateProjectionMatrix(); invalidate(); },
+    /** Registra algo que se toca. Crea también su botón real para teclado y lectores (data-k). Se vacía en cada refresh.
+     *  grab: se arrastra → {hold (hay que mantenerlo presionado), start(punto), move(punto), drop(punto, clave de lo que hay debajo), cancel()}; punto es el lugar en la mesa (y=0) o null. */
+    button(object, { key, label: text, run, disabled = false, grab }) { if (!disabled || grab) hits.push({ object, run: disabled ? null : run, key, grab }); keys.append(h('button', { type: 'button', 'data-k': key, 'aria-label': text, 'aria-disabled': disabled ? 'true' : undefined, onclick: () => { if (!disabled) run(); } })); },
     /** Anima hacia {position, quaternion, scale}. arc levanta la pieza a mitad del camino. */
     tween(object, to, { ms = 420, arc = 0, delay = 0, done } = {}) { if (calm()) { if (to.position) object.position.copy(to.position); if (to.quaternion) object.quaternion.copy(to.quaternion); if (to.scale !== undefined) object.scale.setScalar(to.scale); done?.(); invalidate(); return; } tweens.set(object, { at: performance.now() + delay, ms, arc, done, to, from: { position: object.position.clone(), quaternion: object.quaternion.clone(), scale: object.scale.x } }); invalidate(); },
     /** Color de una variable CSS del tema actual, por ejemplo css('--p0'). */

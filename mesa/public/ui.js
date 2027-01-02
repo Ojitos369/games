@@ -56,6 +56,15 @@ const PATHS = {
   real: '<path d="M12 3v3M4 9l2 1.500M20 9l-2 1.5"/><rect x="6.5" y="10" width="11" height="11" rx="3"/><circle cx="12" cy="15.5" r="1.3" fill="currentColor" stroke="none"/>',
   nest: '<circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.3 2.5 2.5 4.8-5.3"/>',
   person: '<circle cx="12" cy="8" r="4"/><path d="M4.5 20.500c0-4 3.3-6.5 7.5-6.500s7.5 2.5 7.5 6.5"/>',
+  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  rules: '<path d="M6 3.5h10a2 2 0 0 1 2 2V21H7.500A2.500 2.500 0 0 1 5 18.500V4.500a1 1 0 0 1 1-1zM5 18.500A2.500 2.500 0 0 1 7.500 16H18M9 7.500h5M9 11h5"/>',
+  rewind: '<path d="M4 12a8 8 0 1 0 2.5-5.800L4 8.500M4 4v4.500h4.500M12 8v4.500l3 1.500"/>',
+  cards: '<rect x="3.500" y="6.500" width="10" height="14" rx="2" transform="rotate(-8 8.500 13.500)"/><path d="m11 3.800 7.600 1.100a2 2 0 0 1 1.700 2.300l-1.400 9.600a2 2 0 0 1-2 1.700"/>',
+  pieces: '<rect x="3" y="10" width="8" height="11" rx="2"/><rect x="13" y="10" width="8" height="11" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+  flag: '<path d="M6 21V4M6 5c4-2.500 7 2.500 12 0v9c-5 2.500-8-2.500-12 0"/>',
+  grip: '<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="3"/>',
+  camera: '<rect x="3" y="7" width="12" height="11" rx="2.500"/><path d="m15 11 6-3.500v10L15 14"/>',
+  hide: '<path d="m6 9 6 6 6-6"/>', show: '<path d="m6 15 6-6 6 6"/>',
   settings: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
 };
 const PIPS = { 1: [[12, 12]], 2: [[8, 8], [16, 16]], 3: [[8, 8], [12, 12], [16, 16]], 4: [[8, 8], [16, 8], [8, 16], [16, 16]], 5: [[8, 8], [16, 8], [12, 12], [8, 16], [16, 16]], 6: [[8, 7.5], [16, 7.5], [8, 12], [16, 12], [8, 16.5], [16, 16.5]] };
@@ -184,6 +193,17 @@ export function dialog(title, ...content) {
 }
 export function confirmAction(title, name, label, run) {
   const box = dialog(title, h('button', { type: 'button', class: 'btn danger', html: icon(name), onclick: () => { box.close(); run(); } }, h('span', {}, label)));
+}
+/** Menú que cuelga de un botón. items: {icon, label, run, off (motivo por el que no se puede), on (elegido), danger}; los nulos se omiten. */
+let lastMenu = { key: null, at: 0 };
+export function menu(anchor, items) {
+  const key = anchor.dataset.k; if (lastMenu.key === key && performance.now() - lastMenu.at < 250) return; // tocar el botón con el menú abierto lo cierra
+  const box = h('div', { class: 'menu', popover: 'auto', role: 'menu' }, items.filter(Boolean).map((item) => h('button', { type: 'button', role: item.on === undefined ? 'menuitem' : 'menuitemradio', class: item.danger ? 'danger' : undefined, 'data-k': `m-${item.icon}`, 'aria-checked': item.on === undefined ? undefined : String(item.on), 'aria-disabled': item.off ? 'true' : undefined, html: icon(item.icon),
+    onclick: () => { if (item.off) { toast(item.off, true); return; } box.hidePopover(); item.run(); } }, h('span', {}, item.label))));
+  box.addEventListener('toggle', (event) => { if (event.newState === 'closed') { lastMenu = { key, at: performance.now() }; box.remove(); } });
+  box.addEventListener('keydown', (event) => { const way = { ArrowDown: 1, ArrowUp: -1 }[event.key]; if (!way) return; event.preventDefault(); const list = [...box.children]; list.at((list.indexOf(document.activeElement) + way) % list.length).focus(); });
+  hideTip(); document.body.append(box); box.showPopover(); const r = anchor.getBoundingClientRect(); const { clientWidth: w, clientHeight: t } = document.documentElement;
+  box.style.left = `${Math.max(8, Math.min(w - box.offsetWidth - 8, r.left + r.width / 2 < w / 2 ? r.left : r.right - box.offsetWidth))}px`; box.style.top = `${Math.max(8, r.top > t / 2 ? r.top - box.offsetHeight - 8 : Math.min(t - box.offsetHeight - 8, r.bottom + 8))}px`; box.firstElementChild?.focus({ preventScroll: true });
 }
 export const showHistory = (lines) => dialog('Movimientos', h('ol', { class: 'history' }, lines.length ? lines.map((line) => h('li', {}, line)) : h('li', {}, 'Nada todavía')));
 

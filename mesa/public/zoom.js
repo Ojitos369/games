@@ -1,8 +1,9 @@
-// Mover y acercar una mesa, igual en todos los juegos y en las dos vistas.
-// Dedos: dos acercan, mueven y giran (3D); uno mueve cuando está cerca; doble toque acerca o vuelve.
-// Ratón: la rueda acerca hacia el puntero, arrastrar mueve, el botón derecho gira (3D), doble clic acerca o vuelve.
+// Mover y acercar una mesa, igual en todos los juegos.
+// Dedos: dos acercan y mueven; uno mueve cuando está cerca; doble toque acerca o vuelve.
+// Ratón: la rueda acerca hacia el puntero, arrastrar mueve, doble clic acerca o vuelve.
+// Solo donde la vista lo permite (turns3d) dos dedos o el botón derecho giran la cámara.
 import { beforeMount, h, iconButton, toolbar } from './ui.js';
-import { orbit3d, zoom3d } from './tres.js';
+import { holding3d, orbit3d, turns3d, zoom3d } from './tres.js';
 import { MAX, blend, clamp, fit, toward } from './lente.js';
 const NEAR = 2.5; const TWIST = 0.2; // giro de dedos (radianes) que cuenta como intención de girar
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -34,7 +35,7 @@ function gestures(node, zoom, { area, apply, is3d, grab }) {
   node.addEventListener('pointermove', (event) => {
     const now = [event.clientX, event.clientY]; if (event.pointerType === 'mouse' && !event.buttons) { if (fingers.size) { fingers.clear(); busy = false; } spin = null; return; } // se soltó fuera de la ventana
     if (spin?.id === event.pointerId) { orbit3d((spin.at[0] - now[0]) * 0.006, (now[1] - spin.at[1]) * 0.2); spin.at = now; event.stopPropagation(); return; }
-    const old = fingers.get(event.pointerId); if (!old) return; fingers.set(event.pointerId, now); const at = middle();
+    const old = fingers.get(event.pointerId); if (!old) return; fingers.set(event.pointerId, now); if (fingers.size < 2 && holding3d()) { moved = true; return; } const at = middle(); // lleva una pieza: la mesa no se mueve
     if (!busy) {
       if (fingers.size < 2 && (zoom.k === 1 || Math.hypot(at[0] - from.at[0], at[1] - from.at[1]) < 8)) return;
       busy = moved = true; release(); for (const id of fingers.keys()) take(id); if (fingers.size < 2) from = { ...from, at }; // sin salto al empezar
@@ -45,7 +46,7 @@ function gestures(node, zoom, { area, apply, is3d, grab }) {
       if (is3d()) { let turn = angle() - from.angle; turn = Math.atan2(Math.sin(turn), Math.cos(turn)); if (!from.bias && Math.abs(turn) > TWIST) from.bias = Math.sign(turn) * TWIST; if (from.bias) { orbit3d(turn - from.bias - from.spun, 0); from.spun = turn - from.bias; } }
     } else speed = speed.map((value, axis) => value * 0.4 + ((now[axis] - old[axis]) / gap) * 0.6);
     const [vx, vy] = spot(at); const k = clamp(from.spread && spread() ? (from.k * spread()) / from.spread : zoom.k, 1, MAX); const y = from.y - (vy - 0.5) / k; const next = fit(k, from.x - (vx - 0.5) / k, y);
-    put(next); const rest = (y - next.y) * k * area().height; if (fingers.size < 2 && event.pointerType !== 'mouse' && Math.abs(rest) > 1) scrollBy({ top: rest, behavior: 'instant' }); // al llegar al borde sigue la página
+    put(next);
   }, true);
   node.addEventListener('pointerup', end, true); node.addEventListener('pointercancel', (event) => { if (event.isTrusted) end(event); }, true);
   node.addEventListener('click', (event) => { if (moved && event.detail) { moved = false; event.stopPropagation(); event.preventDefault(); } }, true); // arrastrar no es tocar
@@ -76,11 +77,11 @@ const scale = (board, { k, x, y }) => { board.style.transformOrigin = '0 0'; boa
  *  flat(board, zoom) lo aplica en la vista plana; sin él se usa scale. home() da el punto [x, y] al que acerca el botón desde la vista completa. */
 export function frameOf(el, flat, home) {
   let st = frames.get(el); if (st) return st;
-  const zoom = { k: 1, x: 0.5, y: 0.5 }; const node = h('div', { class: 'zoom-view' }); const is3d = () => Boolean(node.firstElementChild?.classList.contains('stage3d')); let out; let near; let key; let aim = null;
+  const zoom = { k: 1, x: 0.5, y: 0.5 }; const node = h('div', { class: 'zoom-view' }); const is3d = () => Boolean(node.firstElementChild?.classList.contains('stage3d')); const spins = () => is3d() && turns3d(); let out; let near; let key; let aim = null;
   const mark = () => { out?.setAttribute('aria-disabled', String(zoom.k <= 1)); near?.setAttribute('aria-disabled', String(zoom.k >= MAX)); };
   const apply = () => { if (!node.firstElementChild) return; node.classList.toggle('near', zoom.k > 1); if (is3d()) zoom3d(zoom); else (flat || scale)(node.firstElementChild, zoom); mark(); };
   const area = () => { const board = node.firstElementChild; if (is3d()) return board.getBoundingClientRect(); if (flat) return node.getBoundingClientRect(); const r = board.getBoundingClientRect(); const { k, x, y } = zoom; const width = r.width / k; const height = r.height / k; return { width, height, left: r.left - (0.5 - x * k) * width, top: r.top - (0.5 - y * k) * height }; };
-  const hands = gestures(node, zoom, { area, apply, is3d, grab() { aim = null; } });
+  const hands = gestures(node, zoom, { area, apply, is3d: spins, grab() { aim = null; } });
   const by = (factor) => { const now = hands.goal; if (now.k <= 1) aim = home?.() || null; const [x, y] = aim || [now.x, now.y]; hands.to(fit(now.k * factor, x, y), 90); };
   st = { node, apply, reset(next) { if (key !== next) { key = next; hands.stop(); Object.assign(zoom, { k: 1, x: 0.5, y: 0.5 }); } },
     /** Pone el tablero recién dibujado al montar, para que las piezas se deslicen desde donde estaban. */

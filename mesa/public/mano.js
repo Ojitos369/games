@@ -1,5 +1,7 @@
-// Mano privada: ordenar y agrupar. Todo ocurre en este dispositivo; nunca se envía al servidor.
-import { h, icon, iconButton, segmented, toolbar } from './ui.js';
+// Mano privada: ordenar, agrupar y arrastrar. Todo ocurre en este dispositivo; nunca se envía al servidor.
+import { h, icon, iconButton, menu, toolbar } from './ui.js';
+import { sortable } from './arrastre.js';
+import { edge } from './marco.js';
 const local = new WeakMap(); const STORE = 'sobremesa-mano';
 const restore = (key) => { try { const saved = JSON.parse(sessionStorage.getItem(STORE)); return saved?.key === key ? saved : null; } catch { return null; } };
 const swap = (list, a, b) => { [list[a], list[b]] = [list[b], list[a]]; };
@@ -26,8 +28,11 @@ export function shift(st, loose, delta, dry = false) {
 }
 export const detach = (st, ids) => { st.groups = st.groups.map((group) => group.filter((id) => !ids.has(id))).filter((group) => group.length); };
 
-/** card(item, edit) crea el botón; edit trae {pressed,onclick} al organizar. Devuelve {hand, bar, editing}. */
-export function organizer(el, { key, items, suit, rank, card, redraw, className }) {
+/** Guarda el orden y los grupos tal como quedaron en pantalla tras arrastrar: desde ahí manda el orden personalizado. */
+export function adopt(st, groups, loose) { st.groups = groups.filter((group) => group.length); st.order = [...loose, ...st.groups.flat()]; st.sort = 'mine'; }
+/** card(item, edit) crea el botón; edit trae {pressed,onclick} al organizar. Cada carta se arrastra para cambiarla de lugar; out(item, x, y) la recibe si se suelta fuera de la mano y over(x, y) avisa mientras va fuera (null al volver).
+ *  Devuelve {hand, order (botón con el menú de orden), bar (herramientas al agrupar, o null), editing}. */
+export function organizer(el, { key, items, suit, rank, card, redraw, className, out, over }) {
   let st = local.get(el);
   if (st?.key !== key) { const saved = restore(key); st = { key, sort: saved?.sort || st?.sort || 'color', groups: saved?.groups || [], order: saved?.order || [], edit: false, sel: new Set() }; local.set(el, st); }
   const byId = new Map(items.map((item) => [item.id, item]));
@@ -41,19 +46,22 @@ export function organizer(el, { key, items, suit, rank, card, redraw, className 
     const node = card(item, st.edit ? { pressed: st.sel.has(item.id), onclick: change(() => { if (!st.sel.delete(item.id)) st.sel.add(item.id); }) } : null);
     // Recién robada: ya va en su lugar; el borde sigue donde iba aunque la mano se redibuje.
     if (st.fresh.has(item.id)) { node.classList.add('fresh'); node.style.setProperty('--since', `${st.fresh.get(item.id) - Date.now()}ms`); }
-    return node;
+    node.dataset.card = item.id; return node;
   };
   const hand = h('div', { class: `${className} own-hand`, role: 'group', 'aria-label': 'Tu mano' },
     st.groups.map((group, index) => h('div', { class: 'hand-group', role: 'group', 'aria-label': `Grupo ${index + 1}` }, group.map((id) => draw(byId.get(id))),
       st.edit && [...st.sel].some((id) => !group.includes(id)) ? h('button', { type: 'button', class: 'meld-add', 'data-k': `hg${index}`, tip: 'Añadir a este grupo', html: icon('plus'), onclick: change(() => { const ids = new Set([...st.sel].filter((id) => !group.includes(id))); st.groups[index] = [...group, ...ids]; st.groups = st.groups.map((list, other) => (other === index ? list : list.filter((id) => !ids.has(id)))).filter((list) => list.length); st.sel.clear(); }) }) : null)),
     loose.map((item, index) => { const node = draw(item); if (index && run(item) !== run(loose[index - 1])) node.classList.add('run-start'); return node; }));
+  const read = (root) => [...root.children].map((node) => node.dataset.card).filter(Boolean);
+  for (const node of hand.querySelectorAll('[data-card]')) sortable(node, { root: hand, item: '[data-card]', done: change(() => adopt(st, [...hand.querySelectorAll('.hand-group')].map(read), read(hand))), over, out: out && ((x, y) => out(byId.get(node.dataset.card), x, y)) });
   const looseIds = loose.map((item) => item.id); const shown = [...st.groups.flat(), ...looseIds];
   const bar = st.edit
     ? toolbar(iconButton('group', 'Agrupar', change(() => { const ids = shown.filter((id) => st.sel.has(id)); detach(st, st.sel); st.groups.push(ids); st.sel.clear(); }), { disabled: !st.sel.size, primary: st.sel.size > 0 }),
       iconButton('ungroup', 'Sacar del grupo', change(() => { detach(st, st.sel); st.sel.clear(); }), { disabled: ![...st.sel].some((id) => grouped.has(id)) }),
       iconButton('left', 'Mover a la izquierda', change(() => shift(st, looseIds, -1)), { disabled: !shift(st, looseIds, -1, true) }), iconButton('right', 'Mover a la derecha', change(() => shift(st, looseIds, 1)), { disabled: !shift(st, looseIds, 1, true) }),
       iconButton('check', 'Listo', change(() => { st.edit = false; st.sel.clear(); }), {}))
-    : toolbar(segmented('Ordenar mano', [{ value: 'color', icon: 'palette', tip: 'Ordenar por color' }, { value: 'number', icon: 'numbers', tip: 'Ordenar por número' }, { value: 'mine', icon: 'order', tip: 'Mi orden' }], st.sort, (value) => { st.sort = value; redraw(); }),
-      iconButton('group', 'Organizar a mano', change(() => { st.edit = true; }), { disabled: !items.length }));
-  return { hand, bar, editing: st.edit };
+    : null;
+  const sorted = (value, name, label) => ({ icon: name, label, on: st.sort === value, run: change(() => { st.sort = value; }) });
+  const order = edge('order', 'Ordenar la mano', (event) => menu(event.currentTarget, [sorted('color', 'palette', 'Por color'), sorted('number', 'numbers', 'Por número'), sorted('mine', 'hand', 'Personalizado'), { icon: 'group', label: 'Agrupar', run: change(() => { st.edit = true; }), off: items.length ? null : 'No tienes nada que agrupar' }]), { disabled: st.edit });
+  return { hand, order, bar, editing: st.edit };
 }

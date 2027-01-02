@@ -19,13 +19,16 @@ function piece(s, id) {
 }
 function spotLabel(spot) { return spot === 'hand' ? 'la mano' : spot === 6 ? 'la salida central' : 'el corral ' + spot; }
 
+/** Fichas por persona que caben en la sala (800 en total, 60 por persona). */
+const maxInitial = (people) => Math.min(60, Math.floor(800 / people));
 export function init(players, free, previous) {
   if (!Array.isArray(players) || players.length < 1) throw Error('La sala necesita al menos un usuario.');
   const clean = players.map((p) => ({ id: String(p.id), name: String(p.name || 'Usuario') }));
+  const initial = Math.min(previous?.initial ?? Math.min(20, Math.floor(60 / clean.length)), maxInitial(clean.length));
   return {
-    game: 'paw', players: clean, board: previous?.board || 'huella',
+    game: 'paw', initial, players: clean, board: previous?.board || 'huella',
     selected: Object.fromEntries(clean.map((p) => [p.id, previous?.selected?.[p.id] || 'gato'])),
-    pieces: clean.flatMap((p,i) => Array.from({length:Math.min(20,Math.floor(60/clean.length))},(_,j)=>({id:'start-'+i+'-'+j, owner:p.id, animal:previous?.selected?.[p.id] || 'gato', spot:'hand'}))), die: null, passes: 0,
+    pieces: clean.flatMap((p,i) => Array.from({length:initial},(_,j)=>({id:'start-'+i+'-'+j, owner:p.id, animal:previous?.selected?.[p.id] || 'gato', spot:'hand'}))), die: null, passes: 0,
     message: 'Elige tu animal y ajusta tus fichas. Todo es libre.',
     history: [], nextPiece: 1
   };
@@ -40,6 +43,11 @@ export function action(s, id, a, players) {
   if (a.type === 'select_animal') {
     if (!isAnimal(a.animal)) throw Error('Animal no válido.');
     begin(s, 'Animal elegido: ' + a.animal + '.'); s.selected[id] = a.animal; for(const f of s.pieces) if(f.owner===id && f.spot==='hand') f.animal=a.animal; return s;
+  }
+  if (a.type === 'deal') { // la misma cantidad para cada persona, todas en la mano
+    if (!Number.isInteger(a.count) || a.count < 1 || a.count > maxInitial(s.players.length)) throw Error('Esa cantidad de fichas no es válida.');
+    begin(s, 'Cada persona empieza con ' + a.count + ' fichas.'); s.initial = a.count;
+    s.pieces = s.players.flatMap((p) => Array.from({ length: a.count }, () => ({ id: 'f' + s.nextPiece++, owner: p.id, animal: selectedAnimal(s, p.id), spot: 'hand' }))); return s;
   }
   if (a.type === 'set_pieces') {
     const owner = a.playerId || id; player(s, owner);
@@ -100,6 +108,6 @@ export function view(s, id) {
   return {
     game: s.game, board: s.board, you: id, players, selected: { ...s.selected },
     pieces: s.pieces.map((p) => ({ ...p })), die: s.die ? { ...s.die } : null,
-    passes: s.passes, message: s.message, canUndo: s.history.length > 0
+    initial: s.initial, maxInitial: maxInitial(s.players.length), passes: s.passes, message: s.message, canUndo: s.history.length > 0
   };
 }
