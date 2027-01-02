@@ -206,3 +206,9 @@ input::placeholder { color: var(--muted); } input:focus { outline: 2.5px solid v
 
 .people li > b { width: 1.4em; text-align: center; color: var(--muted); } .people li { gap: 8px; } .people li .icon-btn { margin: 0 -4px; } .people .active > b { color: var(--accent); }
 .launch { flex-wrap: wrap; } .access > .segmented { justify-self: center; }
+
+.piece-picker { width: min(100%, 380px); margin: auto; }
+.piece-groups { display: flex; padding: 3px; border-radius: 15px; background: var(--surface); border: 1px solid var(--line); margin-bottom: 12px; }
+.piece-groups button { flex: 1 0 auto; padding: 0 5px; min-height: 40px; color: inherit; font-size: clamp(12px,3.5vw,14px); font-weight: 700; border-radius: 12px; }
+.piece-groups [aria-pressed=true] { background: var(--accent); color: var(--on-accent); }
+.piece-picker .animals { max-height: 47dvh; overflow-y: auto; padding: 5px; }

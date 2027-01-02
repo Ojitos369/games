@@ -1,12 +1,20 @@
 import { colibri } from './colibri.js';
-import { cocker } from './cocker.js';
 import { moto } from './moto.js';
 import { carrito } from './carrito.js';
 // Figuras de las fichas: la comparten Cerditos y No te enojes. Base en y=0, cerca de 1 de alto.
 import { THREE, canvasTexture, loadModel } from './escena.js';
 import { emojiOf } from '../fichas.js';
 // Los modelos del usuario (gato, perro) miran a +X; turn los gira hacia el jugador. Las demás ya miran a +Z y traen su color por vértice.
-export const FIGURES = { colibri: { size: .96, turn: -.48 }, cocker: { size: 1, turn: -.2 }, moto: { size: 1, turn: -.48 }, carrito: { size: 1, turn: -.55 }, gato: { color: '#f0923c', size: 1.2, turn: -1.5 }, perro: { color: '#96593a', size: 0.8, turn: -0.85 }, cerdito: { size: 1, turn: 0 }, eevee: { size: 1.05, turn: -.25, painted: true }, casco: { size: 1, turn: 0.5 }, compu: { size: 1, turn: 0.35 } };
+export const FIGURES = { colibri: { size: .96, turn: -.48 },
+  gatoNegro: { size: 1, turn: -.24, painted: true },
+  gatoAtigrado: { size: 1, turn: -.24, painted: true },
+  gatoBlanco: { size: 1, turn: -.24, painted: true },
+  salchichaCanela: { size: 1.15, turn: -.62, painted: true },
+  salchichaNegra: { size: 1.15, turn: -.62, painted: true },
+  gengar: { size: 1, turn: -.24, painted: true },
+  squirtle: { size: 1, turn: -.24, painted: true },
+  cocker: { size: 1, turn: -.24, painted: true },
+  moto: { size: 1, turn: -.48 },carrito: { size: 1, turn: -.55 }, gato: { color: '#f0923c', size: 1.2, turn: -1.5 }, perro: { color: '#96593a', size: 0.8, turn: -0.85 }, cerdito: { size: 1, turn: 0 }, eevee: { size: 1.05, turn: -.25, painted: true }, casco: { size: 1, turn: 0.5 }, compu: { size: 1, turn: 0.35 } };
 const ball = (r, ...cut) => new THREE.SphereGeometry(r, 24, 16, ...cut); const box = (x, y, z) => new THREE.BoxGeometry(x, y, z); const tube = (top, bottom, height, sides = 20) => new THREE.CylinderGeometry(top, bottom, height, sides);
 const FRONT = Math.PI / 2; // en una esfera, el ángulo que mira a +Z
 /** Une primitivas en una sola malla con color por vértice. add(geometría, color, lugar, escala, [giroX, giroZ, giroY]). */
@@ -19,7 +27,7 @@ function build(draw) {
   merged.setAttribute('color', new THREE.BufferAttribute(colors, 3)); return merged;
 }
 const SHAPES = {
-  colibri, cocker, moto, carrito,
+  colibri, moto, carrito,
   cerdito(add) {
     const pink = '#f29bb0'; const deep = '#dd7390'; const dark = '#2b1a20';
     add(ball(0.36), pink, [0, 0.4, -0.08], [1, 0.92, 1.1]); add(ball(0.29), pink, [0, 0.66, 0.2]);

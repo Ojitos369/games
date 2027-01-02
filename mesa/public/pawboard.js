@@ -22,7 +22,27 @@ export function boardDialog(current, onpick) {
 export function pawBoard({ el, ...model }) { const frame = frameOf(el); frame.reset(model.variant); return frame.show(board3d(el, 'huella', model, 'Tablero')); }
 export const die = (value, tip, onclick, disabled) => h('button', { type: 'button', class: `die${value ? '' : ' idle'}`, 'data-k': 'die', tip, 'aria-label': value ? `${tip}. Salió ${value}` : tip, html: dieFace(value), 'aria-disabled': disabled ? 'true' : undefined, onclick: disabled ? undefined : onclick });
 /** plain: nombre de la opción sin figura (null), que va al principio; blank: su dibujo. */
-export const animalPicker = (value, onpick, plain, blank = h('i', { class: 'race-dot' })) => h('div', { class: 'animals', role: 'group', 'aria-label': 'Tu ficha' }, [...(plain ? [{ id: null, name: plain }] : []), ...ANIMALS, ...(emojiOf(value) ? [animalOf(value)] : [])].map((animal) => h('button', { type: 'button', tip: animal.name, 'data-k': animal.id || 'peon', 'aria-pressed': String((value ?? null) === animal.id), onclick: () => onpick(animal.id) }, animal.id ? animalIcon(animal.id) : blank)),
-  h('button', { type: 'button', tip: 'Elegir un emoji', 'data-k': 'emoji', class: 'more-emoji', onclick: () => emojiDialog((emoji) => onpick(emojiId(emoji))) }, '😀', h('i', { html: icon('plus') })));
+const groupOf = id => emojiOf(id) ? 'Emojis' : ['eevee', 'gengar', 'squirtle'].includes(id) ? 'Pokes' :
+  ['casco', 'compu', 'moto', 'carrito'].includes(id) ? 'Ítems' : 'Animales';
+export function animalPicker(value, onpick, plain, blank = h('i', { class: 'race-dot' })) {
+  const tabs = h('div', { class: 'piece-groups', role: 'group', 'aria-label': 'Tipo de ficha' });
+  const grid = h('div', { class: 'animals', role: 'group', 'aria-label': 'Tu ficha' });
+  const select = group => {
+    for (const button of tabs.children) button.setAttribute('aria-pressed', String(button.textContent === group));
+    const items = ANIMALS.filter(item => groupOf(item.id) === group);
+    if (group === 'Animales' && plain) items.unshift({ id: null, name: plain });
+    if (group === 'Emojis') {
+      const recent = new Set([emojiOf(value), '😀', '😎', '🤩', '👻', '👾', '🔥', '❤️', '🌈']);
+      for (const emoji of recent) if (emoji) items.push(animalOf(emojiId(emoji)));
+    }
+    grid.replaceChildren(...items.map(item => h('button', { type: 'button', tip: item.name, 'data-k': item.id || 'peon',
+      'aria-pressed': String((value ?? null) === item.id), onclick: () => onpick(item.id) }, item.id ? animalIcon(item.id) : blank)));
+    if (group === 'Emojis') grid.append(h('button', { type: 'button', tip: 'Elegir un emoji', 'data-k': 'emoji', class: 'more-emoji',
+      onclick: () => emojiDialog(emoji => onpick(emojiId(emoji))) }, '😀', h('i', { html: icon('plus') })));
+  };
+  for (const label of ['Animales', 'Pokes', 'Ítems', 'Emojis']) tabs.append(h('button', { type: 'button', onclick: () => select(label) }, label));
+  select(groupOf(value));
+  return h('div', { class: 'piece-picker' }, tabs, grid);
+}
 /** Diálogo para elegir la ficha propia: modelos y emojis. */
 export function figureDialog(value, onpick, plain, blank) { const box = dialog('Elige tu ficha', animalPicker(value, (id) => { box.close(); onpick(id); }, plain, blank)); }

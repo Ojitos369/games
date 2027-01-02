@@ -1,5 +1,12 @@
 // Fichas con forma que se eligen en Cerditos y en No te enojes. Sin DOM: lo usan el servidor y el cliente.
 export const ANIMALS = [
+  { id: 'gatoNegro', name: 'Gato negro', src: './huella/gatoNegro.png' },
+  { id: 'gatoAtigrado', name: 'Gato atigrado', src: './huella/gatoAtigrado.png' },
+  { id: 'gatoBlanco', name: 'Gato blanco', src: './huella/gatoBlanco.png' },
+  { id: 'salchichaCanela', name: 'Salchicha canela', src: './huella/salchichaCanela.png' },
+  { id: 'salchichaNegra', name: 'Salchicha negra y fuego', src: './huella/salchichaNegra.png' },
+  { id: 'gengar', name: 'Gengar', src: './huella/gengar.png' },
+  { id: 'squirtle', name: 'Squirtle', src: './huella/squirtle.png' },
   { id: 'gato', name: 'Gato', src: './huella/gato.png' }, { id: 'perro', name: 'Perro salchicha', src: './huella/perro.png' }, { id: 'cerdito', name: 'Cerdito', emoji: '🐷' },
   { id: 'eevee', name: 'Eevee', src: './huella/eevee.png' },
   { id: 'casco', name: 'Casco de moto', src: './huella/casco.png' }, { id: 'compu', name: 'Compu', src: './huella/compu.png' },
