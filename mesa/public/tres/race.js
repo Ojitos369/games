@@ -10,7 +10,7 @@ const SIZE = 0.37; // radio de un peón solo
 const LIFT = 0.3; // altura del peón elegido
 const TRIP = 900; // duración máxima de un recorrido
 const HOPS = 12; // saltos visibles como mucho; en tramos más largos se brincan casillas
-const PACE = 230; const WALK = 17; // con la cámara detrás: milisegundos por salto y saltos como mucho (4 s)
+const PACE = 230; const LONGEST = 4000; const WALK = 50; // con la cámara detrás: milisegundos por salto, por recorrido y saltos como mucho
 const COME = 420; const STAY = 700; // lo que la ficha espera a la cámara al salir y lo que la cámara se queda al llegar
 const SINK = 0.6; // la cámara apunta más abajo que la ficha: así queda sobre el dado y no detrás
 const SIDEWAYS = ['moto', 'carrito', 'colibri', 'gato', 'perro']; // modelos que miran a +X; los demás, a +Z
@@ -56,8 +56,7 @@ export function create(stage) {
     const zones = new Map([...map.ring.map((place, cell) => [`p${cell}`, zone(place)]), ...g.players.flatMap((player, index) => map.lanes[player.arm].map((place, step) => [`l${index}-${step}`, zone(place)]))]);
     const drop = ring(0.47, 0.07);
     board = { body, drop, track, cells, homes, slots, arrows, goal, check, targets: [], goalTarget, zones, paints: g.players.map(() => stage.material(0xffffff, { roughness: 0.42 })), pawn: pawnGeometry(), foot: new THREE.CylinderGeometry(1, 1.08, 0.36, 40).translate(0, 0.18, 0), halo: new THREE.TorusGeometry(1.2, 0.17, 10, 40).rotateX(Math.PI / 2).translate(0, 0.1, 0) };
-    // En tres cuartos las esquinas del tablero quedan vacías: se encuadra un poco por dentro para verlo más grande.
-    stage.frame({ width: half * (map.square ? 1.86 : 1.66), depth: half * 2, height: 0.3, tilt: 60, y: half * -0.17 });
+    stage.frame({ width: half * (map.square ? 1.94 : 1.92), depth: half * 2, height: 0.3, tilt: 60, y: half * -0.17 });
   }
   function paint({ g }) {
     const tint = stage.css('--bg'); const now = tint.r * 0.3 + tint.g * 0.59 + tint.b * 0.11 < 0.22; const colors = g.players.map((player) => player.color).join() + tint.getHexString(); if (now === dark && colors === chosen) return; dark = now; chosen = colors;
@@ -91,7 +90,7 @@ export function create(stage) {
   function hop(pawn, delay = 0) {
     while (pawn.route.length > 1 && (pawn.until - performance.now()) / pawn.route.length < 50) pawn.route.shift(); // equipo lento: brinca casillas
     const next = pawn.route.shift(); if (!next) { arrive(pawn); return; } const left = pawn.route.length + 1; const from = pawn.node.position; const far = from.distanceTo(next); const ms = Math.max(16, Math.min(left === 1 && far > 1.6 ? 520 : pawn.ride ? PACE : 170, (pawn.until - performance.now()) / left));
-    stage.tween(pawn.node, { position: next, scale: left === 1 ? pawn.size : SIZE, quaternion: left === 1 && !pawn.ride ? pawn.face : facing(pawn.figure, next.x - from.x, next.z - from.z, pawn.ride) }, { ms, delay, arc: Math.min(1.8, 0.3 + far * 0.22), done: () => hop(pawn) });
+    stage.tween(pawn.node, { position: next, scale: left === 1 ? pawn.size : SIZE, quaternion: left === 1 && !pawn.ride ? pawn.face : facing(pawn.figure, next.x - from.x, next.z - from.z, pawn.ride) }, { ms, delay, arc: Math.min(pawn.ride ? 0.6 : 1.8, 0.3 + far * 0.22), done: () => hop(pawn) });
   }
   const settle = (pawn, ms) => stage.tween(pawn.node, { position: pawn.at, scale: pawn.size, quaternion: pawn.face }, { ms, done: () => arrive(pawn) });
   const leave = (pawn) => { clearTimeout(pawn.timer); pawn.ride?.leave(); pawn.ride = null; };
@@ -101,7 +100,7 @@ export function create(stage) {
   function walk(model, pawn, player, from, to) {
     const ride = follows() && to > from && to > 0; pawn.route = [...steps(model, player, from, to, ride ? WALK : HOPS), pawn.at]; if (!ride) leave(pawn);
     clearTimeout(pawn.timer); const wait = ride && !pawn.ride ? COME : 0; if (wait) { const way = pawn.route[0].clone().sub(pawn.node.position); const { node } = pawn; node.add(pawn.aim ||= new THREE.Object3D()); pawn.aim.position.y = (TOP.cell - SINK - node.position.y) / node.scale.x; pawn.ride = stage.follow(pawn.aim, { size: 1.1, dir: way, hold: 0 }); }
-    const ms = ride ? wait + pawn.route.length * PACE : TRIP; pawn.until = performance.now() + ms; model.busy(ms + (ride ? STAY + 500 : 0)); hop(pawn, wait);
+    const ms = ride ? wait + Math.min(LONGEST, pawn.route.length * PACE) : TRIP; pawn.until = performance.now() + ms; model.busy(ms + (ride ? STAY + 500 : 0)); hop(pawn, wait);
   }
 
   /** Destino de una ficha suelta en un punto de la mesa: {pos, at, size}, o null si no hay nada cerca. */
@@ -144,7 +143,7 @@ export function create(stage) {
       const node = new THREE.Group(); const body = new THREE.Mesh(board.pawn, board.paints[player]); body.castShadow = body.receiveShadow = true; const halo = new THREE.Mesh(board.halo, mark); node.add(body, halo); node.position.copy(at); node.scale.setScalar(size); node.quaternion.copy(face); scene.add(node);
       pawn = { node, body, halo, figure: null, pos, at, size, face, route: [] }; pawns.set(id, pawn);
     } else {
-      const from = pawn.pos; const moved = from !== pos; const still = !moved && pawn.at.equals(at) && pawn.size === size && pawn.face.equals(face); Object.assign(pawn, { pos, at, size, face }); dress(pawn, model.g.players[player].figure);
+      const from = pawn.pos; const moved = from !== pos; const still = !moved && pawn.at.equals(at) && pawn.size === size && pawn.face.equals(face); Object.assign(pawn, { pos, at, size, face });
       if (moved) { const dropped = pawn.dropped === pos; pawn.dropped = undefined; if (pawn.held) leave(pawn); else if (dropped) settle(pawn, 200); else walk(model, pawn, player, from, pos); } // la que solté yo ya está ahí
       else if (!still && !pawn.held && pawn.dropped === undefined) { if (pawn.route.length) pawn.route[pawn.route.length - 1] = at; else settle(pawn, 220); }
     }
