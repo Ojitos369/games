@@ -178,12 +178,12 @@ function playing(st) {
   const about = g.free && !ctx.watch ? rival : Object.keys(g.said || {}).sort((a, b) => g.said[b].at - g.said[a].at)[0]; const said = g.said?.[about];
   const hit = plays && g.free && said?.correct && said.by === ctx.id && st.seen !== said.at; const next = g.host === ctx.id ? iconButton('restart', 'Siguiente ronda', () => ctx.send({ type: 'next' }), { primary: true, label: 'Siguiente ronda' }) : null;
   const result = (title, card, id) => [h('h2', {}, title), h('div', { class: `${faceClass(card)} face-big` }, front(card)), h('p', {}, `${id === ctx.id ? 'Eras' : `${nameOf(id)} era`} ${card.name}`)];
-  const winner = g.winner; const say = sayAt(said ? saidNode(said, about, g, ctx.id) : null);
+  const winner = g.winner; const say = sayAt(said && !asked && !winner && !hit ? saidNode(said, about, g, ctx.id) : null);
   const swap = () => { const node = edge('users', `Tablero de ${nameOf(rival)}: cambiar de rival`, (event) => menu(event.currentTarget, rivals.map((player) => ({ icon: 'person', label: player.name, on: player.id === rival, run: () => look(player.id) }))), { badge: '⇄' }); node.querySelector('.ico').replaceWith(avatar(g.players[seat(rival)], seat(rival))); return node; };
   const own = () => (st.hush ? edge('eye', 'Ver tu personaje', () => { st.hush = false; draw(st); }) : h('button', { type: 'button', class: `edge face-mine${secret.image ? '' : ' word'}`, 'data-k': 'i-eye', tip: `Tu personaje: ${secret.name}. Toca para ocultarlo`, onclick: () => { st.hush = true; draw(st); } }, front(secret)));
   const up = discarded.length ? null : st.cleared[rival]; const lift = (list) => ctx.send({ type: 'discards', rivalId: rival, cards: list });
   const close = (event) => event.currentTarget.closest('dialog').close();
-  hud(el, ctx, { frame, players: g.players, turn: active ? ctx.turn : null, winner: winner?.id, ...say, ...(asked ? { call: h('div', { class: 'question' }, h('p', {}, h('b', {}, `${nameOf(asked.by)}: `), asked.text),
+  hud(el, ctx, { frame, players: g.players, turn: active ? undefined : null, winner: winner?.id, ...say, ...(asked ? { call: h('div', { class: 'question' }, h('p', {}, h('b', {}, `${nameOf(asked.by)}: `), asked.text),
       h('div', { class: 'answers' }, ['Sí', 'No', 'Tal vez', 'No sé'].map((answer) => h('button', { type: 'button', class: 'btn', 'data-k': answer, onclick: () => ctx.send({ type: 'answer', questionId: asked.id, answer }) }, answer)))) } : null),
     badge: (player) => (player.id === rival && !choosing ? h('span', { class: 'face-looking', html: icon('eye'), 'data-tip': 'Ves su tablero' }) : null),
     detail: (player) => (player.id === ctx.id

@@ -291,7 +291,6 @@ export function create(stage) {
     const gridW = (cols - 1) * COL_STEP + CW;
     const width = gridW + TRAY_PAD_X * 2;
     const depth = (rows - 1) * ROW_STEP + BACK_PAD + FRONT_LIP + TRAY_RIM * 2 + PLATE;
-    const height = BASE_H + (rows - 1) * STEP_H + HINGE_Y + CH * Math.cos(UP_ROT);
     const zBackEdge = -depth / 2;
     const zHingeRow0 = zBackEdge + TRAY_RIM + BACK_PAD;
 
@@ -307,7 +306,7 @@ export function create(stage) {
       slots.push({ x, y, z, row, col });
     }
 
-    return { cols, rows, width, depth, height, zBackEdge, zHingeRow0, slots };
+    return { cols, rows, width, depth, zBackEdge, zHingeRow0, slots };
   }
 
   function clearTrayOwnGeos() {
@@ -402,7 +401,7 @@ export function create(stage) {
   /** Letrero del frente con el color de la persona. */
   let plate = null; let plateKey = '';
   function setPlate(next, { width, depth }) {
-    const wide = Math.min(width - 0.5, 7.5); const fill = next && `#${stage.css(`--p${next.seat % 12}`).getHexString()}`; const key = next ? `${next.text}|${fill}|${wide}|${depth}` : '';
+    const wide = Math.min(width - 0.5, 5.2); const fill = next && `#${stage.css(`--p${next.seat % 12}`).getHexString()}`; const key = next ? `${next.text}|${fill}|${wide}|${depth}` : '';
     if (key === plateKey) return; plateKey = key; if (plate) { plate.material.map.dispose(); stage.free(plate); plate = null; } if (!next) return;
     const map = canvasTexture(null, Math.round(wide * 128), 102, (ctx, w, h) => {
       roundRectPath(ctx, 0, 0, w, h, 34); ctx.fillStyle = fill; ctx.fill(); let size = 66; const font = () => { ctx.font = `800 ${size}px system-ui, sans-serif`; }; font(); while (size > 24 && ctx.measureText(next.text).width > w - 60) { size -= 2; font(); }
@@ -515,7 +514,8 @@ export function create(stage) {
       clearTrayOwnGeos();
       rebuildTray(layout);
 
-      stage.frame({ width: layout.width, depth: layout.depth, height: layout.height * 0.9, tilt: innerHeight > innerWidth ? 44 : 50, y: layout.height * 0.42 });
+      const top = BASE_H + (layout.rows - 1) * STEP_H + 0.3; // la orilla de atrás: desde la cámara, las tarjetas de esa fila no la rebasan
+      stage.frame({ width: layout.width, depth: layout.depth, height: top, tilt: innerHeight > innerWidth ? 44 : 50, y: top * 0.4 });
     }
     setPlate(model.plate, layout);
 
