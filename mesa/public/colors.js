@@ -54,7 +54,7 @@ export function render(el, g, ctx) {
     card: (card, edit) => { const ok = Boolean(edit) || canPlay(card); const props = cardProps(card);
       return h('button', { ...props, type: 'button', class: `${props.class}${ok ? '' : ' dim'}`, 'data-k': card.id, 'data-m': card.id, 'aria-pressed': edit ? String(edit.pressed) : undefined, 'aria-disabled': ok ? undefined : 'true', onclick: edit ? edit.onclick : () => ok && play(card) }, h('b', {}, corner(card))); },
     over: (x, y) => landing.lift?.(x !== null && Boolean(onTable(x, y))),
-    out: (card, x, y) => { const at = onTable(x, y); if (!at) return; if (!canPlay(card)) { toast(!live || myTurn || g.free ? 'Esa carta no se puede jugar ahora' : 'No es tu turno', true); return; } landing.at = at; play(card); } });
+    out: (card, x, y) => { const at = onTable(x, y); if (!at) return; if (!canPlay(card)) { toast(!live || myTurn || (ctx.free && !ctx.turns) ? 'Esa carta no se puede jugar ahora' : 'No es tu turno', true); return; } landing.at = at; play(card); } });
   mine.hand.style.setProperty('--n', g.hand.length); if (g.hand.length > 8 && !mine.hand.querySelector('.hand-group')) { mine.hand.classList.add('two'); mine.hand.style.setProperty('--cols', Math.ceil(g.hand.length / 2)); }
   const own = live && [1, 2].includes(g.hand.length) && !said(ctx.id); const silent = live ? ctx.players.filter((player) => player.id !== ctx.id && count(player) === 1 && !said(player.id) && !benched.has(player.id)) : [];
   const act = (key, text, action, primary) => h('button', { type: 'button', class: `btn${primary ? ' primary' : ''}`, 'data-k': key, onclick: () => ctx.send(action) }, text);
