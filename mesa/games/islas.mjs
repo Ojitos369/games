@@ -143,13 +143,14 @@ function rob(s, p, from) {
 }
 function settle(s) { // premios y victoria: solo se gana en el propio turno
   prizes(s);
-  if (s.free) { s.winner = active(s).find((p) => pointsOf(s, p) >= s.target)?.id ?? null; return; }
+  if (s.free) { s.victims = s.victims.filter((id) => total(person(s, id).cards) > 0); s.loot = s.loot && s.victims.length > 0; s.winner = active(s).find((p) => pointsOf(s, p) >= s.target)?.id ?? null; return; }
   if (s.winner || ['place', 'special'].includes(s.phase)) return;
   const p = person(s, s.turn); if (p && !p.out && pointsOf(s, p) >= s.target) win(s, p);
 }
 function win(s, p) { s.winner = p.id; s.phase = 'won'; s.offer = null; say(s, `${p.name} ganó la partida`); }
 const roster = (s) => s.players.map((p) => p.id);
-function sortPlayers(s, ids) { s.players.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)); }
+/** Quien ya salió de la sala no viene en ids: queda al final. */
+function sortPlayers(s, ids) { const at = (p) => (ids.includes(p.id) ? ids.indexOf(p.id) : ids.length); s.players.sort((a, b) => at(a) - at(b)); }
 
 // --- Acciones ---
 const host = (s, id) => need(s.host === id, 'Solo la persona anfitriona puede cambiar eso');
@@ -159,7 +160,7 @@ function putPiece(s, p, kind, at) { if (kind === 'road') s.edges[at] = p.id; els
 function playCard(s, p, a) {
   const kind = a.card; need(Object.hasOwn(DEV, kind) && kind !== 'point', 'Carta desconocida');
   const index = p.dev.findIndex((card) => card.k === kind && (s.free || !card.fresh)); need(index >= 0, p.dev.some((card) => card.k === kind) ? 'Esa carta es nueva: juégala en otro turno' : 'No tienes esa carta');
-  let cards; if (kind === 'plenty') { cards = bundle(a.cards); need(total(cards) === Math.min(2, total(s.bank)), 'Elige dos recursos'); need(covers(s.bank, cards), 'El banco no tiene esos recursos'); } if (kind === 'monopoly') resource(a.res);
+  let cards; if (kind === 'plenty') { cards = bundle(a.cards, true); need(total(cards) === Math.min(2, total(s.bank)), 'Elige dos recursos'); need(covers(s.bank, cards), 'El banco no tiene esos recursos'); } if (kind === 'monopoly') resource(a.res);
   p.dev.splice(index, 1); s.used.push(kind); s.played = true; tell(s, { type: 'dev', id: p.id, kind }); say(s, `${p.name} jugó ${DEV[kind]}`);
   if (kind === 'knight') { p.knights += 1; if (!s.free) toRobber(s, s.phase); }
   if (kind === 'roads' && !s.free) { const back = s.phase; s.phase = 'roads'; s.roadsLeft = Math.min(2, left(s, p.id, 'road')); s.back = back; if (!s.roadsLeft || !spots(s, p.id).road.length) { s.phase = back; s.roadsLeft = 0; } }
@@ -191,7 +192,7 @@ function freeAction(s, p, a) {
     case 'take': { const cards = bundle(a.cards); need(covers(s.bank, cards), 'El banco no tiene esos recursos'); save(); shift(s.bank, p.cards, cards); tell(s, { type: 'take', id: p.id, cards }); say(s, `${p.name} tomó ${says(cards)}`); return; }
     case 'return': { const cards = bundle(a.cards); need(covers(p.cards, cards), 'No tienes esos recursos'); save(); pay(s, p, cards); say(s, `${p.name} devolvió ${says(cards)}`); return; }
     case 'give': { const cards = bundle(a.cards); const to = person(s, a.to); need(to && to !== p && !to.out, 'Elige a otra persona'); need(covers(p.cards, cards), 'No tienes esos recursos'); save(); shift(p.cards, to.cards, cards); tell(s, { type: 'move', from: p.id, to: to.id, cards }); say(s, `${p.name} le dio ${says(cards)} a ${to.name}`); return; }
-    case 'bank': { const before = { ...p.cards }; const held = { ...s.bank }; bankTrade(s, p, a); const now = [p.cards, s.bank]; p.cards = before; s.bank = held; save(); [p.cards, s.bank] = now; return; }
+    case 'bank': { const give = bundle(a.give); const get = bundle(a.get); need(covers(p.cards, give), 'No tienes esos recursos'); need(RES.every((r) => s.bank[r] + give[r] >= get[r]), 'El banco no tiene esos recursos'); save(); pay(s, p, give); shift(s.bank, p.cards, get); tell(s, { type: 'take', id: p.id, cards: get }); say(s, `${p.name} cambió ${says(give)} por ${says(get)}`); return; } // sin tipo de cambio: lo acuerda la mesa
     default: fail('Acción desconocida');
   }
 }

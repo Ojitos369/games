@@ -1,5 +1,5 @@
 // Catán: mesa 3D o plana, mano y acciones. El motor dice qué lugares valen (g.spots); aquí se eligen tocando la isla.
-import { avatar, dialog, dieFace, h, icon, iconButton, mount, ownAvatar, showHistory, stepper, tint } from './ui.js';
+import { avatar, dialog, dieFace, h, icon, iconButton, mount, ownAvatar, showHistory, stepper, table, tint } from './ui.js';
 import { ART, COST, DEV, LAND, RES, TONE, islandMap, pipsOf } from './tres/islas-mapa.js';
 import { board3d } from './tres.js';
 import { frameOf } from './zoom.js';
@@ -51,7 +51,7 @@ function flatBoard(st, model) {
   const { map, g, spots } = model; const key = JSON.stringify([g.hexes, g.ports]); const reach = (Math.sqrt(3) * map.n + 2.2) * S;
   if (!st.svg || st.paper !== key) {
     st.svg = document.createElementNS(NS, 'svg'); st.svg.setAttribute('class', 'isl-flat'); st.svg.setAttribute('role', 'group'); st.svg.setAttribute('aria-label', 'Isla'); st.svg.append(group(paper(map, g)), group('')); st.paper = key; st.drawn = null;
-    st.svg.addEventListener('click', (event) => { const at = new DOMPoint(event.clientX, event.clientY).matrixTransform(st.svg.getScreenCTM().inverse()); let best = null; let least = 80; for (const spot of st.model.spots) { const [x, z] = where(st.model.map, spot); const far = Math.hypot(at.x - x * S, at.y - z * S); if (far < (spot.t === 'hex' ? 95 : least)) { least = far; best = spot; } } best?.run(); });
+    st.svg.addEventListener('click', (event) => { const at = new DOMPoint(event.clientX, event.clientY).matrixTransform(st.svg.getScreenCTM().inverse()); let best = null; let least = st.model.spots[0]?.t === 'hex' ? 95 : 80; for (const spot of st.model.spots) { const [x, z] = where(st.model.map, spot); const far = Math.hypot(at.x - x * S, at.y - z * S); if (far < least) { least = far; best = spot; } } best?.run(); });
   }
   st.model = model; st.reach = reach; const layer = st.svg.lastChild; const nodes = []; const now = new Set(); const index = (id) => g.players.findIndex((p) => p.id === id);
   const put = (k, kind, id, x, z, turn = 0) => { now.add(`${k}${kind}`); const node = group(`<g class="isl-piece">${pieceShape(kind)}</g>`, { transform: `translate(${point(x)} ${point(z)}) rotate(${(-turn * 180) / Math.PI})`, style: tint(index(id)) }); if (st.drawn && !st.drawn.has(`${k}${kind}`)) node.firstChild.classList.add('new'); nodes.push(node); };
@@ -97,13 +97,15 @@ const picker = (title, cards, limit, note, redraw) => h('section', { class: 'isl
   h('button', { type: 'button', class: `isl-card${cards[r] ? ' on' : ''}`, style: `--c:${TONE[r]}`, 'data-k': `${title}+${r}`, 'aria-label': `${title}: añadir ${r}`, 'aria-disabled': cards[r] >= limit(r) ? 'true' : undefined, onclick: () => { if (cards[r] < limit(r)) { cards[r] += 1; redraw(); } } }, h('i', { html: art(r) }), h('b', {}, String(cards[r]))),
   note ? h('small', {}, note(r)) : null, h('button', { type: 'button', class: 'isl-less', html: icon('minus'), 'data-k': `${title}-${r}`, 'aria-label': `${title}: quitar ${r}`, 'aria-disabled': cards[r] ? undefined : 'true', onclick: () => { if (cards[r]) { cards[r] -= 1; redraw(); } } })))));
 const zero = () => Object.fromEntries(RES.map((r) => [r, 0]));
+/** Libre «Por turnos»: le toca a otra persona en la sala. */
+const waits = (g, ctx) => g.free && Boolean(table.turn) && table.turn !== ctx.id;
 function trade(g, ctx) {
   const give = zero(); const get = zero(); const body = h('div', { class: 'isl-trade' }); const box = dialog(g.free ? 'Recursos' : 'Comerciar', body); const others = g.players.filter((p) => p.id !== ctx.id && !p.out);
-  const go = (...actions) => { box.close(); actions.forEach((action) => ctx.send(action)); };
+  const go = (action) => { box.close(); ctx.send(action); }; const wait = waits(g, ctx);
   const redraw = () => {
     const out = total(give); const back = total(get); const fair = out && back && RES.every((r) => give[r] % g.rates[r] === 0) && RES.reduce((sum, r) => sum + give[r] / g.rates[r], 0) === back;
-    mount(body, picker('Doy', give, (r) => (get[r] && !g.free ? 0 : g.cards[r]), (r) => (g.free ? `${g.cards[r]}` : `${g.rates[r]}:1`), redraw), picker('Recibo', get, (r) => (give[r] && !g.free ? 0 : g.free ? g.bank[r] : 19), null, redraw),
-      g.free ? h('div', { class: 'isl-row' }, button('bank', 'primary', 'Devolver y tomar del banco', () => go(...(out ? [{ type: 'return', cards: only(give) }] : []), ...(back ? [{ type: 'take', cards: only(get) }] : [])), icon('home'), 'Banco', !out && !back), others.map((p) => h('button', { type: 'button', class: 'isl-btn', 'data-k': `to-${p.id}`, tip: `Darle a ${p.name}`, 'aria-disabled': out && !back ? undefined : 'true', onclick: () => { if (out && !back) go({ type: 'give', to: p.id, cards: only(give) }); } }, avatar(p, g.players.indexOf(p)), h('span', {}, p.name))))
+    mount(body, picker('Doy', give, (r) => (get[r] && !g.free ? 0 : g.cards[r]), (r) => (g.free ? `${g.cards[r]}` : `${g.rates[r]}:1`), redraw), picker('Recibo', get, (r) => (give[r] && !g.free ? 0 : g.free ? g.bank[r] : g.size === 3 ? 38 : 19), null, redraw),
+      g.free ? h('div', { class: 'isl-row' }, button('bank', 'primary', wait ? 'Devolver al banco; tomar, en tu turno' : 'Devolver y tomar del banco', () => go(out && back ? { type: 'bank', give: only(give), get: only(get) } : out ? { type: 'return', cards: only(give) } : { type: 'take', cards: only(get) }), icon('home'), 'Banco', wait ? !out || back : !out && !back), others.map((p) => h('button', { type: 'button', class: 'isl-btn', 'data-k': `to-${p.id}`, tip: `Darle a ${p.name}`, 'aria-disabled': out && !back ? undefined : 'true', onclick: () => { if (out && !back) go({ type: 'give', to: p.id, cards: only(give) }); } }, avatar(p, g.players.indexOf(p)), h('span', {}, p.name))))
         : h('div', { class: 'isl-row' }, button('bank', fair ? 'primary' : '', 'Cambiar con el banco', () => go({ type: 'bank', give: only(give), get: only(get) }), icon('home'), 'Banco', !fair || !covers(g.bank, get)), others.length ? button('offer', out && back && !fair ? 'primary' : '', 'Ofrecer a los demás', () => go({ type: 'offer', give: only(give), get: only(get) }), icon('users'), 'Ofrecer', !out || !back) : null));
   };
   redraw();
@@ -123,7 +125,7 @@ const WAIT = { place: (g) => (g.step === 'town' ? 'elige su pueblo' : 'elige su 
 export function render(el, g, ctx) {
   let st = local.get(el); if (!st) { st = { tool: null, pay: false, drop: zero(), link: {} }; local.set(el, st); st.frame = frameOf(el, magnify(st)); }
   const map = islandMap(g.size); const me = g.players.findIndex((p) => p.id === ctx.id); const own = ctx.watch || me < 0 || g.players[me].out ? null : g.players[me]; const name = (id) => g.players.find((p) => p.id === id)?.name || ''; const over = Boolean(g.winner) && !g.free;
-  const mine = own && !over && (g.free || g.turn === ctx.id); const again = () => render(el, st.last[0], st.last[1]); st.last = [g, ctx]; const send = (action) => { st.tool = null; ctx.send(action); }; st.frame.reset(`${g.size}`);
+  const mine = own && !over && (g.free ? !waits(g, ctx) : g.turn === ctx.id); const again = () => render(el, st.last[0], st.last[1]); st.last = [g, ctx]; const send = (action) => { st.tool = null; ctx.send(action); }; st.frame.reset(`${g.size}`);
   const owed = own && g.owed[ctx.id] && !over ? g.owed[ctx.id] : 0; if (!owed) st.drop = zero();
 
   // Qué se pone al tocar la isla: solo lo de la fase, o la herramienta elegida.
@@ -138,7 +140,7 @@ export function render(el, g, ctx) {
   const model = { variant: String(g.size), g, map, me: Math.max(0, me), spots, shape, roll, link: st.link };
   const board = ctx.tres ? board3d(el, 'islas', model, 'Isla') : flatBoard(st, model); if (st.frame.node.firstElementChild !== board) st.frame.node.replaceChildren(board); st.frame.apply();
 
-  const people = h('ul', { class: 'isl-people', 'aria-label': 'Jugadores', style: `--n:${[5, 6].includes(g.players.length) ? 3 : g.players.length}` }, g.players.map((p, i) => h('li', { class: `${p.id === g.turn ? 'now' : ''}${p.out ? ' out' : ''}${p.id === g.winner ? ' won' : ''}`, style: tint(i), 'data-p': p.id, 'aria-label': `${p.name}: ${p.points} puntos, ${p.count} cartas, ${p.knights} caballeros, camino de ${p.road}` },
+  const people = h('ul', { class: 'isl-people', 'aria-label': 'Jugadores', style: `--n:${[5, 6].includes(g.players.length) ? 3 : g.players.length}` }, g.players.map((p, i) => h('li', { class: `${p.id === (g.turn ?? table.turn) ? 'now' : ''}${p.out ? ' out' : ''}${p.id === g.winner ? ' won' : ''}`, style: tint(i), 'data-p': p.id, 'aria-label': `${p.name}: ${p.points} puntos, ${p.count} cartas, ${p.knights} caballeros, camino de ${p.road}` },
     h('div', { class: 'isl-who' }, (p.id === ctx.id ? ownAvatar : avatar)(p, i), h('span', {}, p.id === ctx.id ? 'Tú' : p.name), h('b', { class: 'isl-points', tip: `${p.points} de ${g.target} puntos` }, String(p.points))),
     h('div', { class: 'isl-stats' }, h('span', { tip: 'Recursos', html: mark('cards') }, String(p.count)), h('span', { tip: 'Cartas de desarrollo', html: mark('dev') }, String(p.dev)), h('span', { class: p.largest ? 'prize' : '', tip: p.largest ? 'Mayor ejército: 2 puntos' : 'Caballeros jugados', html: mark('knight') }, String(p.knights)), h('span', { class: p.longest ? 'prize' : '', tip: p.longest ? 'Camino más largo: 2 puntos' : 'Camino más largo', html: mark('road') }, String(p.road))))));
 
@@ -167,17 +169,18 @@ export function render(el, g, ctx) {
     owed ? [button('discard', 'primary wide', `Descarta ${owed}`, () => ctx.send({ type: 'discard', cards: only(st.drop) }), icon('collect'), `Descartar ${total(st.drop)}/${owed}`, total(st.drop) !== owed)] : null,
     robbing ? g.victims.filter((id) => id !== ctx.id).map((id) => { const i = g.players.findIndex((p) => p.id === id); return h('button', { type: 'button', class: 'isl-btn primary', 'data-k': `rob-${id}`, tip: `Robarle a ${name(id)}`, onclick: () => send({ type: 'steal', from: id }) }, avatar(g.players[i], i), h('span', {}, name(id))); }) : null,
     canRoll ? button('roll', g.free ? '' : 'primary wide', 'Tirar los dados', roll, dieFace(5), 'Tirar') : null,
-    mine && (g.free || g.phase === 'main') ? button('trade', '', g.free ? 'Tomar, devolver o dar recursos' : 'Con el banco, tus puertos o los demás', () => trade(g, ctx), swap, g.free ? 'Recursos' : 'Comerciar', Boolean(offer)) : null,
+    g.free || (mine && g.phase === 'main') ? button('trade', '', g.free ? 'Tomar, devolver o dar recursos' : 'Con el banco, tus puertos o los demás', () => trade(g, ctx), swap, g.free ? 'Recursos' : 'Comerciar', Boolean(offer)) : null,
     mine && !g.free && ['main', 'special', 'roads'].includes(g.phase) ? button('done', 'primary', g.phase === 'main' ? 'Terminar turno' : 'Terminar', () => send({ type: 'done' }), icon('check'), 'Terminar') : null,
     !g.free && !mine && !owed && g.players.length > 4 && g.phase !== 'place' ? button('reserve', reserved ? 'picked' : '', 'Construir al acabar este turno, sin esperar el tuyo', () => ctx.send({ type: 'reserve', value: !reserved }), hammer, reserved ? 'Apartado' : 'Construir después') : null,
-    g.free ? [['hex', 'robber', 'Mover al ladrón'], ['remove', null, 'Quitar una pieza tuya']].map(([tool, look, tip]) => h('button', { type: 'button', class: 'isl-btn', 'data-k': `t-${tool}`, tip, 'aria-pressed': String(st.tool === tool), html: look ? mark(look) : icon('eraser'), onclick: () => { st.tool = st.tool === tool ? null : tool; again(); } })) : null,
-    g.free ? h('button', { type: 'button', class: 'isl-btn', 'data-k': 'pay', tip: st.pay ? 'Construir cobra su costo' : 'Construir es gratis', 'aria-pressed': String(st.pay), html: mark('cards'), onclick: () => { st.pay = !st.pay; again(); } }, h('span', {}, 'Cobrar')) : null,
-    g.free || g.canUndo ? button('undo', '', 'Deshacer', () => ctx.send({ type: 'undo' }), icon('undo'), null, !g.canUndo) : null,
+    mine && g.free ? [['hex', 'robber', 'Mover al ladrón'], ['remove', null, 'Quitar una pieza tuya']].map(([tool, look, tip]) => h('button', { type: 'button', class: 'isl-btn', 'data-k': `t-${tool}`, tip, 'aria-pressed': String(st.tool === tool), html: look ? mark(look) : icon('eraser'), onclick: () => { st.tool = st.tool === tool ? null : tool; again(); } })) : null,
+    mine && g.free ? h('button', { type: 'button', class: 'isl-btn', 'data-k': 'pay', tip: st.pay ? 'Construir cobra su costo' : 'Construir es gratis', 'aria-pressed': String(st.pay), html: mark('cards'), onclick: () => { st.pay = !st.pay; again(); } }, h('span', {}, 'Cobrar')) : null,
+    mine && (g.free || g.canUndo) ? button('undo', '', 'Deshacer', () => ctx.send({ type: 'undo' }), icon('undo'), null, !g.canUndo) : null,
   ].flat().filter(Boolean) : [];
+  const moves = hand || acts.length ? h('div', { class: `isl-moves${hand && kinds.length < 4 && acts.length < 3 ? ' tight' : ''}` }, hand, acts.length ? h('div', { class: 'isl-row isl-acts' }, ...acts) : null) : null; // tight: en el teléfono caben en una fila
   const setup = own && g.host === ctx.id && (g.fresh || g.free) ? h('div', { class: 'isl-setup' }, h('span', { tip: 'Puntos para ganar', html: mark('point') }), stepper('puntos para ganar', g.target, 8, 14, (value) => ctx.send({ type: 'target', value })), g.fresh ? button('board', '', 'Otra isla al azar', () => ctx.send({ type: 'board' }), icon('shuffle'), 'Otra isla') : null) : null;
 
   const tools = st.frame.tools(); const past = iconButton('history', 'Movimientos', () => showHistory(st.last[0].log)); past.classList.add('isl-past');
   mount(el, h('div', { class: 'isl' }, people, h('div', { class: 'isl-table' }, st.frame.node, dice, sum, past, tools),
-    h('div', { class: 'isl-dock' }, h('p', { class: `isl-say${mine || owed ? ' mine' : ''}${over ? ' won' : ''}`, role: 'status' }, text), g.free ? null : setup, deal, five, hand || acts.length ? h('div', { class: 'isl-moves' }, hand, acts.length ? h('div', { class: 'isl-row isl-acts' }, ...acts) : null) : null, shop, g.free ? setup : null)));
+    h('div', { class: 'isl-dock' }, h('p', { class: `isl-say${mine || owed ? ' mine' : ''}${over ? ' won' : ''}`, role: 'status' }, text), g.free ? null : setup, deal, five, g.free ? [shop, moves, setup] : [moves, shop])));
   replay(el, st, g, ctx.id);
 }

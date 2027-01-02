@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { init, action, view, retire, reorder } from '../games/islas.mjs';
+import { init, action, view, retire, reorder, turnActions } from '../games/islas.mjs';
 import { COST, RES, STOCK, islandMap } from '../public/tres/islas-mapa.js';
 
 const people = (n) => Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `J${i}` }));
@@ -131,6 +131,27 @@ test('libre: sin orden ni costo, ajustes y deshacer', () => {
   assert.throws(() => act('p0', { type: 'take', cards: { madera: 30 } }), /banco/); assert.throws(() => act('p0', { type: 'steal', from: 'p1' }), /ladrón/);
   while (view(s, 'p0').canUndo) act('p0', { type: 'undo' }); assert.equal(JSON.stringify({ ...s, log: 0, tick: 0, events: 0, history: 0 }), start);
   retire(s, 'p0', []); sound(s); assert.equal(s.winner, null);
+});
+test('cosecha con el banco vacío o con una sola carta: se juega con lo que haya', () => {
+  for (const have of [0, 1]) for (const free of [false, true]) {
+    const s = init(people(2), free); if (!free) { s.phase = 'main'; s.turn = 'p0'; } for (const r of RES) { s.players[1].cards[r] = s.bank[r]; s.bank[r] = 0; } s.bank.madera = have; s.players[1].cards.madera -= have;
+    s.players[0].dev = [{ k: 'plenty', fresh: false }]; s.deck.splice(s.deck.indexOf('plenty'), 1); assert.throws(() => action(s, 'p0', { type: 'dev', card: 'plenty', cards: have ? {} : { madera: 1 } }), /dos recursos/);
+    action(s, 'p0', { type: 'dev', card: 'plenty', cards: have ? { madera: 1 } : {} }); assert.equal(s.players[0].cards.madera, have); assert.deepEqual(s.players[0].dev, []); sound(s);
+  }
+});
+test('libre: el banco cambia en una sola acción, se deshace de una vez y espera su turno', () => {
+  const s = init(people(2), true); action(s, 'p0', { type: 'take', cards: { madera: 2 } }); const before = JSON.stringify([s.players, s.bank]); const steps = s.history.length;
+  assert.throws(() => action(s, 'p0', { type: 'bank', give: { madera: 3 }, get: { trigo: 1 } }), /No tienes/); assert.throws(() => action(s, 'p0', { type: 'bank', give: { madera: 1 }, get: { trigo: 20 } }), /banco/); assert.equal(JSON.stringify([s.players, s.bank]), before);
+  action(s, 'p0', { type: 'bank', give: { madera: 1 }, get: { trigo: 2 } }); sound(s); assert.equal(s.players[0].cards.madera, 1); assert.equal(s.players[0].cards.trigo, 2); assert.equal(s.history.length, steps + 1);
+  action(s, 'p0', { type: 'undo' }); assert.equal(JSON.stringify([s.players, s.bank]), before); assert.ok(turnActions.includes('bank'));
+});
+test('libre: no se ofrece robar a quien se quedó sin cartas', () => {
+  const s = init(people(2), true); const hex = (s.robber + 1) % 19; action(s, 'p1', { type: 'build', kind: 'town', at: islandMap(2).hexes[hex].nodes[0] }); action(s, 'p1', { type: 'take', cards: { lana: 1 } });
+  action(s, 'p0', { type: 'robber', hex }); assert.deepEqual(view(s, 'p0').victims, ['p1']); action(s, 'p1', { type: 'return', cards: { lana: 1 } }); assert.deepEqual(view(s, 'p0').victims, []); assert.equal(view(s, 'p0').loot, false); assert.throws(() => action(s, 'p0', { type: 'steal', from: 'p1' }), /ladrón/);
+  action(s, 'p1', { type: 'undo' }); assert.deepEqual(view(s, 'p0').victims, ['p1']); action(s, 'p0', { type: 'steal', from: 'p1' }); assert.equal(s.players[0].cards.lana, 1); sound(s);
+});
+test('cambiar el orden deja al final a quien ya salió de la sala', () => {
+  const s = init(people(3), false); retire(s, 'p1'); reorder(s, ['p2', 'p0']); assert.deepEqual(s.players.map((p) => p.id), ['p2', 'p0', 'p1']);
 });
 test('ajustes: meta y tablero solo del anfitrión y antes de empezar; reiniciar conserva la meta', () => {
   const s = init(people(2), false, undefined, { target: 12 }); assert.equal(s.target, 12); assert.throws(() => action(s, 'p1', { type: 'target', value: 9 }), /anfitriona/); action(s, 'p0', { type: 'target', value: 9 }); const old = JSON.stringify(s.hexes); action(s, 'p0', { type: 'board' }); assert.notEqual(JSON.stringify(s.hexes), old); step(s); if (s.spot === null) step(s);
