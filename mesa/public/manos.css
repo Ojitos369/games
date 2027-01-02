@@ -7,4 +7,4 @@
 .own-hand .fresh::after { content: ''; position: absolute; inset: -5px; border: 3px solid #f2b632; border-radius: 16px; box-shadow: 0 0 12px #f2b632; pointer-events: none; opacity: 0; animation: fresh-out 2.8s var(--since, 0ms) ease-in-out !important; }
 @keyframes fresh-lit { 0%, 55% { opacity: 1; } } /* las que no se pueden jugar también se distinguen */
 @keyframes fresh-out { 0%, 55% { opacity: 1; transform: none; } 100% { opacity: 0; transform: scale(1.08); } }
-.race-board g[data-m], .paw-board g[data-m] { transform-box: fill-box; transform-origin: center; }
+.paw-board g[data-m] { transform-box: fill-box; transform-origin: center; }

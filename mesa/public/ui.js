@@ -125,21 +125,8 @@ export function stepper(label, value, min, max, onset, by = 1) {
     'aria-disabled': value + delta < min || value + delta > max ? 'true' : undefined, onclick: () => { if (value + delta >= min && value + delta <= max) onset(value + delta); } });
   return h('span', { class: 'stepper', role: 'group', 'aria-label': label }, step(-by), h('b', {}, String(value)), step(by));
 }
-/** Barra de jugadores común. meta(player,index) devuelve texto o nodo; turn es un id o null. */
-/** Jugadores que pasaron a mirar: salen atenuados en la barra. */
+/** Jugadores que pasaron a mirar: salen atenuados en la lista. */
 export const benched = new Set();
-/** Turno de la sala en «Por turnos»; lo usa la barra cuando el juego no lleva el suyo. */
-export const table = { turn: null };
-export function playersBar(players, { me, turn = null, meta, winner = null, hide } = {}) {
-  return h('ul', { class: 'players', 'aria-label': 'Jugadores' }, players.map((player, index) => {
-    if (hide?.(player, index)) return null;
-    const active = player.id === (turn ?? table.turn);
-    const extra = meta?.(player, index);
-    return h('li', { class: `player${active ? ' active' : ''}${player.id === me ? ' me' : ''}${[winner].flat().includes(player.id) ? ' winner' : ''}${benched.has(player.id) ? ' out' : ''}`, 'aria-current': active ? 'true' : undefined },
-      (player.id === me ? ownAvatar : avatar)(player, index), h('span', { class: 'player-name' }, player.id === me ? 'Tú' : player.name), extra !== undefined && extra !== null ? h('span', { class: 'player-meta' }, extra) : null);
-  }));
-}
-export const status = (text) => h('p', { class: 'status', role: 'status' }, text || '');
 
 // Mientras hay un botón pulsado no se redibuja: se perdería el clic. Lo último pedido se aplica al soltar.
 let held = false; const waiting = new Map();

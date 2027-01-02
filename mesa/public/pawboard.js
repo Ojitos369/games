@@ -8,7 +8,7 @@ import { BOARDS } from './corrales.js';
 import { boardOf } from './tableros.js';
 const NS = 'http://www.w3.org/2000/svg';
 export const s = (tag, attrs = {}, ...children) => { const node = document.createElementNS(NS, tag); for (const [key, value] of Object.entries(attrs)) if (value !== undefined) node.setAttribute(key, value); node.append(...children.filter(Boolean)); return node; };
-export const press = (node, run) => { node.addEventListener('click', (event) => { event.stopPropagation(); run(); }); node.addEventListener('keydown', (event) => { if (event.target === node && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); event.stopPropagation(); run(); } }); };
+const press = (node, run) => { node.addEventListener('click', (event) => { event.stopPropagation(); run(); }); node.addEventListener('keydown', (event) => { if (event.target === node && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); event.stopPropagation(); run(); } }); };
 
 /** Marco, adornos y forma de cada corral de la miniatura. */
 const frameArt = ({ frame, stones = [] }) => [s('path', { class: 'paw-frame', d: frame }), ...stones.map(([cx, cy]) => s('circle', { class: 'paw-stone', cx, cy, r: 9 }))];
@@ -24,7 +24,5 @@ export const die = (value, tip, onclick, disabled) => h('button', { type: 'butto
 /** plain: nombre de la opción sin figura (null), que va al principio; blank: su dibujo. */
 export const animalPicker = (value, onpick, plain, blank = h('i', { class: 'race-dot' })) => h('div', { class: 'animals', role: 'group', 'aria-label': 'Tu ficha' }, [...(plain ? [{ id: null, name: plain }] : []), ...ANIMALS, ...(emojiOf(value) ? [animalOf(value)] : [])].map((animal) => h('button', { type: 'button', tip: animal.name, 'data-k': animal.id || 'peon', 'aria-pressed': String((value ?? null) === animal.id), onclick: () => onpick(animal.id) }, animal.id ? animalIcon(animal.id) : blank)),
   h('button', { type: 'button', tip: 'Elegir un emoji', 'data-k': 'emoji', class: 'more-emoji', onclick: () => emojiDialog((emoji) => onpick(emojiId(emoji))) }, '😀', h('i', { html: icon('plus') })));
-/** Dibujo de la figura centrado en (0,0), para un tablero plano. */
-export const figureArt = (id, size) => { const animal = animalOf(id); return animal.src ? s('image', { href: animal.src, x: -size / 2, y: -size / 2, width: size, height: size }) : s('text', { y: size * 0.04, class: 'figure-emoji', style: `font-size:${size * 0.78}px` }, animal.emoji); };
 /** Diálogo para elegir la ficha propia: modelos y emojis. */
 export function figureDialog(value, onpick, plain) { const box = dialog('Elige tu ficha', animalPicker(value, (id) => { box.close(); onpick(id); }, plain)); }

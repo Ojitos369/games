@@ -14,6 +14,4 @@
 .zoom-view { position: relative; width: 100%; margin-inline: auto; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } .zoom-view.near { overflow: hidden; overflow: clip; } .zoom-view.near, .zoom-view.near canvas { touch-action: none; cursor: grab; } .zoom-view > * { margin-inline: auto; }
 .rivals { max-width: 100%; flex-wrap: wrap; justify-content: center; }
 .face-name { hyphens: auto; overflow-wrap: anywhere; text-overflow: clip; }
-/* Botones de zoom sobre la esquina de la mesa: no ocupan renglón y «Alejar» solo sale de cerca. */
-.paw-stage { position: relative; width: min(640px, 100%); } .zoom-corner { position: absolute; right: 8px; bottom: 8px; z-index: 1; } .zoom-corner .toolbar { flex-direction: column; gap: 2px; } .zoom-corner .icon-btn { color: inherit; background: color-mix(in srgb, var(--surface) 55%, transparent); } .zoom-corner [aria-disabled=true] { display: none; }
-.bar-pair { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; }
+

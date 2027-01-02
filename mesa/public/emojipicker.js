@@ -1,5 +1,5 @@
 // Selector de emojis con buscador y categorías. También acepta pegar cualquiera desde el teclado del teléfono.
-import { dialog, h, toast } from './ui.js';
+import { dialog, h } from './ui.js';
 import { EMOJI_CATS } from './emojis.js';
 const plain = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 const isPicture = (text) => /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20e3/u.test(text);
