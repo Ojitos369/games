@@ -93,6 +93,7 @@ export function render(el, g, ctx) {
   const building = mine && (g.free || ['main', 'special'].includes(g.phase)); const can = (kind) => building && (kind === 'dev' ? g.deck > 0 : g.spots[kind].length > 0) && (g.free && !st.pay || covers(g.cards, COST[kind]));
   if (st.tool && !(st.tool === 'hex' || st.tool === 'remove' ? mine && g.free : can(st.tool))) st.tool = null;
   const shape = !mine ? null : g.phase === 'place' ? g.step : g.phase === 'roads' ? 'road' : g.phase === 'robber' ? 'hex' : st.tool;
+  if (owed || (shape && !st.tool)) st.open = null; // primero lo que pide la fase: nada tapa la isla
   const about = (hexes) => hexes.map((i) => `${LAND[g.hexes[i].t]}${g.hexes[i].n ? ` ${g.hexes[i].n}` : ''}`).join(', ');
   const spots = !shape ? [] : shape === 'hex' ? map.hexes.flatMap((_, i) => (i === g.robber ? [] : [{ t: 'hex', i, label: `Ladrón a ${about([i])}`, run: () => send({ type: 'robber', hex: i }) }]))
     : shape === 'remove' ? [...Object.entries(g.edges).filter(([, id]) => id === ctx.id).map(([i]) => ({ t: 'edge', i: Number(i), label: 'Quitar camino', run: () => ctx.send({ type: 'remove', on: 'edge', at: Number(i) }) })), ...Object.entries(g.nodes).filter(([, node]) => node.p === ctx.id).map(([i]) => ({ t: 'node', i: Number(i), label: 'Quitar edificio', run: () => ctx.send({ type: 'remove', on: 'node', at: Number(i) }) }))]
