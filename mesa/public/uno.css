@@ -22,7 +22,7 @@
 .hud-call > .btn[data-k=doubt] { background: #14171c; color: #fff; box-shadow: 0 0 0 2px rgb(255 255 255 / .7), 0 4px 14px rgb(0 0 0 / .3); } .game:has(.uno-hand) .hud-call > .toolbar { padding: 4px; border-radius: 18px; background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--line), 0 4px 14px rgb(0 0 0 / .2); }
 
 /* Avisos */
-.uno-word { font: 900 1.02rem/1 system-ui, sans-serif; letter-spacing: -.03em; } .uno-alert { animation: uno-alert .7s ease-in-out infinite alternate; } @keyframes uno-alert { to { transform: scale(1.1); box-shadow: 0 0 0 4px #fff, 0 0 20px 4px rgb(255 255 255 / .8); } }
+.uno-word { font: 900 1.02rem/1 system-ui, sans-serif; letter-spacing: -.03em; } [data-k=i-uno].primary { background: #d92e3d; color: #fff; box-shadow: 0 0 0 3px #ffcf24; } .uno-alert { animation: uno-alert .7s ease-in-out infinite alternate; } @keyframes uno-alert { from { box-shadow: 0 0 0 2px #fff; } to { box-shadow: 0 0 0 5px #fff, 0 0 24px 8px rgb(255 255 255 / .85); } }
 .tally .last { min-width: 22px; padding: 1px 6px; border-radius: 99px; background: var(--danger); color: var(--bg); text-align: center; }
 .uno-flag { padding: 4px 8px; border-radius: 99px; background: #d92e3d; color: #fff; font-size: .82rem; font-weight: 900; box-shadow: 0 0 0 2px #ffcf24; animation: uno-flag .55s ease-in-out infinite alternate; } @keyframes uno-flag { from { transform: rotate(-7deg) scale(.96); } to { transform: rotate(7deg) scale(1.14); background: #b3121f; } }
 @media (max-width: 759px) { .hud-note:has(.uno-said) { display: none; } } /* en el teléfono no cabe junto a los jugadores: queda en «Movimientos» */
@@ -30,7 +30,7 @@
 /* Resultado */
 .uno-won { display: flex; align-items: center; justify-content: center; gap: 12px; font-size: 1.5rem; overflow-wrap: anywhere; } .uno-won .avatar { width: 44px; height: 44px; font-size: 1rem; }
 .uno-score { display: grid; gap: 6px; width: min(340px, calc(100vw - 76px)); margin: 0; padding: 0; list-style: none; } .uno-score li { display: flex; align-items: center; gap: 10px; padding: 7px 12px 7px 8px; border-radius: 14px; background: var(--raised); text-align: left; } .uno-score li:first-child { background: var(--soft); } .uno-score li > span:not(.avatar, .tally) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.uno-score em { min-width: 54px; text-align: right; font-style: normal; color: var(--muted); } .uno-score strong { min-width: 44px; padding: 2px 8px; border-radius: 9px; background: var(--ink); color: var(--bg); text-align: center; }
+.uno-score li > .tally { flex: none; } .uno-score em { min-width: 54px; text-align: right; font-style: normal; color: var(--muted); } .uno-score strong { min-width: 44px; padding: 2px 8px; border-radius: 9px; background: var(--ink); color: var(--bg); text-align: center; }
 
 /* Reverso de las manos en Flip */
 .uno-back p { display: flex; align-items: center; gap: 8px; margin: 10px 0 6px; } .uno-backs { display: flex; flex-wrap: wrap; gap: 5px; } .uno-backs .card { width: 40px; height: 58px; border-radius: 8px; } .uno-backs .card .rank { font-size: 1.6rem; } .uno-backs .card svg { width: 22px; height: 22px; } .uno-backs .card b { display: none; } .uno-backs .color-wheel i { font-size: .7rem; padding: 0 2px; }
