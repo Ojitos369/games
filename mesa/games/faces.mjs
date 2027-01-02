@@ -19,6 +19,8 @@ const chooseRival = (s, id, rivalId) => {
   if (!rival || rival === id || !s.order.includes(rival)) throw new Error('Elige un rival de la sala.');
   return rival;
 };
+/** Lo último que se preguntó o se arriesgó sobre cada persona. */
+const say = (s, about, what) => { (s.said ??= {})[about] = { at: Date.now(), ...what }; };
 const nextTurn = (s) => { s.turn = rivalOf(s, s.turn); };
 
 function startRound(s, players) {
@@ -34,6 +36,7 @@ function startRound(s, players) {
   s.names = Object.fromEntries(players.map((p) => [p.id, cleanText(p.name, 40)]));
   s.secret = s.free ? {} : Object.fromEntries(s.order.map((id, i) => [id, cards[i].id]));
   s.discarded = {};
+  s.said = {};
   s.questions = [];
   s.winner = null;
   s.lastGuess = null;
@@ -47,7 +50,7 @@ function startRound(s, players) {
 export function init(players, free = true, previous) {
   if (!Array.isArray(players) || players.length < 1) throw new Error('La sala necesita un usuario.');
   return { phase: 'config', free: Boolean(free), host: players[0]?.id ?? null, deck: previous?.deck ?? makeDeck(),
-    secret: {}, discarded: {}, order: [], names: {}, turn: null, round: 1,
+    secret: {}, discarded: {}, said: {}, order: [], names: {}, turn: null, round: 1,
     questions: [], log: [], winner: null, lastGuess: null };
 }
 
@@ -79,11 +82,15 @@ export function action(s, id, a = {}, players) {
     const list = new Set(mine[rival]); list.has(a.cardId) ? list.delete(a.cardId) : list.add(a.cardId);
     mine[rival] = [...list]; return s;
   }
+  if (a.type === 'discards') { // de una vez: levantar todo el tablero de un rival o volver a dejarlo como estaba
+    if (!Array.isArray(a.cards) || a.cards.length > s.deck.length || !a.cards.every((cardId) => s.deck.some((card) => card.id === cardId))) throw new Error('El personaje no existe.');
+    (s.discarded[id] ??= {})[chooseRival(s, id, a.rivalId)] = [...new Set(a.cards)]; return s;
+  }
   if (a.type === 'answer') {
     const question = s.questions.find((item) => item.id === a.questionId && item.to === id && !item.answer);
     if (!question) throw new Error('Esa pregunta ya no está pendiente.');
-    const answer = cleanText(a.answer, 12); if (!['Sí', 'No', 'Tal vez'].includes(answer)) throw new Error('Responde Sí, No o Tal vez.');
-    question.answer = answer; addLog(s, me.name, `${answer} a: ${question.text}`);
+    const answer = cleanText(a.answer, 12); if (!['Sí', 'No', 'Tal vez', 'No sé'].includes(answer)) throw new Error('Responde Sí, No, Tal vez o No sé.');
+    question.answer = answer; say(s, id, { by: question.by, text: question.text, answer }); addLog(s, me.name, `${answer} a: ${question.text}`);
     if (!s.free) { nextTurn(s); s.questions = s.questions.filter((item) => item.id !== question.id); } return s;
   }
   if (a.type === 'ask') {
@@ -91,14 +98,14 @@ export function action(s, id, a = {}, players) {
     const text = cleanText(a.text, 120); if (text.length < 3) throw new Error('Escribe una pregunta de 3 a 120 caracteres.');
     const rival = chooseRival(s, id, a.rivalId);
     s.questions = s.questions.filter(q => !q.answer); if(s.questions.length >= 64) throw Error('Respondan las preguntas pendientes.');
-    s.questions.unshift({ id: `q-${Date.now()}-${randomInt(100000)}`, by: id, to: rival, text, answer: null });
+    s.questions.unshift({ id: `q-${Date.now()}-${randomInt(100000)}`, by: id, to: rival, text, answer: null }); say(s, rival, { by: id, text, answer: null });
     addLog(s, me.name, `Pregunta a ${s.names[rival]}: ${text}`); return s;
   }
   if (a.type === 'guess') {
     if (!s.free && (s.turn !== id || s.questions.some((item) => !item.answer))) throw new Error('Espera tu turno o la respuesta del rival.');
     const card = s.deck.find((item) => item.id === a.cardId); if (!card) throw new Error('Elige un personaje válido.');
     const rival = chooseRival(s, id, a.rivalId); const correct = s.secret[rival] === card.id;
-    s.lastGuess = { by: id, rival, card: cardView(card), correct }; addLog(s, me.name, `${correct ? 'Acertó' : 'Falló'} el personaje de ${s.names[rival]}.`);
+    s.lastGuess = { by: id, rival, card: cardView(card), correct }; say(s, rival, { by: id, card: cardView(card), correct }); addLog(s, me.name, `${correct ? 'Acertó' : 'Falló'} el personaje de ${s.names[rival]}.`);
     if (correct && !s.free) { s.phase = 'won'; s.winner = { id, name: cleanText(me.name, 40), card: cardView(card), rival }; } else if (!s.free) nextTurn(s); return s;
   }
   throw new Error('Acción desconocida.');
@@ -114,6 +121,7 @@ export function retire(s, id) {
   if (s.turn === id) nextTurn(s);
   s.order = s.order.filter((playerId) => playerId !== id);
   s.questions = s.questions.filter((item) => item.by !== id && item.to !== id);
+  for (const [about, { by, answer }] of Object.entries(s.said ?? {})) if (about === id || (by === id && answer === null)) delete s.said[about];
   addLog(s, s.names[id], 'Pasó a mirar.');
   if (!s.free && s.order.length === 1) {
     const [last] = s.order; s.phase = 'won';
@@ -130,6 +138,6 @@ export function view(s, id) {
   return { phase: s.phase, free: s.free, host: s.host, round: s.round, turn: s.turn, winner: s.winner, lastGuess: s.lastGuess,
     deck: s.deck.map(cardView), secret: s.secret[id] ?? null, rival, rivalName: s.names[rival] ?? null,
     players: (s.seats ?? s.order).map((playerId) => ({ id: playerId, name: s.names[playerId] })), discarded: { ...s.discarded[id] },
-    question: visibleQuestion ?? null, questions: pending.map((item) => ({ id: item.id, by: item.by, to: item.to, text: item.text })),
+    said: { ...s.said }, question: visibleQuestion ?? null, questions: pending.map((item) => ({ id: item.id, by: item.by, to: item.to, text: item.text })),
     log: s.log.map((entry) => ({ ...entry })) };
 }

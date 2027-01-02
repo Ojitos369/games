@@ -1,1 +1,21 @@
 /* Adivina quién. */
+/* Preparar el mazo: toda la pantalla bajo los jugadores y el menú. */
+.hud-over:has(.faces-setup) { top: calc(var(--top) + 54px); bottom: var(--low); left: max(var(--l), calc(50% - 480px)); right: max(var(--r0), calc(50% - 480px)); transform: none; display: block; width: auto; max-width: none; max-height: none; padding: 12px; overflow: hidden; }
+.faces-setup { display: grid; grid-template: "mazo" auto "caras" minmax(0, 1fr) "listo" auto / minmax(0, 1fr); gap: 12px; width: 100%; height: 100%; } .faces-setup .deck-bar { grid-area: mazo; width: 100%; } .faces-setup .faces { grid-area: caras; width: 100%; align-content: start; grid-auto-rows: max-content; overflow: auto; overscroll-behavior: contain; padding: 1px; } .faces-setup > .btn { grid-area: listo; }
+@media (orientation: landscape) { .faces-setup { grid-template: "mazo listo" auto "caras caras" minmax(0, 1fr) / minmax(0, 1fr) auto; } .faces-setup > .btn { min-height: 44px; } }
+
+/* Tu personaje en la esquina y en grande */
+.face-mine { display: grid; grid-template-rows: auto 1fr; width: 68px; height: 88px; overflow: hidden; } .face-mine .face-picture { width: 68px; height: 56px; aspect-ratio: auto; font-size: 2rem; } .face-mine .face-picture img { object-position: 50% 20%; } .face-mine .face-name { align-self: center; max-height: 32px; padding: 0 2px; font-size: .72rem; font-weight: 700; line-height: 1.1; }
+.face-mine.word { grid-template-rows: 1fr; } .face-mine .face-word { min-height: 0; padding: 3px; font-size: .76rem; overflow: hidden; } .face-big { width: 150px; justify-self: center; } .face-looking { display: grid; } .face-looking .ico { width: 20px; height: 20px; }
+.hud-left .avatar { width: 38px; height: 38px; }
+
+/* Última pregunta y respuesta */
+.say, .hud-note:has(.say-answer) { padding: 8px 14px; border-radius: 18px; overflow-wrap: anywhere; line-height: 1.3; } .say { background: var(--ink); color: var(--bg); font-size: .9rem; font-weight: 620; text-align: center; } .say small, .hud-note small { display: block; opacity: .75; font-size: .76rem; }
+.say-answer { display: inline-block; padding: 1px 9px; border-radius: 99px; background: var(--bg); color: var(--ink); } .say-answer.yes { background: #0b7a5b; color: #fff; } .say-answer.no { background: #b3261e; color: #fff; }
+.game .question { background: var(--surface); box-shadow: 0 0 0 1px var(--line), 0 6px 22px rgb(0 0 0 / .22); } .game .answers { grid-template-columns: repeat(4, 1fr); } .game .answers .btn { min-height: 46px; background: var(--raised); } .face-guess { min-height: 54px; padding: 6px 16px; line-height: 1.2; overflow-wrap: anywhere; }
+@media (orientation: portrait) {
+  /* El aviso llena el hueco entre las esquinas: así la mesa siempre termina arriba de ellas. Los jugadores van en un renglón. */
+  [data-g=faces] .hud-mid { align-self: stretch; grid-template-rows: 1fr auto; } [data-g=faces] .hud-call { align-items: stretch; width: 100%; } .faces-say { display: grid; align-content: end; justify-items: center; width: 100%; } .game .question { padding: 10px; align-content: end; } .game .answers { grid-template-columns: 1fr 1fr; }
+  [data-g=faces] .hud-players { display: flex; max-width: calc(100% - var(--l) - var(--r0) - 58px); } [data-g=faces] .chip { gap: 4px; padding: 3px 9px 3px 3px; } [data-g=faces] .hud-players > li { flex: none; }
+}
+@media (max-height: 480px) { .face-mine { width: 60px; height: 72px; } .face-mine .face-picture { width: 60px; height: 42px; } .game .question { grid-template-columns: 1fr auto; align-items: center; width: auto; max-width: 100%; padding: 8px 8px 8px 14px; } .hud-left .avatar { width: 32px; height: 32px; } .face-big { width: 96px; } .hud-over:has(.face-big) { max-height: calc(100dvh - 16px); padding: 12px 16px; gap: 8px; } .hud-note:has(.say-answer) { padding: 4px 12px; } .hud-note small { display: inline; margin-right: 8px; } }

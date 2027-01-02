@@ -1,6 +1,6 @@
 // Vista 3D de Adivina quién: tablero escalonado con tarjetas abatibles hacia atrás.
-import { THREE, slab } from './escena.js';
-
+import { THREE, canvasTexture, slab } from './escena.js';
+import { inkOn } from '../ui.js';
 import { isPicture } from '../mazos-guardados.js';
 
 const CW = 1.70;
@@ -9,13 +9,14 @@ const CT = 0.13;
 const HINGE_Y = 0.20;
 const COL_GAP = 0.18;
 const COL_STEP = CW + COL_GAP;
-const ROW_STEP = 2.46;
+const ROW_STEP = 2.34;
 const STEP_H = 0.58;
 const BASE_H = 0.36;
 const FRONT_LIP = 0.24;
 const BACK_PAD = 2.22;
 const TRAY_PAD_X = 0.36;
 const TRAY_RIM = 0.15;
+const PLATE = 0.95; // franja del frente con el letrero: de quién es el tablero
 
 // Ángulos de bisagra (alrededor de X): negativo inclina/abate hacia atrás (-Z).
 const UP_ROT = -0.32;
@@ -33,19 +34,14 @@ const POS_DOWN = new THREE.Vector3(0, -0.02, -0.03);
 const TEX_W = 384;
 const TEX_H = 468;
 
+/** Columnas que dejan las tarjetas más grandes en el hueco de la pantalla; una fila incompleta pesa en contra. */
 function gridFor(count) {
-  let cols = 4;
-  if (count <= 3) cols = Math.max(1, count);
-  else if (count === 4) cols = 2;
-  else if (count <= 6) cols = 3;
-  else if (count <= 8) cols = 4;
-  else if (count === 9) cols = 3;
-  else if (count <= 16) cols = 4;
-  else if (count <= 20) cols = 5;
-  else if (count <= 24) cols = 6;
-  else cols = Math.ceil(Math.sqrt(count * 1.5)); // más ancha que honda: la primera fila cabe en el cuadro
-  const rows = Math.max(1, Math.ceil(count / cols));
-  return { cols, rows };
+  const tall = innerHeight > innerWidth; const w = innerWidth - (tall ? 16 : 230); const h = innerHeight - (tall ? 230 : 140); let best = { score: 0 };
+  for (let cols = 1; cols <= count; cols++) {
+    const rows = Math.ceil(count / cols); const score = Math.min(w / (cols * COL_STEP + 0.6), h / (rows * 2.3 + 1.2)) * Math.sqrt(count / (cols * rows));
+    if (score > best.score) best = { score, cols, rows };
+  }
+  return best;
 }
 
 function roundedRectShape(width, height, radius, yOffset = 0) {
@@ -294,8 +290,8 @@ export function create(stage) {
     const { cols, rows } = gridFor(count);
     const gridW = (cols - 1) * COL_STEP + CW;
     const width = gridW + TRAY_PAD_X * 2;
-    const depth = (rows - 1) * ROW_STEP + BACK_PAD + FRONT_LIP + TRAY_RIM * 2;
-    const height = BASE_H + (rows - 1) * STEP_H + HINGE_Y + CH * Math.cos(UP_ROT);
+    const grow = THREE.MathUtils.clamp(rows / 5, 1, 1.6); // en mazos grandes el letrero crece para seguir legible
+    const depth = (rows - 1) * ROW_STEP + BACK_PAD + FRONT_LIP + TRAY_RIM * 2 + PLATE * grow;
     const zBackEdge = -depth / 2;
     const zHingeRow0 = zBackEdge + TRAY_RIM + BACK_PAD;
 
@@ -311,7 +307,7 @@ export function create(stage) {
       slots.push({ x, y, z, row, col });
     }
 
-    return { cols, rows, width, depth, height, zBackEdge, zHingeRow0, slots };
+    return { cols, rows, width, depth, grow, zBackEdge, zHingeRow0, slots };
   }
 
   function clearTrayOwnGeos() {
@@ -401,6 +397,19 @@ export function create(stage) {
     wells.instanceMatrix.needsUpdate = true;
     lugs.instanceMatrix.needsUpdate = true;
     trayGroup.add(rails, wells, lugs);
+  }
+
+  /** Letrero del frente con el color de la persona. */
+  let plate = null; let plateKey = '';
+  function setPlate(next, { width, depth, grow }) {
+    const wide = Math.min((width - 0.5) / grow, 5.2); const fill = next && `#${stage.css(`--p${next.seat % 12}`).getHexString()}`; const key = next ? `${next.text}|${fill}|${wide}|${depth}|${grow}` : '';
+    if (key === plateKey) return; plateKey = key; if (plate) { plate.material.map.dispose(); stage.free(plate); plate = null; } if (!next) return;
+    const map = canvasTexture(null, Math.round(wide * 128), 102, (ctx, w, h) => {
+      roundRectPath(ctx, 0, 0, w, h, 34); ctx.fillStyle = fill; ctx.fill(); let size = 66; const font = () => { ctx.font = `800 ${size}px system-ui, sans-serif`; }; font(); while (size > 24 && ctx.measureText(next.text).width > w - 60) { size -= 2; font(); }
+      ctx.fillStyle = inkOn(fill); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(next.text, w / 2, h / 2 + 4, w - 60);
+    });
+    plate = new THREE.Mesh(new THREE.PlaneGeometry(wide, 0.8), new THREE.MeshBasicMaterial({ map, transparent: true }));
+    plate.scale.setScalar(grow); plate.position.set(0, BASE_H + 0.2 * grow, depth / 2 - TRAY_RIM - (PLATE / 2 - 0.05) * grow); plate.rotation.x = -1.1; root.add(plate);
   }
 
   function createCardEntry(card) {
@@ -506,22 +515,10 @@ export function create(stage) {
       clearTrayOwnGeos();
       rebuildTray(layout);
 
-      const tilt = layout.rows >= 4 ? 52 : 50;
-      const rad = THREE.MathUtils.degToRad(tilt);
-      const effHeight = layout.height * 0.78;
-      const projW = layout.width;
-      const projH = layout.depth * Math.sin(rad) + effHeight * Math.cos(rad);
-      const aspect = THREE.MathUtils.clamp((projW / Math.max(1, projH)) * 1.06, 0.92, 1.52);
-
-      stage.frame({
-        width: layout.width * 0.97,
-        depth: layout.depth * 0.95,
-        height: effHeight,
-        tilt,
-        y: layout.height * 0.36,
-        aspect,
-      });
+      const top = BASE_H + (layout.rows - 1) * STEP_H + 0.3; // la orilla de atrás: desde la cámara, las tarjetas de esa fila no la rebasan
+      stage.frame({ width: layout.width, depth: layout.depth, height: top, tilt: innerHeight > innerWidth ? 44 : 50, y: top * 0.4 });
     }
+    setPlate(model.plate, layout);
 
     const activeIds = new Set(cards.map((c) => c.id));
     for (const [id, entry] of cardsMap) {
