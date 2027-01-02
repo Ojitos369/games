@@ -54,9 +54,10 @@ export function createStage(box, onRefresh, onLost) {
   let view = { width: 10, depth: 10, tilt: 52, y: 0 }; let turn = 0; let lean = 0; let frameId = 0; let closed = false; let hits = []; const tweens = new Map();
 
   function aim() {
-    const tilt = THREE.MathUtils.degToRad(THREE.MathUtils.clamp(view.tilt + lean, 22, 88)); const direction = new THREE.Vector3(Math.sin(turn) * Math.cos(tilt), Math.sin(tilt), Math.cos(turn) * Math.cos(tilt));
-    const target = new THREE.Vector3(0, view.y, 0); let distance = 1; camera.position.copy(target).addScaledVector(direction, 10); camera.up.set(0, 1, 0); camera.lookAt(target); camera.updateMatrixWorld();
     const free = { x: Math.max(0.3, 1 - (pad.left + pad.right) / (box.clientWidth || 1)), y: Math.max(0.3, 1 - (pad.top + pad.bottom) / (box.clientHeight || 1)) };
+    const tall = THREE.MathUtils.clamp((1.1 - (camera.aspect * free.x) / free.y) * 32, 0, 16); // en pantallas altas se mira más desde arriba: la mesa aprovecha el alto
+    const tilt = THREE.MathUtils.degToRad(THREE.MathUtils.clamp(view.tilt + Math.min(tall, Math.max(0, 78 - view.tilt)) + lean, 22, 88)); const direction = new THREE.Vector3(Math.sin(turn) * Math.cos(tilt), Math.sin(tilt), Math.cos(turn) * Math.cos(tilt));
+    const target = new THREE.Vector3(0, view.y, 0); let distance = 1; camera.position.copy(target).addScaledVector(direction, 10); camera.up.set(0, 1, 0); camera.lookAt(target); camera.updateMatrixWorld();
     const inverse = camera.matrixWorld.clone().setPosition(0, 0, 0).invert(); const v = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)); // distancia mínima que deja ver las cuatro esquinas
     for (const x of [-1, 1]) for (const z of [-1, 1]) for (const y of [0, view.height || 0]) { const p = new THREE.Vector3((x * view.width) / 2, y - view.y, (z * view.depth) / 2).applyMatrix4(inverse); distance = Math.max(distance, p.z + Math.abs(p.y) / (v * free.y), p.z + Math.abs(p.x) / (v * camera.aspect * free.x)); }
     camera.position.copy(target).addScaledVector(direction, distance * 1.02); camera.lookAt(target);

@@ -36,10 +36,12 @@ const openMenu = (event) => { const { room } = current.ctx; menu(event.currentTa
   { icon: 'rewind', label: 'Reiniciar turno', run: room.rewind, off: room.canRewind ? null : 'No hay jugadas tuyas que regresar' },
   { icon: 'games', label: 'Cambiar juego', run: room.change, off: room.change ? null : 'Solo quien creó la sala cambia el juego' },
   { icon: 'leave', label: 'Salir', run: room.leave, danger: true }]); };
+/** Iniciales; un nombre de una sola palabra, sus tres primeras letras. */
+const short = (name) => { const letters = initials(name); return letters.length > 1 ? letters : [...String(name)].slice(0, 3).join('').toUpperCase(); };
 const chip = (spec, ctx, turn) => (player, index) => {
   if (spec.hide?.(player, index)) return null; const active = player.id === turn; const winner = [spec.winner].flat().includes(player.id);
   return h('li', {}, h('button', { type: 'button', 'data-k': `p-${player.id}`, 'data-seat': player.id, style: tint(index), class: `chip${active ? ' active' : ''}${player.id === ctx.id ? ' me' : ''}${winner ? ' winner' : ''}${benched.has(player.id) ? ' out' : ''}`, 'aria-label': `${player.id === ctx.id ? 'Tú' : player.name}${active ? ', tiene el turno' : ''}`, onclick: () => openPerson(player.id) },
-    h('span', { class: `chip-logo avatar a${index % 12}` }, portraits.has(player.id) ? animalIcon(portraits.get(player.id)) : h('i', { html: icon('person') })), h('b', { class: 'chip-name' }, initials(player.name)), spec.count?.(player, index), spec.badge?.(player, index)));
+    h('span', { class: `chip-logo avatar a${index % 12}` }, portraits.has(player.id) ? animalIcon(portraits.get(player.id)) : h('i', { html: icon('person') })), h('b', { class: 'chip-name' }, short(player.name)), spec.count?.(player, index), spec.badge?.(player, index)));
 };
 /** Dibuja la pantalla del juego. Todo es opcional salvo frame.
  *  frame: marco de zoom.js con la mesa 3D · players: [{id,name}] (ctx.players) · turn: id (ctx.turn) · winner: id o lista
@@ -57,7 +59,7 @@ export function hud(el, ctx, spec) {
   const note = spec.note ?? (ctx.watch ? 'Miras; juegas en la siguiente ronda' : ctx.free && !ctx.turns ? null : mine ? 'Te toca' : null);
   const base = h('div', { class: 'hud-base' }, column('left', spec.left), h('div', { class: 'hud-mid' }, column('call', spec.call), show ? h('div', { class: 'hud-hand' }, spec.hand) : null,
     column('center', [spec.center, spec.hand ? edge(st.hidden ? 'show' : 'hide', `${st.hidden ? 'Mostrar' : 'Ocultar'} tus ${name}`, () => { st.hidden = !st.hidden; hud(el, ctx, spec); }, { pressed: undefined }) : null])), column('right', [spec.right, pass ? edge('passturn', pass.label, pass.run, { primary: pass.mine }) : null]));
-  el.style.setProperty('--stage', spec.tone || ''); el.classList.toggle('toned', Boolean(spec.tone)); el.classList.toggle('my-turn', mine);
+  el.style.setProperty('--stage', spec.tone || ''); el.classList.toggle('toned', Boolean(spec.tone)); el.classList.toggle('my-turn', mine && !(ctx.free && !ctx.turns && spec.turn === undefined)); // en libre nadie espera a nadie
   mount(el, spec.frame.node, h('div', { class: 'hud-glow', 'aria-hidden': 'true' }), list, h('div', { class: 'hud-menu' }, edge('menu', 'Menú', openMenu)), h('p', { class: 'hud-note', role: 'status' }, note || ''), spec.over ? h('section', { class: 'hud-over', 'aria-label': 'Resultado' }, ...[spec.over].flat().filter(Boolean)) : null, base);
   const now = el.querySelector('.hud-hand > *'); if (now && at) [now.scrollLeft, now.scrollTop] = at; if (scroll) list.scrollTop = scroll;
   current.measure = () => { // la mesa se encuadra en el hueco que dejan los controles

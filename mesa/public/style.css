@@ -237,5 +237,5 @@ input::placeholder { color: var(--muted); } input:focus { outline: 2.5px solid v
 /* Turnos */
 .turn-bar { position: sticky; top: 8px; z-index: 3; display: flex; align-items: center; gap: 10px; width: fit-content; margin: 0 auto; max-width: 100%; padding: 5px 6px 5px 10px; min-height: 54px; border-radius: 18px; background: var(--surface); box-shadow: var(--shadow); } .turn-bar[hidden] { display: none; }
 .turn-bar b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 6px; } .turn-bar.mine { box-shadow: 0 0 0 2px var(--accent), var(--shadow); }
-.people li > b { width: 1.4em; text-align: center; color: var(--muted); } .people li > span:nth-child(3) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; } .people li { gap: 8px; } .people li .icon-btn { margin: 0 -4px; } .people-gap { width: 44px; margin: 0 -4px; } .people .active > b { color: var(--accent); }
+.people li > b { width: 1.4em; text-align: center; color: var(--muted); } .people li { gap: 8px; } .people li .icon-btn { margin: 0 -4px; } .people-gap { width: 44px; margin: 0 -4px; } .people .active > b { color: var(--accent); }
 .launch { flex-wrap: wrap; } .access > .segmented { justify-self: center; }

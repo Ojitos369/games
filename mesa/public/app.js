@@ -195,7 +195,7 @@ function openPeople() {
       const first = who === opens; const row = h('li', { class: who === turn ? 'active' : '', 'data-id': who, 'data-m': `q-${who}` }, grip, h('b', {}, String(at + 1)), avatar(player, Math.max(0, seatOf(who))), h('span', {}, name),
         host || first ? Object.assign(iconButton('flag', first ? `Empieza ${name}` : `Que empiece ${name}`, () => { if (host) act({ type: 'first', id: first && !game ? null : who }); }, { pressed: first }), {}) : null,
         host && who !== id ? iconButton('close', `Sacar a ${player.name}`, () => { box.close(); kick(player); }, { danger: true }) : null);
-      row.querySelectorAll('.icon-btn').forEach((node) => { node.dataset.k += who; }); list.append(row); if (sorts) sortable(row, { root: list, item: 'li', handle: grip, done: () => sendOrder(read()) });
+      row.querySelectorAll('.icon-btn').forEach((node) => { node.dataset.k += who; }); list.append(row); if (sorts) sortable(row, { root: list, item: 'li[data-id]', handle: grip, done: () => sendOrder(read()) });
     });
     mount(body, list, h('div', { class: 'people-foot' },
       host && order.length > 1 ? iconButton('shuffle', 'Orden al azar', () => { const ids = [...order]; for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; } sendOrder(ids); }, { label: 'Al azar' }) : null,

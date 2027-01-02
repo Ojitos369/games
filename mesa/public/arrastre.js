@@ -7,8 +7,8 @@ export function draggable(node, { start, move, drop, cancel, handle = node }) {
   let press = null; let ghost = null;
   const begin = () => {
     clearTimeout(press.timer); if (start?.() === false) { press = null; return; }
-    const r = node.getBoundingClientRect(); ghost = node.cloneNode(true); ghost.removeAttribute('data-m'); ghost.classList.add('drag-ghost'); Object.assign(ghost.style, { width: `${r.width}px`, height: `${r.height}px`, left: `${r.left}px`, top: `${r.top}px` });
-    (node.closest('dialog') || document.body).append(ghost); node.classList.add('dragging'); press.at = [press.now[0], press.now[1]]; if (press.touch) navigator.vibrate?.(8); follow();
+    const r = node.getBoundingClientRect(); ghost = node.cloneNode(true); for (const name of ['data-m', 'data-card', 'data-id', 'data-k']) ghost.removeAttribute(name); getSelection()?.removeAllRanges(); ghost.classList.add('drag-ghost'); Object.assign(ghost.style, { width: `${r.width}px`, height: `${r.height}px`, left: `${r.left}px`, top: `${r.top}px` });
+    node.parentElement.append(ghost); // junto a la original: conserva su estilo node.classList.add('dragging'); press.at = [press.now[0], press.now[1]]; if (press.touch) navigator.vibrate?.(8); follow();
   };
   const follow = () => { ghost.style.transform = `translate(${press.now[0] - press.at[0]}px, ${press.now[1] - press.at[1]}px) scale(1.08)`; move?.(...press.now); };
   const finish = (how) => { const was = press; const went = ghost; clearTimeout(press?.timer); press = ghost = null; node.classList.remove('dragging'); went?.remove(); removeEventListener('pointermove', onmove); removeEventListener('pointerup', onup); removeEventListener('pointercancel', oncancel); if (!went) return; if (how) { const stop = (event) => { event.stopPropagation(); event.preventDefault(); }; addEventListener('click', stop, { capture: true, once: true }); setTimeout(() => removeEventListener('click', stop, true)); drop?.(...was.now); } else cancel?.(); };
