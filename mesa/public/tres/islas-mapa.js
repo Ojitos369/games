@@ -1,4 +1,4 @@
-// Isla de hexágonos: geometría pura y datos que comparten el motor (games/islas.mjs), la mesa plana y la escena 3D.
+// Isla de hexágonos: geometría pura y datos que comparten el motor (games/islas.mjs), la pantalla y la escena 3D.
 // Un hexágono mide 1 del centro a la punta y tiene una punta hacia arriba. x crece a la derecha y z hacia quien mira.
 export const RES = ['madera', 'arcilla', 'lana', 'trigo', 'mineral'];
 export const LAND = { madera: 'Bosque', arcilla: 'Colina', lana: 'Pasto', trigo: 'Trigal', mineral: 'Montaña', desierto: 'Desierto' };
