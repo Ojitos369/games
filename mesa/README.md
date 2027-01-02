@@ -1,4 +1,4 @@
-# Sobremesa
+# Games
 
 El catálogo funciona de forma independiente del resto de Games. Usa Node.js 24, WebSocket en /ws y una API HTTP de respaldo. No necesita PostgreSQL ni cuentas.
 

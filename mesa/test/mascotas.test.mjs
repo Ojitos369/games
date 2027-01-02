@@ -5,7 +5,7 @@ import { ANIMALS } from '../public/fichas.js';
 import * as race from '../games/race.mjs';
 import * as pigs from '../games/pigs.mjs';
 
-for (const id of ['gatoNegro','gatoBlanco','gatoAtigrado','salchichaNegra','salchichaCanela','cocker','gengar','squirtle']) {
+for (const id of ['gatoNegro','gatoBlanco','gatoAtigrado','salchichaNegra','salchichaCanela','perroMiel','cocker','gengar','squirtle']) {
   test(id + ' tiene miniatura y malla multicolor ligera y se sincroniza en ambos juegos', () => {
     const item = ANIMALS.find(x => x.id === id);
     const root = new URL('../public/', import.meta.url);

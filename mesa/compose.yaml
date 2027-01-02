@@ -1,4 +1,4 @@
-name: sobremesa
+name: games
 services:
   games:
     build: .

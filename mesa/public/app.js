@@ -56,7 +56,7 @@ const brand = () => h('span', { class: 'brand-mark', 'aria-hidden': 'true', html
 function catalog() {
   hideTip(); close3d();
   root.replaceChildren(
-    h('header', { class: 'topbar' }, brand(), h('strong', { class: 'brand-name' }, 'Sobremesa'), h('span', { class: 'spacer' }),
+    h('header', { class: 'topbar' }, brand(), h('strong', { class: 'brand-name' }, 'Games'), h('span', { class: 'spacer' }),
       iconButton('enter', 'Entrar con un código', () => openAccess('join'), { label: 'Unirme' })),
     h('main', { class: 'home' }, h('h1', {}, '¿Qué jugamos?'),
       h('div', { class: 'game-grid' }, games.map((game) => h('button', { type: 'button', class: 'game-card', 'data-g': game.id, onclick: () => { selected = game.id; openAccess('create'); } },
@@ -164,7 +164,7 @@ async function copyInvite() {
   catch { dialog('Enlace', h('input', { readonly: true, value: invitation(), 'aria-label': 'Enlace de invitación', onfocus: (event) => event.target.select() })); }
 }
 const inviteButton = () => (navigator.share && matchMedia('(pointer: coarse)').matches
-  ? iconButton('share', 'Invitar', () => navigator.share({ title: 'Sobremesa', url: invitation() }).catch(() => {}))
+  ? iconButton('share', 'Invitar', () => navigator.share({ title: 'Games', url: invitation() }).catch(() => {}))
   : iconButton('link', 'Copiar enlace', copyInvite));
 const act = (action) => sendAction(action).catch(showError);
 const leave = async () => { try { await sendAction({ type: 'leave' }); } catch { /* la sesión local se cierra igual */ } resetSession(); };

@@ -5,6 +5,7 @@ export const ANIMALS = [
   { id: 'gatoBlanco', name: 'Gato blanco', src: './huella/gatoBlanco.png' },
   { id: 'salchichaCanela', name: 'Salchicha canela', src: './huella/salchichaCanela.png' },
   { id: 'salchichaNegra', name: 'Salchicha negra y fuego', src: './huella/salchichaNegra.png' },
+  { id: 'perroMiel', name: 'Perro color miel', src: './huella/perroMiel.png' },
   { id: 'gengar', name: 'Gengar', src: './huella/gengar.png' },
   { id: 'squirtle', name: 'Squirtle', src: './huella/squirtle.png' },
   { id: 'gato', name: 'Gato', src: './huella/gato.png' }, { id: 'perro', name: 'Perro salchicha', src: './huella/perro.png' }, { id: 'cerdito', name: 'Cerdito', emoji: '🐷' },
